@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+/* Hallmark · genre: modern-minimal · macrostructure: Workbench/Marquee · design-system: design.md · theme: Light-Alabaster/Amber · designed-as-app */
+
+:root {
+  --color-paper: oklch(0.985 0.003 90);
+  --color-paper-2: oklch(1.000 0.000 0);
+  --color-paper-3: oklch(0.955 0.006 90);
+  --color-ink: oklch(0.160 0.020 260);
+  --color-ink-2: oklch(0.420 0.025 260);
+  --color-ink-3: oklch(0.620 0.015 260);
+  --color-rule: oklch(0.890 0.008 90);
+  --color-rule-subtle: oklch(0.935 0.005 90);
+  --color-accent: oklch(0.620 0.180 55);
+  --color-accent-ink: oklch(0.990 0.000 0);
+  --color-accent-hover: oklch(0.560 0.190 55);
+  --color-focus: oklch(0.620 0.180 55);
+  --color-success: oklch(0.550 0.180 155);
+  --color-error: oklch(0.580 0.220 25);
+
+  --font-display: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 150ms;
+  --dur-normal: 220ms;
+}
+
+@theme {
+  --color-paper: var(--color-paper);
+  --color-paper-2: var(--color-paper-2);
+  --color-paper-3: var(--color-paper-3);
+  --color-ink: var(--color-ink);
+  --color-ink-2: var(--color-ink-2);
+  --color-ink-3: var(--color-ink-3);
+  --color-rule: var(--color-rule);
+  --color-rule-subtle: var(--color-rule-subtle);
+  --color-accent: var(--color-accent);
+  --color-accent-ink: var(--color-accent-ink);
+  --color-accent-hover: var(--color-accent-hover);
+  --color-focus: var(--color-focus);
+  --color-success: var(--color-success);
+  --color-error: var(--color-error);
+
+  --font-display: var(--font-display);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-mono);
+}
+
+/* Base typography and layout reset */
+html, body {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  overflow-x: clip;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
+  font-style: normal; /* Strict Hallmark rule: No italic headers */
+  letter-spacing: -0.025em;
+}
+
+/* Focus visibility rule */
+*:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Crisp clean scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-paper);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-rule);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-ink-3);
+}

@@ -1,0 +1,11 @@
+[
+  {
+    "date": "2026-09-24",
+    "scope": "app",
+    "macrostructure": "Workbench/Marquee",
+    "genre": "modern-minimal",
+    "theme": "Carbon/Amber",
+    "enrichment": "E6 protocol-telemetry-workbench",
+    "brief": "Nostr Newsletter SaaS landing page and admin dashboard redesign"
+  }
+]

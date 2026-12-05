@@ -1,0 +1,29 @@
+# Local secrets and vars for `wrangler dev` (copy to apps/worker/.dev.vars).
+# In production, set secrets with: wrangler secret put <NAME>
+
+# Google Gemini API key used for newsletter synthesis.
+GEMINI_API_KEY=
+
+# 64-character hex master key for AES-256-GCM encryption and unsubscribe link signing.
+# Generate with: openssl rand -hex 32
+APP_SECRET=
+
+# Enables the development-only APP_SECRET fallback. Never set this in production.
+ENVIRONMENT=development
+
+# Public origin used to build links in outgoing email (unsubscribe, confirmation).
+# Production value is set in wrangler.jsonc "vars".
+PUBLIC_BASE_URL=http://127.0.0.1:8787
+
+# Optional: domain for built-in platform sender addresses (default: newsletter.local).
+PLATFORM_EMAIL_DOMAIN=
+
+# Optional: extra origins NIP-98 tokens may be signed for (comma-separated), for deployments
+# where a proxy in front of the Worker changes the host. X-Forwarded-* headers are never trusted.
+API_ORIGINS=
+
+# Optional: Cloudflare Turnstile bot protection for public subscribe forms. When both are set,
+# every subscribe request must carry a valid token. Cloudflare test keys for local use:
+#   site key 1x00000000000000000000AA, secret 1x0000000000000000000000000000000AA
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=

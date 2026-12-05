@@ -1,0 +1,16 @@
+{
+  "name": "Nostr Newsletter",
+  "short_name": "NostrLetter",
+  "description": "Autonomous AI newsletter digests synthesized from Nostr notes",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fcfaf6",
+  "theme_color": "#fcfaf6",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

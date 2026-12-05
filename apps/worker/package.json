@@ -1,0 +1,27 @@
+{
+  "name": "@nostr-newsletter/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@nostr-newsletter/core": "workspace:*",
+    "@nostr-newsletter/db": "workspace:*",
+    "@nostr-newsletter/templates": "workspace:*",
+    "drizzle-orm": "^0.38.4",
+    "hono": "^4.7.4",
+    "nostr-tools": "^2.10.4"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250224.0",
+    "@nostr-newsletter/config": "workspace:*",
+    "typescript": "^5.8.2",
+    "wrangler": "^3.111.0"
+  }
+}

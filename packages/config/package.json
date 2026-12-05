@@ -1,0 +1,11 @@
+{
+  "name": "@nostr-newsletter/config",
+  "version": "0.1.0",
+  "private": true,
+  "files": [
+    "tsconfig.base.json",
+    "tsconfig.worker.json",
+    "tsconfig.react.json",
+    "tsconfig.node.json"
+  ]
+}

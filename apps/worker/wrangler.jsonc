@@ -1,0 +1,62 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nostr-newsletter-worker",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-03-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "vars": {
+    "PUBLIC_BASE_URL": "https://newsletter.emre.xyz"
+  },
+  "dev": {
+    "port": 8787,
+    "ip": "127.0.0.1"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "nostr-newsletter-d1",
+      "database_id": "nostr-newsletter-d1-id",
+      "migrations_dir": "../../packages/db/src/migrations"
+    }
+  ],
+  "queues": {
+    "producers": [
+      {
+        "binding": "EMAIL_QUEUE",
+        "queue": "nostr-newsletter-email-queue"
+      },
+      {
+        "binding": "WEBHOOK_QUEUE",
+        "queue": "nostr-newsletter-webhook-queue"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "nostr-newsletter-email-queue",
+        "max_batch_size": 50,
+        "max_batch_timeout": 5,
+        "max_retries": 5,
+        "dead_letter_queue": "nostr-newsletter-email-dlq"
+      },
+      {
+        "queue": "nostr-newsletter-webhook-queue",
+        "max_batch_size": 25,
+        "max_batch_timeout": 5,
+        "max_retries": 4,
+        "dead_letter_queue": "nostr-newsletter-webhook-dlq"
+      }
+    ]
+  },
+  "triggers": {
+    "crons": [
+      "0 * * * *"
+    ]
+  },
+  "send_email": [
+    {
+      "name": "EMAIL"
+    }
+  ]
+}

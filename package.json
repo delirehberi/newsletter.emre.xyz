@@ -1,0 +1,28 @@
+{
+  "name": "nostr-newsletter-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.5.2",
+  "scripts": {
+    "dev": "concurrently -n \"worker,web\" -c \"cyan,magenta\" \"pnpm --filter @nostr-newsletter/worker dev\" \"pnpm --filter @nostr-newsletter/web dev\"",
+    "build": "pnpm -r --filter=!./packages/config build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:security": "vitest run -t \"Security|SSRF|NIP-98|Sanitizer\"",
+    "lint": "pnpm -r typecheck",
+    "audit": "pnpm typecheck && pnpm test:security",
+    "typecheck": "tsc -b",
+    "db:generate": "pnpm --filter @nostr-newsletter/db generate",
+    "db:migrate:local": "pnpm --filter @nostr-newsletter/db migrate:local",
+    "db:migrate:remote": "pnpm --filter @nostr-newsletter/db migrate:remote",
+    "clean": "pnpm -r exec rm -rf dist .wrangler .turbo node_modules && rm -rf node_modules"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "drizzle-kit": "^0.30.5",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.7",
+    "wrangler": "^3.111.0"
+  }
+}

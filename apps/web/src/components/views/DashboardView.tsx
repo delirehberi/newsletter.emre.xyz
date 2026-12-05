@@ -1,0 +1,317 @@
+import { useEffect, useState } from 'react';
+import {
+  Sparkles,
+  Users,
+  Send,
+  Zap,
+  FileText,
+  ChevronRight,
+} from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import type { DashboardTab } from '../layout/AppShell';
+import type { NewsletterItem, CampaignItem } from '../../lib/api';
+
+interface DashboardViewProps {
+  onNavigate: (tab: DashboardTab, newsletterId?: string) => void;
+}
+
+export function DashboardView({ onNavigate }: DashboardViewProps) {
+  const { client, profile, balanceCredits } = useAuth();
+
+  const [newsletters, setNewsletters] = useState<NewsletterItem[]>([]);
+  const [campaigns, setCampaigns] = useState<CampaignItem[]>([]);
+  const [subscriberCount, setSubscriberCount] = useState<number>(0);
+
+  useEffect(() => {
+    let isMounted = true;
+    const loadOverview = async () => {
+      try {
+        const newsRes = await client.listNewsletters(1, 5);
+        if (isMounted && newsRes.success && newsRes.data) {
+          setNewsletters(newsRes.data.items || []);
+        }
+
+        const campRes = await client.listCampaigns(1, 5);
+        if (isMounted && campRes.success && campRes.data) {
+          setCampaigns(campRes.data.items || []);
+        }
+
+        const contactsRes = await client.listContacts({ limit: 1 });
+        if (isMounted && contactsRes.success && contactsRes.data) {
+          setSubscriberCount(contactsRes.data.items?.length || 0);
+        }
+      } catch (err) {
+        console.warn('Dashboard data fetch failed:', err);
+      }
+    };
+
+    loadOverview();
+    return () => {
+      isMounted = false;
+    };
+  }, [client]);
+
+  return (
+    <div className="space-y-8 animate-fade-in">
+      {/* Header Banner */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+            Welcome back, {profile?.displayName || profile?.name || profile?.nip05 || 'Creator'} 👋
+          </h1>
+          <p className="mt-1 text-sm text-slate-400">
+            Synthesize Nostr activity into curated email digests and dispatch globally on local subscriber time.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => onNavigate('studio')}
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-purple-600/30 transition-all hover:opacity-95"
+          >
+            <Sparkles className="size-4" />
+            <span>New AI Digest</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Metric Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Metric 1 */}
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-400">Audience</span>
+            <div className="flex size-8 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-400">
+              <Users className="size-4" />
+            </div>
+          </div>
+          <div className="mt-3 text-2xl font-bold text-white">
+            {subscriberCount.toLocaleString()}
+          </div>
+          <div className="mt-1 flex items-center gap-1 text-xs text-slate-400">
+            <span>Active subscribers</span>
+          </div>
+        </div>
+
+        {/* Metric 2 */}
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-400">Editions Created</span>
+            <div className="flex size-8 items-center justify-center rounded-lg bg-purple-500/10 text-purple-400">
+              <Sparkles className="size-4" />
+            </div>
+          </div>
+          <div className="mt-3 text-2xl font-bold text-white">
+            {newsletters.length.toLocaleString()}
+          </div>
+          <div className="mt-1 flex items-center gap-1 text-xs text-purple-400">
+            <span>Synthesized with Gemini</span>
+          </div>
+        </div>
+
+        {/* Metric 3 */}
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-400">Campaigns</span>
+            <div className="flex size-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400">
+              <Send className="size-4" />
+            </div>
+          </div>
+          <div className="mt-3 text-2xl font-bold text-white">
+            {campaigns.length.toLocaleString()}
+          </div>
+          <div className="mt-1 flex items-center gap-1 text-xs text-emerald-400">
+            <span>Timezone windowed</span>
+          </div>
+        </div>
+
+        {/* Metric 4 */}
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-400">Available Credits</span>
+            <div className="flex size-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400">
+              <Zap className="size-4 fill-amber-400" />
+            </div>
+          </div>
+          <div className="mt-3 text-2xl font-bold text-amber-400">
+            {balanceCredits.toLocaleString()}
+          </div>
+          <div className="mt-1 flex items-center justify-between text-xs text-slate-400">
+            <span>Lightning Balance</span>
+            <button
+              onClick={() => onNavigate('billing')}
+              className="text-amber-400 hover:underline font-medium"
+            >
+              Top Up
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Quick Launch Cards */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div
+          onClick={() => onNavigate('studio')}
+          className="group cursor-pointer rounded-2xl border border-purple-500/30 bg-gradient-to-b from-purple-950/20 to-slate-900/60 p-6 transition-all hover:border-purple-500/60 hover:shadow-lg hover:shadow-purple-950/30"
+        >
+          <div className="flex size-10 items-center justify-center rounded-xl bg-purple-500/20 text-purple-400 group-hover:scale-110 transition-transform">
+            <Sparkles className="size-5" />
+          </div>
+          <h3 className="mt-4 text-base font-bold text-white group-hover:text-purple-300">
+            Newsletter Studio
+          </h3>
+          <p className="mt-1 text-xs text-slate-400">
+            Fetch notes, run Gemini AI synthesis in 20+ languages, and preview the 4 email templates.
+          </p>
+          <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-purple-400">
+            <span>Launch Studio</span>
+            <ChevronRight className="size-3.5" />
+          </div>
+        </div>
+
+        <div
+          onClick={() => onNavigate('contacts')}
+          className="group cursor-pointer rounded-2xl border border-indigo-500/30 bg-gradient-to-b from-indigo-950/20 to-slate-900/60 p-6 transition-all hover:border-indigo-500/60 hover:shadow-lg hover:shadow-indigo-950/30"
+        >
+          <div className="flex size-10 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-400 group-hover:scale-110 transition-transform">
+            <Users className="size-5" />
+          </div>
+          <h3 className="mt-4 text-base font-bold text-white group-hover:text-indigo-300">
+            Audience & Timezones
+          </h3>
+          <p className="mt-1 text-xs text-slate-400">
+            Import CSV contact lists with timezone auto-detection and organize audience tags.
+          </p>
+          <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-indigo-400">
+            <span>Manage Subscribers</span>
+            <ChevronRight className="size-3.5" />
+          </div>
+        </div>
+
+        <div
+          onClick={() => onNavigate('campaigns')}
+          className="group cursor-pointer rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/20 to-slate-900/60 p-6 transition-all hover:border-emerald-500/60 hover:shadow-lg hover:shadow-emerald-950/30"
+        >
+          <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400 group-hover:scale-110 transition-transform">
+            <Send className="size-5" />
+          </div>
+          <h3 className="mt-4 text-base font-bold text-white group-hover:text-emerald-300">
+            Campaign Scheduler
+          </h3>
+          <p className="mt-1 text-xs text-slate-400">
+            Schedule 5-step timezone windowed campaigns dispatched at 08:00 in each subscriber&apos;s local timezone.
+          </p>
+          <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-emerald-400">
+            <span>Create Campaign</span>
+            <ChevronRight className="size-3.5" />
+          </div>
+        </div>
+      </div>
+
+      {/* Recent Activity Sections */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {/* Recent Newsletters */}
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
+          <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+            <h3 className="font-bold text-white">Recent Newsletters</h3>
+            <button
+              onClick={() => onNavigate('newsletters')}
+              className="text-xs text-purple-400 hover:underline font-medium"
+            >
+              View All
+            </button>
+          </div>
+
+          <div className="mt-4 space-y-3">
+            {newsletters.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-500">
+                No newsletters created yet. Click &quot;New AI Digest&quot; to synthesize your first edition.
+              </div>
+            ) : (
+              newsletters.map((item) => (
+                <div
+                  key={item.id}
+                  onClick={() => onNavigate('studio', item.id)}
+                  className="flex items-center justify-between rounded-xl border border-slate-800/80 bg-slate-950/40 p-3.5 hover:border-slate-700 cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <FileText className="size-5 text-purple-400 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold text-white">
+                        {item.title || 'Untitled Edition'}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        Edition #{item.editionNumber} • {item.templateSlug}
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                      item.status === 'ready'
+                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                        : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                    }`}
+                  >
+                    {item.status}
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        {/* Recent Campaigns */}
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
+          <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+            <h3 className="font-bold text-white">Campaign Dispatches</h3>
+            <button
+              onClick={() => onNavigate('campaigns')}
+              className="text-xs text-emerald-400 hover:underline font-medium"
+            >
+              View All
+            </button>
+          </div>
+
+          <div className="mt-4 space-y-3">
+            {campaigns.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-500">
+                No campaigns scheduled yet. Prepare an edition in Studio to launch a campaign.
+              </div>
+            ) : (
+              campaigns.map((item) => (
+                <div
+                  key={item.id}
+                  onClick={() => onNavigate('campaigns')}
+                  className="flex items-center justify-between rounded-xl border border-slate-800/80 bg-slate-950/40 p-3.5 hover:border-slate-700 cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Send className="size-5 text-emerald-400 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold text-white">
+                        {item.name}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {item.dispatchMode} • {item.recipientCount} recipients
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                      item.status === 'completed'
+                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                        : item.status === 'scheduled'
+                        ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20'
+                        : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                    }`}
+                  >
+                    {item.status}
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
