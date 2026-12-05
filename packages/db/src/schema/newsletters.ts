@@ -142,9 +142,10 @@ export const campaignRecipients = sqliteTable(
       .references(() => contacts.id, { onDelete: 'cascade' }),
     email: text('email').notNull(),
     // pending: awaiting dispatch; queued: enqueued on EMAIL_QUEUE; skipped: not sent because the
-    // contact unsubscribed or the campaign was cancelled after scheduling.
+    // contact unsubscribed or the campaign was cancelled after scheduling. sending: claimed, with
+    // delivery in flight or unknown; never automatically resend this state.
     status: text('status', {
-      enum: ['pending', 'queued', 'sent', 'failed', 'bounced', 'skipped'],
+      enum: ['pending', 'queued', 'sending', 'sent', 'failed', 'bounced', 'skipped'],
     })
       .default('pending')
       .notNull(),

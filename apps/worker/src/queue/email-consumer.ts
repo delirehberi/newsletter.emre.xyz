@@ -17,6 +17,7 @@ import {
   applyUnsubscribeUrl,
   buildUnsubscribeUrl,
   signUnsubscribeToken,
+  type SendResult,
 } from '@nostr-newsletter/core';
 import { decryptWithAppSecret, getAppSecret } from '../middleware/encryption';
 import { enqueueWebhookEvent } from '../webhooks/dispatcher';
@@ -25,6 +26,7 @@ import type { Bindings, EmailJobMessage } from '../types';
 
 /** Recipient states that still need a send attempt. Anything else was already handled. */
 const IN_FLIGHT_STATUSES: Array<'pending' | 'queued'> = ['pending', 'queued'];
+const UNFINISHED_STATUSES: Array<'pending' | 'queued' | 'sending'> = [...IN_FLIGHT_STATUSES, 'sending'];
 
 interface UnsubscribeLinkConfig {
   secret: string;
@@ -183,6 +185,13 @@ export async function processEmailJob(
 
   // 6. Dispatch to recipients in this chunk, recording each outcome before the next send
   for (const recipient of deliverable) {
+    const claimed = await db
+      .update(campaignRecipients)
+      .set({ status: 'sending' })
+      .where(and(eq(campaignRecipients.id, recipient.id), inArray(campaignRecipients.status, IN_FLIGHT_STATUSES)))
+      .returning({ id: campaignRecipients.id });
+    if (claimed.length === 0) continue;
+
     const contact = recipient.contact;
     let skipReason: string | null = null;
     if (!contact || contact.status !== 'subscribed') {
@@ -209,12 +218,13 @@ export async function processEmailJob(
       continue;
     }
 
-    try {
-      const signature = await signUnsubscribeToken(recipient.contactId, job.campaignId, links.secret);
-      const unsubUrl = buildUnsubscribeUrl(links.publicBaseUrl, recipient.contactId, job.campaignId, signature);
-      const personalizedHtml = applyUnsubscribeUrl(newsletter.htmlContent, unsubUrl);
+    const signature = await signUnsubscribeToken(recipient.contactId, job.campaignId, links.secret);
+    const unsubUrl = buildUnsubscribeUrl(links.publicBaseUrl, recipient.contactId, job.campaignId, signature);
+    const personalizedHtml = applyUnsubscribeUrl(newsletter.htmlContent, unsubUrl);
+    let sendResult: SendResult;
 
-      const sendResult = await driver.sendBatch(
+    try {
+      sendResult = await driver.sendBatch(
         {
           from: formatSenderAddress(job.fromEmail, job.fromName),
           replyTo: job.replyTo || undefined,
@@ -235,76 +245,31 @@ export async function processEmailJob(
         },
         credentials
       );
-
-      if (sendResult.success) {
-        sentCountInBatch += sendResult.deliveredCount;
-        failedCountInBatch += sendResult.failedCount;
-        const recipientFailed = sendResult.failedCount > 0;
-        const bounceReason = sendResult.errors?.[0]?.error || null;
-
-        await db
-          .update(campaignRecipients)
-          .set({
-            status: recipientFailed ? 'failed' : 'sent',
-            providerMessageId: sendResult.messageId || null,
-            errorMessage: bounceReason,
-            sentAt: sendResult.deliveredCount > 0 ? now : null,
-          })
-          .where(eq(campaignRecipients.id, recipient.id));
-
-        if (recipientFailed) {
-          await enqueueWebhookEvent(
-            db,
-            env,
-            job.userId,
-            'email.bounced',
-            {
-              campaignId: job.campaignId,
-              recipientId: recipient.id,
-              contactId: recipient.contactId,
-              email: recipient.email,
-              reason: bounceReason || 'Delivery rejected by provider',
-            },
-            now
-          );
-        }
-      } else {
-        failedCountInBatch++;
-        const bounceReason = sendResult.errors?.[0]?.error || 'Send failed';
-        await db
-          .update(campaignRecipients)
-          .set({
-            status: 'failed',
-            errorMessage: bounceReason,
-          })
-          .where(eq(campaignRecipients.id, recipient.id));
-
-        await enqueueWebhookEvent(
-          db,
-          env,
-          job.userId,
-          'email.bounced',
-          {
-            campaignId: job.campaignId,
-            recipientId: recipient.id,
-            contactId: recipient.contactId,
-            email: recipient.email,
-            reason: bounceReason,
-          },
-          now
-        );
-      }
     } catch (err) {
-      failedCountInBatch++;
-      const errorMessage = (err as Error).message;
-      await db
-        .update(campaignRecipients)
-        .set({
-          status: 'failed',
-          errorMessage,
-        })
-        .where(eq(campaignRecipients.id, recipient.id));
+      sendResult = {
+        success: false,
+        provider: driver.name,
+        deliveredCount: 0,
+        failedCount: 1,
+        errors: [{ email: recipient.email, error: err instanceof Error ? err.message : String(err) }],
+      };
+    }
 
+    const recipientFailed = !sendResult.success || sendResult.failedCount > 0;
+    const bounceReason = sendResult.errors?.[0]?.error || (recipientFailed ? 'Send failed' : null);
+    sentCountInBatch += sendResult.deliveredCount;
+    failedCountInBatch += sendResult.success ? sendResult.failedCount : 1;
+    await db
+      .update(campaignRecipients)
+      .set({
+        status: recipientFailed ? 'failed' : 'sent',
+        providerMessageId: sendResult.messageId || null,
+        errorMessage: bounceReason,
+        sentAt: sendResult.deliveredCount > 0 ? now : null,
+      })
+      .where(eq(campaignRecipients.id, recipient.id));
+
+    if (recipientFailed) {
       await enqueueWebhookEvent(
         db,
         env,
@@ -315,7 +280,7 @@ export async function processEmailJob(
           recipientId: recipient.id,
           contactId: recipient.contactId,
           email: recipient.email,
-          reason: errorMessage,
+          reason: bounceReason,
         },
         now
       );
@@ -339,7 +304,7 @@ export async function processEmailJob(
     const remainingInBatch = await db.query.campaignRecipients.findFirst({
       where: and(
         eq(campaignRecipients.batchId, job.batchId),
-        inArray(campaignRecipients.status, IN_FLIGHT_STATUSES)
+        inArray(campaignRecipients.status, UNFINISHED_STATUSES)
       ),
     });
 
@@ -355,7 +320,7 @@ export async function processEmailJob(
   const remainingInCampaign = await db.query.campaignRecipients.findFirst({
     where: and(
       eq(campaignRecipients.campaignId, job.campaignId),
-      inArray(campaignRecipients.status, IN_FLIGHT_STATUSES)
+      inArray(campaignRecipients.status, UNFINISHED_STATUSES)
     ),
   });
 
