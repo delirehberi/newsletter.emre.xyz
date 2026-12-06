@@ -30,8 +30,11 @@ export const EMAIL_JOB_CHUNK_SIZE = 25;
 export const DISPATCH_LEASE_SECONDS = 15 * 60;
 
 /**
- * Hourly Cron Dispatcher (`0 * * * *`)
- * Identifies scheduled timezone batches matching the current UTC time window and enqueues them.
+ * Cron Dispatcher (runs every 15 minutes, see wrangler.jsonc triggers)
+ * Enqueues every timezone batch whose target dispatch time has passed. A batch is due once
+ * `targetDispatchTimeUtc <= now`, so the 15-minute cadence delivers each batch at most 15 minutes
+ * after its target. Current IANA UTC offsets are multiples of 15 minutes (e.g. +05:30 is due at :30),
+ * so this cadence also covers fractional-offset zones.
  *
  * Batch lifecycle: `pending` -> `dispatching` (claimed, enqueuing in progress) -> `queued` (every
  * recipient reserved) -> `completed`. Recipients are reserved before enqueueing; uncertain sends
@@ -49,11 +52,26 @@ export async function runHourlyCampaignDispatcher(
     console.error('Stale email recipient sweep failed', { error });
   }
 
+  return dispatchDueCampaignBatches(db, env, nowSec);
+}
+
+/**
+ * Dispatches the due batches, optionally limited to one campaign. Used by the cron and, for an
+ * immediate campaign, right after its creation so delivery does not wait for the next cron run.
+ * A batch another run has already claimed is skipped by the lease, so overlapping runs are safe.
+ */
+export async function dispatchDueCampaignBatches(
+  db: Database,
+  env: Bindings,
+  nowSec: number,
+  campaignId?: string
+): Promise<{ dispatchedBatches: number; enqueuedMessages: number }> {
   // Find due batches that are new, or that a previous run started but did not finish enqueuing
   const dueBatches = await db.query.campaignBatches.findMany({
     where: and(
       inArray(campaignBatches.status, ['pending', 'dispatching']),
-      lte(campaignBatches.targetDispatchTimeUtc, nowSec)
+      lte(campaignBatches.targetDispatchTimeUtc, nowSec),
+      campaignId ? eq(campaignBatches.campaignId, campaignId) : undefined
     ),
     with: {
       campaign: true,
