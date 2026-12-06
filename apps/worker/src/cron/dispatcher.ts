@@ -13,13 +13,20 @@ import {
 import { enqueueWebhookEvent } from '../webhooks/dispatcher';
 import { sweepStaleEmailRecipients } from './email-recovery';
 import { completeEmailCampaign } from '../queue/email-consumer';
+import { chunk } from '../db/batch-insert';
 import type { Bindings, EmailJobMessage } from '../types';
 import type { Database } from '@nostr-newsletter/db';
 
 /** Recipients loaded per page while enqueuing a batch. */
 export const DISPATCH_PAGE_SIZE = 500;
-/** Recipients per EMAIL_QUEUE message. */
-export const EMAIL_JOB_CHUNK_SIZE = 50;
+/**
+ * Recipients per EMAIL_QUEUE message. The consumer's D1 cost per message is
+ * maxQueriesPerEmailJob(EMAIL_JOB_CHUNK_SIZE) (queue/email-consumer.ts); times the consumer's
+ * `max_batch_size` in wrangler.jsonc it must stay under D1's 1,000 queries per invocation.
+ * Each dispatched page costs this run 2 queries (page read + one reservation batch), plus 1 when
+ * nothing on the page could be reserved.
+ */
+export const EMAIL_JOB_CHUNK_SIZE = 25;
 export const DISPATCH_LEASE_SECONDS = 15 * 60;
 
 /**
@@ -157,12 +164,14 @@ async function enqueuePendingRecipients(
       return messages;
     }
 
+    const candidateChunks = chunk(page, EMAIL_JOB_CHUNK_SIZE);
+    const reservedIds = await reserveRecipients(
+      db, batch, candidateChunks.map((candidates) => candidates.map((recipient) => recipient.id))
+    );
     const jobs: MessageSendRequest<EmailJobMessage>[] = [];
-    for (let offset = 0; offset < page.length; offset += EMAIL_JOB_CHUNK_SIZE) {
-      const candidates = page.slice(offset, offset + EMAIL_JOB_CHUNK_SIZE);
-      const reservedIds = await reserveRecipients(db, batch, candidates.map((recipient) => recipient.id));
-      const chunk = candidates.filter((recipient) => reservedIds.has(recipient.id));
-      if (chunk.length === 0) continue;
+    for (const candidates of candidateChunks) {
+      const reserved = candidates.filter((recipient) => reservedIds.has(recipient.id));
+      if (reserved.length === 0) continue;
 
       const job: EmailJobMessage = {
         campaignId: campaign.id,
@@ -175,7 +184,7 @@ async function enqueuePendingRecipients(
         fromName: campaign.fromName,
         replyTo: campaign.replyTo,
         subject: campaign.subject,
-        recipients: chunk.map((r) => ({
+        recipients: reserved.map((r) => ({
           recipientId: r.id,
           contactId: r.contactId,
           email: r.email,
@@ -192,10 +201,15 @@ async function enqueuePendingRecipients(
   }
 }
 
+/**
+ * Reserves a page of recipients, one UPDATE per job chunk, in a single D1 batch: one query against
+ * the per-invocation limit however many chunks the page has. The lease check runs inside the same
+ * transaction, so either every chunk sees the lease held or none does.
+ */
 async function reserveRecipients(
   db: Database,
   batch: { id: string; dispatchLeaseUntil: number; campaignId: string },
-  recipientIds: string[]
+  recipientIdChunks: string[][]
 ): Promise<Set<string>> {
   const now = Math.floor(Date.now() / 1000);
   const leaseHeld = and(
@@ -209,15 +223,18 @@ async function reserveRecipients(
       eq(campaigns.id, batch.campaignId), eq(campaigns.status, 'processing')
     )})`
   );
-  const reserved = await db.update(campaignRecipients)
+  const statements = recipientIdChunks.map((recipientIds) => db.update(campaignRecipients)
     .set({ status: 'queued', queuedAt: now })
     .where(and(
       inArray(campaignRecipients.id, recipientIds),
       eq(campaignRecipients.status, 'pending'),
       leaseHeld
-    )).returning({ id: campaignRecipients.id });
+    )).returning({ id: campaignRecipients.id }));
+  const [first, ...rest] = statements;
+  const results = first ? await db.batch([first, ...rest]) : [];
+  const reserved = (results as Array<Array<{ id: string }>>).flat();
   if (reserved.length === 0) {
-    // Recipients removed mid-dispatch (e.g. contact deletion) leave an empty chunk; only a lost
+    // Recipients removed mid-dispatch (e.g. contact deletion) leave an empty page; only a lost
     // lease or a cancelled campaign must stop this owner.
     const [owner] = await db.select({ id: campaignBatches.id }).from(campaignBatches)
       .where(and(eq(campaignBatches.id, batch.id), leaseHeld)).limit(1);

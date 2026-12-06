@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { DISPATCH_LEASE_SECONDS, runHourlyCampaignDispatcher } from '../src/cron/dispatcher';
+import { DISPATCH_LEASE_SECONDS, EMAIL_JOB_CHUNK_SIZE, runHourlyCampaignDispatcher } from '../src/cron/dispatcher';
 import type { EmailJobMessage } from '../src/types';
 import { createTestEnv } from './helpers/mock-env';
 import {
@@ -52,13 +52,13 @@ describe('Hourly dispatcher (T8)', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('a batch with 1200 recipients enqueues 24 jobs covering all of them', async () => {
+  it('a batch with 1200 recipients enqueues one job per EMAIL_JOB_CHUNK_SIZE covering all of them', async () => {
     const { d1, db } = setup(1200);
     const env = createTestEnv(db);
 
     const result = await runHourlyCampaignDispatcher(db, env, NOW_MS);
 
-    expect(result).toEqual({ dispatchedBatches: 1, enqueuedMessages: 24 });
+    expect(result).toEqual({ dispatchedBatches: 1, enqueuedMessages: Math.ceil(1200 / EMAIL_JOB_CHUNK_SIZE) });
     expect(env.EMAIL_QUEUE.sendBatch).toHaveBeenCalledTimes(3);
     const ids = enqueuedRecipientIds(env.EMAIL_QUEUE.sendBatch.mock.calls);
     expect(ids).toHaveLength(1200);

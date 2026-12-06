@@ -35,7 +35,10 @@
     "consumers": [
       {
         "queue": "nostr-newsletter-email-queue",
-        "max_batch_size": 50,
+        // D1 allows 1,000 queries per invocation. Each message costs at most
+        // maxQueriesPerEmailJob(EMAIL_JOB_CHUNK_SIZE) = 15 + 25 queries (queue/email-consumer.ts),
+        // so 10 messages is at most 400. test/d1-query-budget.test.ts enforces this.
+        "max_batch_size": 10,
         "max_batch_timeout": 5,
         "max_retries": 5,
         "dead_letter_queue": "nostr-newsletter-email-dlq"
