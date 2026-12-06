@@ -27,6 +27,16 @@ import type { Bindings, EmailJobMessage } from '../types';
 /** Recipient states that still need a send attempt. Anything else was already handled. */
 const IN_FLIGHT_STATUSES: Array<'pending' | 'queued'> = ['pending', 'queued'];
 const UNFINISHED_STATUSES: Array<'pending' | 'queued' | 'sending'> = [...IN_FLIGHT_STATUSES, 'sending'];
+const RETRY_BASE_DELAY_SECONDS = 60;
+const RETRY_MAX_DELAY_SECONDS = 3_600;
+const RETRY_MAX_EXPONENT = 6;
+
+function retryEmailMessages(messages: readonly Message<EmailJobMessage>[]): void {
+  for (const message of messages) {
+    const exponent = Math.min(message.attempts - 1, RETRY_MAX_EXPONENT);
+    message.retry({ delaySeconds: Math.min(RETRY_BASE_DELAY_SECONDS * 2 ** exponent, RETRY_MAX_DELAY_SECONDS) });
+  }
+}
 
 interface UnsubscribeLinkConfig {
   secret: string;
@@ -53,13 +63,13 @@ export async function processEmailQueueBatch(
     unsubscribeSecret = getAppSecret(env.APP_SECRET, env.ENVIRONMENT);
   } catch (err) {
     console.error(`[EmailConsumer] Cannot sign unsubscribe links: ${(err as Error).message}`);
-    batch.retryAll();
+    retryEmailMessages(batch.messages);
     return;
   }
   const publicBaseUrl = env.PUBLIC_BASE_URL?.trim();
   if (!publicBaseUrl) {
     console.error('[EmailConsumer] PUBLIC_BASE_URL is not configured; cannot build unsubscribe links');
-    batch.retryAll();
+    retryEmailMessages(batch.messages);
     return;
   }
 
@@ -72,7 +82,7 @@ export async function processEmailQueueBatch(
         `[EmailConsumer] Message ${message.id} for campaign ${message.body?.campaignId} failed (attempt ${message.attempts}); retrying:`,
         (err as Error).message
       );
-      message.retry();
+      retryEmailMessages([message]);
     }
   }
 }
@@ -187,7 +197,7 @@ export async function processEmailJob(
   for (const recipient of deliverable) {
     const claimed = await db
       .update(campaignRecipients)
-      .set({ status: 'sending' })
+      .set({ status: 'sending', queuedAt: sql`coalesce(${campaignRecipients.queuedAt}, ${now})` })
       .where(and(eq(campaignRecipients.id, recipient.id), inArray(campaignRecipients.status, IN_FLIGHT_STATUSES)))
       .returning({ id: campaignRecipients.id });
     if (claimed.length === 0) continue;
@@ -299,6 +309,15 @@ export async function processEmailJob(
       .where(eq(campaigns.id, job.campaignId));
   }
 
+  await completeEmailCampaign(db, env, job, now);
+}
+
+export async function completeEmailCampaign(
+  db: Database,
+  env: Bindings,
+  job: Pick<EmailJobMessage, 'campaignId' | 'batchId' | 'userId' | 'subject'>,
+  now: number
+): Promise<void> {
   // 8. Complete the batch once none of its recipients are waiting to be sent
   if (job.batchId) {
     const remainingInBatch = await db.query.campaignRecipients.findFirst({
@@ -337,7 +356,12 @@ export async function processEmailJob(
   }
 }
 
-async function emitCampaignCompleted(db: Database, env: Bindings, job: EmailJobMessage, now: number): Promise<void> {
+async function emitCampaignCompleted(
+  db: Database,
+  env: Bindings,
+  job: Pick<EmailJobMessage, 'campaignId' | 'userId' | 'subject'>,
+  now: number
+): Promise<void> {
   const updatedCampaign = await db.query.campaigns.findFirst({
     where: eq(campaigns.id, job.campaignId),
   });

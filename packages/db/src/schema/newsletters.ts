@@ -151,11 +151,13 @@ export const campaignRecipients = sqliteTable(
       .notNull(),
     errorMessage: text('error_message'),
     providerMessageId: text('provider_message_id'),
+    queuedAt: integer('queued_at'),
     sentAt: integer('sent_at'),
   },
   (table) => ({
     campaignIdx: index('campaign_recipients_campaign_id_idx').on(table.campaignId),
     batchIdx: index('campaign_recipients_batch_id_idx').on(table.batchId),
     statusIdx: index('campaign_recipients_status_idx').on(table.status),
+    statusQueuedIdx: index('campaign_recipients_status_queued_idx').on(table.status, table.queuedAt),
   })
 );

@@ -224,7 +224,7 @@ describe('Email consumer: failure handling (T9)', () => {
     await processEmailQueueBatch(batch, db, createTestEnv(db, { EMAIL: { send }, PUBLIC_BASE_URL: undefined }));
 
     expect(send).not.toHaveBeenCalled();
-    expect(batch.retryAll).toHaveBeenCalled();
+    expect(batch.messages[0]!.retry).toHaveBeenCalledWith({ delaySeconds: 60 });
   });
 });
 
