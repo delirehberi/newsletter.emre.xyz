@@ -18,7 +18,6 @@ import {
   processNostrAuthorEvents,
   createEmailDriver,
   isValidEmailAddress,
-  formatSenderAddress,
   resolveBuiltinSenderAddress,
   getAuthorDisplayName,
   type GeminiModelName,
@@ -753,7 +752,8 @@ newslettersRouter.post('/:id/test-send', async (c) => {
   try {
     const sendResult = await driver.sendBatch(
       {
-        from: formatSenderAddress(fromEmail, fromName),
+        fromEmail,
+        fromName,
         replyTo: replyTo || undefined,
         subject,
         html: personalizedHtml,

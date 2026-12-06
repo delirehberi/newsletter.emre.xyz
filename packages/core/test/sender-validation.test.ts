@@ -82,10 +82,14 @@ describe('Sender Identity Validation', () => {
   });
 
   describe('formatSenderAddress', () => {
-    it('formats display name with email', () => {
-      expect(formatSenderAddress('news@domain.com', 'Nostr Digest')).toBe(
-        'Nostr Digest <news@domain.com>'
+    it('quotes the display name and lowercases the email', () => {
+      expect(formatSenderAddress('News@Domain.com', 'Nostr Digest')).toBe(
+        '"Nostr Digest" <news@domain.com>'
       );
+    });
+
+    it('keeps commas and colons inside the quoted display name', () => {
+      expect(formatSenderAddress('ceo@bank.com', 'Support, ceo')).toBe('"Support, ceo" <ceo@bank.com>');
     });
 
     it('formats email only when name is omitted or whitespace', () => {
@@ -93,9 +97,15 @@ describe('Sender Identity Validation', () => {
       expect(formatSenderAddress('news@domain.com', '   ')).toBe('news@domain.com');
     });
 
-    it('sanitizes quotes in display name', () => {
-      expect(formatSenderAddress('news@domain.com', 'John "The Boss"')).toBe(
-        'John The Boss <news@domain.com>'
+    it('escapes backslashes and quotes in display name', () => {
+      expect(formatSenderAddress('news@domain.com', 'John "The Boss" \\ Co')).toBe(
+        '"John \\"The Boss\\" \\\\ Co" <news@domain.com>'
+      );
+    });
+
+    it('strips angle brackets and CRLF so the name cannot inject a second mailbox or header', () => {
+      expect(formatSenderAddress('news@domain.com', 'Evil <x@y.z>\r\nBcc: a@b.c')).toBe(
+        '"Evil x@y.zBcc: a@b.c" <news@domain.com>'
       );
     });
   });

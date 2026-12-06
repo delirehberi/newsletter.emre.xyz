@@ -11,7 +11,10 @@ export interface SendRecipient {
 }
 
 export interface SendPayload {
-  from: string;
+  /** Bare sender mailbox, e.g. "news@example.com". Never includes a display name. */
+  fromEmail: string;
+  /** Raw, unquoted display name. Drivers quote or encode it as their API requires. */
+  fromName?: string;
   replyTo?: string;
   subject: string;
   html: string;

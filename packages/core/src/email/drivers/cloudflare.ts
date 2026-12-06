@@ -4,6 +4,7 @@
  */
 
 import type { EmailProviderDriver, SendPayload, SendResult, VerificationResult } from '../types';
+import { sanitizeDisplayName } from '../validation';
 
 export interface CloudflareEmailAddress {
   email: string;
@@ -77,6 +78,8 @@ export class CloudflareEmailDriver implements EmailProviderDriver {
     const errors: Array<{ email: string; error: string }> = [];
     let deliveredCount = 0;
     let lastMessageId: string | undefined = undefined;
+    // Structured { email, name } form: Cloudflare encodes the name itself, so no RFC 5322 quoting is needed here.
+    const senderName = sanitizeDisplayName(payload.fromName);
 
     for (const recipient of payload.recipients) {
       try {
@@ -91,7 +94,7 @@ export class CloudflareEmailDriver implements EmailProviderDriver {
         }
 
         const messagePayload: CloudflareEmailMessage = {
-          from: payload.from,
+          from: senderName ? { email: payload.fromEmail, name: senderName } : payload.fromEmail,
           to: recipient.name ? { email: recipient.email, name: recipient.name } : recipient.email,
           subject: payload.subject,
           html: payload.html,

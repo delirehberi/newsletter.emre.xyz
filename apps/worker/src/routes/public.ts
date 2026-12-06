@@ -17,7 +17,6 @@ import {
   isTokenExpired,
   DEFAULT_OPT_IN_EXPIRATION_SECONDS,
   createEmailDriver,
-  formatSenderAddress,
   resolveBuiltinSenderAddress,
   isOriginAllowed,
   normalizeOrigin,
@@ -625,7 +624,8 @@ publicRouter.post('/subscribe', async (c) => {
   try {
     await driver.sendBatch(
       {
-        from: formatSenderAddress(fromEmail, fromName),
+        fromEmail,
+        fromName,
         replyTo: replyTo || undefined,
         subject: optInEmail.subject,
         html: optInEmail.html,
