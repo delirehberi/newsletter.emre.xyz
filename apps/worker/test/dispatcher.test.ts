@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { runHourlyCampaignDispatcher } from '../src/cron/dispatcher';
+import { DISPATCH_LEASE_SECONDS, runHourlyCampaignDispatcher } from '../src/cron/dispatcher';
 import type { EmailJobMessage } from '../src/types';
 import { createTestEnv } from './helpers/mock-env';
 import {
@@ -34,7 +34,8 @@ function setup(recipientCount: number) {
 }
 
 function enqueuedRecipientIds(calls: unknown[][]): string[] {
-  return calls.flatMap(([job]) => (job as EmailJobMessage).recipients.map((r) => r.recipientId));
+  return calls.flatMap(([jobs]) => (jobs as MessageSendRequest<EmailJobMessage>[])
+    .flatMap(({ body }) => body.recipients.map((recipient) => recipient.recipientId)));
 }
 
 function statusCounts(d1: ReturnType<typeof setup>['d1']) {
@@ -58,8 +59,8 @@ describe('Hourly dispatcher (T8)', () => {
     const result = await runHourlyCampaignDispatcher(db, env, NOW_MS);
 
     expect(result).toEqual({ dispatchedBatches: 1, enqueuedMessages: 24 });
-    expect(env.EMAIL_QUEUE.send).toHaveBeenCalledTimes(24);
-    const ids = enqueuedRecipientIds(env.EMAIL_QUEUE.send.mock.calls);
+    expect(env.EMAIL_QUEUE.sendBatch).toHaveBeenCalledTimes(3);
+    const ids = enqueuedRecipientIds(env.EMAIL_QUEUE.sendBatch.mock.calls);
     expect(ids).toHaveLength(1200);
     expect(new Set(ids).size).toBe(1200);
     expect(statusCounts(d1)).toEqual([{ status: 'queued', n: 1200 }]);
@@ -75,31 +76,28 @@ describe('Hourly dispatcher (T8)', () => {
     await runHourlyCampaignDispatcher(db, env, NOW_MS);
     await runHourlyCampaignDispatcher(db, env, NOW_MS + 3_600_000);
 
-    expect(env.EMAIL_QUEUE.send).toHaveBeenCalledTimes(3);
-    expect(new Set(enqueuedRecipientIds(env.EMAIL_QUEUE.send.mock.calls)).size).toBe(120);
+    expect(env.EMAIL_QUEUE.sendBatch).toHaveBeenCalledOnce();
+    expect(new Set(enqueuedRecipientIds(env.EMAIL_QUEUE.sendBatch.mock.calls)).size).toBe(120);
   });
 
-  it('a run that fails part-way is resumed by the next run without duplicates', async () => {
+  it('does not redispatch uncertain queue acceptance on the next run', async () => {
     const { d1, db } = setup(600);
     let calls = 0;
     const send = vi.fn(async () => {
       calls++;
-      if (calls === 4) throw new Error('Queue unavailable');
+      if (calls === 2) throw new Error('Queue acceptance unknown');
     });
-    const env = createTestEnv(db, { EMAIL_QUEUE: { send } });
+    const env = createTestEnv(db, { EMAIL_QUEUE: { sendBatch: send } });
 
-    await expect(runHourlyCampaignDispatcher(db, env, NOW_MS)).rejects.toThrow('Queue unavailable');
+    await expect(runHourlyCampaignDispatcher(db, env, NOW_MS)).resolves.toEqual({ dispatchedBatches: 0, enqueuedMessages: 0 });
     expect(rows(d1, 'SELECT status FROM campaign_batches')).toEqual([{ status: 'dispatching' }]);
-    expect(statusCounts(d1)).toEqual([
-      { status: 'pending', n: 450 },
-      { status: 'queued', n: 150 },
-    ]);
-
-    const result = await runHourlyCampaignDispatcher(db, env, NOW_MS + 3_600_000);
-    expect(result.enqueuedMessages).toBe(9);
     expect(statusCounts(d1)).toEqual([{ status: 'queued', n: 600 }]);
-    // The 4th send threw, so its recipients stayed pending and were enqueued by the second run.
-    const delivered = enqueuedRecipientIds(send.mock.calls.filter((_, i) => i !== 3));
+
+    vi.setSystemTime(NOW_MS + 3_600_000);
+    const result = await runHourlyCampaignDispatcher(db, env, NOW_MS + 3_600_000);
+    expect(result.enqueuedMessages).toBe(0);
+    expect(statusCounts(d1)).toEqual([{ status: 'queued', n: 600 }]);
+    const delivered = enqueuedRecipientIds(send.mock.calls);
     expect(delivered).toHaveLength(600);
     expect(new Set(delivered).size).toBe(600);
   });
@@ -128,6 +126,101 @@ describe('Hourly dispatcher (T8)', () => {
 
     const result = await runHourlyCampaignDispatcher(db, env, NOW_MS);
     expect(result).toEqual({ dispatchedBatches: 0, enqueuedMessages: 0 });
-    expect(env.EMAIL_QUEUE.send).not.toHaveBeenCalled();
+    expect(env.EMAIL_QUEUE.sendBatch).not.toHaveBeenCalled();
+    expect(rows(d1, 'SELECT status FROM campaign_batches')).toEqual([{ status: 'failed' }]);
+  });
+
+  it('continues dispatching later batches after a poison batch', async () => {
+    const { d1, db, campaignId } = setup(1);
+    const batchId = seedBatch(d1, campaignId, { id: 'batch_2', targetDispatchTimeUtc: NOW_MS / 1000 });
+    const contact = seedContact(d1, 'user_1', { email: 'other@example.com' });
+    seedRecipient(d1, campaignId, batchId, contact);
+    const sendBatch = vi.fn().mockRejectedValueOnce(new Error('Queue failure')).mockResolvedValue(undefined);
+    const env = createTestEnv(db, { EMAIL_QUEUE: { sendBatch } });
+
+    await expect(runHourlyCampaignDispatcher(db, env, NOW_MS)).resolves.toEqual({ dispatchedBatches: 1, enqueuedMessages: 1 });
+    expect(sendBatch).toHaveBeenCalledTimes(2);
+    expect(rows(d1, "SELECT status FROM campaign_batches WHERE id = 'batch_2'")).toEqual([{ status: 'queued' }]);
+  });
+
+  it('does not let an overlapping run acquire a live dispatch lease', async () => {
+    const { d1, db } = setup(600);
+    const env = createTestEnv(db);
+    env.EMAIL_QUEUE.sendBatch.mockImplementationOnce(async () => {
+      expect(rows(d1, "SELECT dispatch_lease_until FROM campaign_batches")).toEqual([
+        { dispatch_lease_until: NOW_MS / 1000 + DISPATCH_LEASE_SECONDS },
+      ]);
+      const result = await runHourlyCampaignDispatcher(db, env, NOW_MS);
+      expect(result).toEqual({ dispatchedBatches: 0, enqueuedMessages: 0 });
+    });
+
+    await runHourlyCampaignDispatcher(db, env, NOW_MS);
+    const ids = enqueuedRecipientIds(env.EMAIL_QUEUE.sendBatch.mock.calls);
+    expect(ids).toHaveLength(600);
+    expect(new Set(ids).size).toBe(600);
+    expect(rows(d1, 'SELECT dispatch_lease_until FROM campaign_batches')).toEqual([{ dispatch_lease_until: null }]);
+  });
+
+  it.each([null, NOW_MS / 1000])('reclaims abandoned dispatching batches with lease %s', async (lease) => {
+    const { d1, db } = setup(1);
+    d1.sqlite.prepare("UPDATE campaign_batches SET status = 'dispatching', dispatch_lease_until = ?").run(lease);
+    const env = createTestEnv(db);
+
+    expect(await runHourlyCampaignDispatcher(db, env, NOW_MS)).toEqual({ dispatchedBatches: 1, enqueuedMessages: 1 });
+    expect(statusCounts(d1)).toEqual([{ status: 'queued', n: 1 }]);
+  });
+
+  it('fences an expired owner before reserving its next page', async () => {
+    const { d1, db } = setup(600);
+    const env = createTestEnv(db);
+    env.EMAIL_QUEUE.sendBatch.mockImplementationOnce(async () => {
+      vi.setSystemTime(NOW_MS + DISPATCH_LEASE_SECONDS * 1000);
+    });
+
+    await runHourlyCampaignDispatcher(db, env, NOW_MS);
+    expect(statusCounts(d1)).toEqual([{ status: 'pending', n: 100 }, { status: 'queued', n: 500 }]);
+    await runHourlyCampaignDispatcher(db, env, Date.now());
+    const ids = enqueuedRecipientIds(env.EMAIL_QUEUE.sendBatch.mock.calls);
+    expect(ids).toHaveLength(600);
+    expect(new Set(ids).size).toBe(600);
+  });
+
+  it('stops reserving when the campaign is cancelled mid-dispatch and fails the batch next run', async () => {
+    const { d1, db } = setup(600);
+    const env = createTestEnv(db);
+    env.EMAIL_QUEUE.sendBatch.mockImplementationOnce(async () => {
+      d1.sqlite.exec("UPDATE campaigns SET status = 'cancelled'");
+    });
+
+    await expect(runHourlyCampaignDispatcher(db, env, NOW_MS)).resolves.toEqual({ dispatchedBatches: 0, enqueuedMessages: 0 });
+    expect(env.EMAIL_QUEUE.sendBatch).toHaveBeenCalledOnce();
+    expect(statusCounts(d1)).toEqual([{ status: 'pending', n: 100 }, { status: 'queued', n: 500 }]);
+
+    await runHourlyCampaignDispatcher(db, env, NOW_MS + 3_600_000);
+    expect(env.EMAIL_QUEUE.sendBatch).toHaveBeenCalledOnce();
+    expect(rows(d1, 'SELECT status, dispatch_lease_until FROM campaign_batches')).toEqual([
+      { status: 'failed', dispatch_lease_until: null },
+    ]);
+  });
+
+  it('completes an empty campaign after contact deletion', async () => {
+    const { d1, db } = setup(1);
+    d1.sqlite.exec('DELETE FROM contacts');
+    const env = createTestEnv(db);
+
+    await runHourlyCampaignDispatcher(db, env, NOW_MS);
+    expect(rows(d1, 'SELECT status FROM campaigns')).toEqual([{ status: 'completed' }]);
+    expect(rows(d1, 'SELECT status FROM campaign_batches')).toEqual([{ status: 'completed' }]);
+    expect(env.EMAIL_QUEUE.sendBatch).not.toHaveBeenCalled();
+  });
+
+  it('does not complete a batch whose recipient is being sent', async () => {
+    const { d1, db } = setup(1);
+    d1.sqlite.exec("UPDATE campaign_recipients SET status = 'sending'");
+    const env = createTestEnv(db);
+
+    await runHourlyCampaignDispatcher(db, env, NOW_MS);
+    expect(rows(d1, 'SELECT status FROM campaign_batches')).toEqual([{ status: 'queued' }]);
+    expect(rows(d1, 'SELECT status FROM campaigns')).toEqual([{ status: 'processing' }]);
   });
 });

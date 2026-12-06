@@ -117,6 +117,7 @@ export const campaignBatches = sqliteTable(
     recipientsCount: integer('recipients_count').default(0).notNull(),
     createdAt: integer('created_at').notNull(),
     dispatchedAt: integer('dispatched_at'),
+    dispatchLeaseUntil: integer('dispatch_lease_until'),
   },
   (table) => ({
     campaignIdx: index('campaign_batches_campaign_id_idx').on(table.campaignId),
