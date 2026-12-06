@@ -24,10 +24,12 @@ import {
   verifyTurnstileToken,
   isValidTimezone,
   TURNSTILE_SCRIPT_URL,
+  type SendResult,
 } from '@nostr-newsletter/core';
 import { renderOptInEmail, escapeHtml } from '@nostr-newsletter/templates';
 import { decryptWithAppSecret, getAppSecret } from '../middleware/encryption';
 import { resolveOwnedProviderKey } from '../email/provider-keys';
+import { classifyDeliveryFailure, isEmailSuppressed, recordSuppression } from '../email/suppressions';
 import { enqueueWebhookEvent } from '../webhooks/dispatcher';
 import {
   consumeRateLimit,
@@ -37,10 +39,15 @@ import {
   clientIp,
   SUBSCRIBE_LIMIT_PER_IP,
   SUBSCRIBE_LIMIT_PER_ADDRESS,
-  SUBSCRIBE_LIMIT_PER_CREATOR,
 } from '../middleware/rate-limit';
 import type { Database } from '@nostr-newsletter/db';
 import type { Bindings, Variables, ApiResponse } from '../types';
+
+/**
+ * Subscribe attempts one IP may make to one creator's form per hour. Keyed by IP and creator, so
+ * other visitors keep working while one source is throttled.
+ */
+export const SUBSCRIBE_LIMIT_PER_IP_PER_CREATOR = { limit: 5, windowSeconds: 3600 };
 
 export const publicRouter = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
@@ -493,9 +500,13 @@ publicRouter.post('/subscribe', async (c) => {
     c.header('Vary', 'Origin');
   }
 
-  // Protects recipients from confirmation-email bombing and the creator's sending quota.
+  // Protects recipients from confirmation-email bombing and the creator's sending quota. The
+  // creator bucket is per IP, so a handful of IPs cannot lock everyone out of a signup form.
   const exceeded = await consumeRateLimits(db, [
-    { key: `subscribe:creator:${user.id}`, ...SUBSCRIBE_LIMIT_PER_CREATOR },
+    {
+      key: `subscribe:creator-ip:${user.id}:${await rateLimitSubject(ip)}`,
+      ...SUBSCRIBE_LIMIT_PER_IP_PER_CREATOR,
+    },
     { key: `subscribe:address:${user.id}:${await rateLimitSubject(cleanEmail)}`, ...SUBSCRIBE_LIMIT_PER_ADDRESS },
   ]);
   if (exceeded) {
@@ -505,7 +516,7 @@ publicRouter.post('/subscribe', async (c) => {
   const now = Math.floor(Date.now() / 1000);
 
   // Check if contact already exists
-  let existingContact = await db.query.contacts.findFirst({
+  const existingContact = await db.query.contacts.findFirst({
     where: and(eq(contacts.userId, user.id), eq(contacts.email, cleanEmail)),
   });
 
@@ -520,13 +531,69 @@ publicRouter.post('/subscribe', async (c) => {
     );
   }
 
+  // Bounced or complained addresses stay suppressed: no confirmation email, no status change.
+  if (existingContact?.status === 'bounced' || (await isEmailSuppressed(db, user.id, cleanEmail))) {
+    return c.json<ApiResponse>(
+      {
+        success: false,
+        error: 'This email address cannot be subscribed to this newsletter.',
+        timestamp: Date.now(),
+      },
+      409
+    );
+  }
+
+  // Resolve sender credentials & provider before writing anything. Same default resolution as
+  // campaigns: the creator's default key, then any of their keys, then the platform sender.
+  let providerType: 'cloudflare_email' | 'resend' | 'mailchimp' | 'custom' = 'cloudflare_email';
+  let providerCredentials: Record<string, string> = {};
+  let fromEmail = resolveBuiltinSenderAddress({
+    platformDomain: env.PLATFORM_EMAIL_DOMAIN,
+    npub: user.npub,
+    pubkey: user.pubkey,
+    nip05: user.profile?.nip05,
+    username: user.profile?.name,
+  });
+  let fromName = user.profile?.displayName || user.profile?.name || 'Newsletter';
+  let replyTo: string | undefined = undefined;
+
+  const providerResolution = await resolveOwnedProviderKey(db, user.id);
+  const activeProviderKey = providerResolution.ok ? providerResolution.providerKey : null;
+
+  if (activeProviderKey) {
+    try {
+      const decrypted = await decryptWithAppSecret(activeProviderKey.encryptedConfig, env.APP_SECRET, env.ENVIRONMENT);
+      providerCredentials = JSON.parse(decrypted);
+      providerType = activeProviderKey.provider as any;
+      if (activeProviderKey.fromEmail) fromEmail = activeProviderKey.fromEmail;
+      if (activeProviderKey.fromName) fromName = activeProviderKey.fromName;
+      if (activeProviderKey.replyTo) replyTo = activeProviderKey.replyTo;
+    } catch (err) {
+      // Never fall back to the platform sender for a creator who configured their own provider.
+      console.error(
+        `[Subscribe] requestId=${c.get('requestId')} cannot decrypt provider key ${activeProviderKey.id} for user ${user.id}:`,
+        (err as Error).message
+      );
+      return c.json<ApiResponse>(
+        {
+          success: false,
+          error: 'This newsletter cannot send confirmation emails right now. Please try again later.',
+          timestamp: Date.now(),
+        },
+        503
+      );
+    }
+  }
+
+  // An existing pending or unsubscribed contact keeps its status until the link is confirmed, so
+  // an anonymous request can never turn it into `pending` for the creator to re-subscribe.
   let contactId = existingContact?.id;
+  const createdContact = !existingContact;
 
   if (existingContact) {
     await db
       .update(contacts)
       .set({
-        status: 'pending',
         name: cleanName || existingContact.name,
         timezone: timezone ?? existingContact.timezone,
         updatedAt: now,
@@ -562,9 +629,10 @@ publicRouter.post('/subscribe', async (c) => {
   // Generate double opt-in confirmation token
   const token = generateSubscriptionToken();
   const expiresAt = now + DEFAULT_OPT_IN_EXPIRATION_SECONDS;
+  const confirmationId = crypto.randomUUID();
 
   await db.insert(subscriptionConfirmations).values({
-    id: crypto.randomUUID(),
+    id: confirmationId,
     userId: user.id,
     contactId: contactId!,
     token,
@@ -587,42 +655,13 @@ publicRouter.post('/subscribe', async (c) => {
     expiresInHours: 48,
   });
 
-  // Resolve sender credentials & provider
-  let providerType: 'cloudflare_email' | 'resend' | 'mailchimp' | 'custom' = 'cloudflare_email';
-  let providerCredentials: Record<string, string> = {};
-  let fromEmail = resolveBuiltinSenderAddress({
-    platformDomain: env.PLATFORM_EMAIL_DOMAIN,
-    npub: user.npub,
-    pubkey: user.pubkey,
-    nip05: user.profile?.nip05,
-    username: user.profile?.name,
-  });
-  let fromName = user.profile?.displayName || user.profile?.name || 'Newsletter';
-  let replyTo: string | undefined = undefined;
-
-  // Same default resolution as campaigns: the creator's default key, then any of their keys.
-  const providerResolution = await resolveOwnedProviderKey(db, user.id);
-  const activeProviderKey = providerResolution.ok ? providerResolution.providerKey : null;
-
-  if (activeProviderKey) {
-    try {
-      const decrypted = await decryptWithAppSecret(activeProviderKey.encryptedConfig, env.APP_SECRET, env.ENVIRONMENT);
-      providerCredentials = JSON.parse(decrypted);
-      providerType = activeProviderKey.provider as any;
-      if (activeProviderKey.fromEmail) fromEmail = activeProviderKey.fromEmail;
-      if (activeProviderKey.fromName) fromName = activeProviderKey.fromName;
-      if (activeProviderKey.replyTo) replyTo = activeProviderKey.replyTo;
-    } catch (err) {
-      console.error('[Subscribe] Failed to decrypt provider key, falling back to default email driver:', err);
-    }
-  }
-
   const driver = createEmailDriver(providerType, {
     cloudflareEmailBinding: env.EMAIL,
   });
 
+  let sendResult: SendResult;
   try {
-    await driver.sendBatch(
+    sendResult = await driver.sendBatch(
       {
         fromEmail,
         fromName,
@@ -641,8 +680,47 @@ publicRouter.post('/subscribe', async (c) => {
       providerCredentials
     );
   } catch (sendErr) {
-    console.error('[Subscribe] Error delivering double opt-in confirmation email:', sendErr);
-    // Proceed so user is not blocked if worker is running in dev without live SMTP
+    sendResult = {
+      success: false,
+      provider: driver.name,
+      deliveredCount: 0,
+      failedCount: 1,
+      errors: [{ email: cleanEmail, error: sendErr instanceof Error ? sendErr.message : String(sendErr) }],
+    };
+  }
+
+  if (!sendResult.success || sendResult.failedCount > 0) {
+    const sendError = sendResult.errors?.[0]?.error || 'Send failed';
+    console.error(
+      `[Subscribe] requestId=${c.get('requestId')} confirmation email for user ${user.id} failed via ${driver.name}:`,
+      sendError
+    );
+
+    const suppression = classifyDeliveryFailure(sendError);
+    if (suppression) {
+      await recordSuppression(db, { userId: user.id, email: cleanEmail, reason: suppression, detail: sendError, now });
+    }
+
+    // Leave no usable link or unconfirmed contact behind for a confirmation that was never sent.
+    if (createdContact) {
+      await db.delete(contacts).where(eq(contacts.id, contactId!));
+    } else {
+      await db
+        .update(subscriptionConfirmations)
+        .set({ expiresAt: now })
+        .where(eq(subscriptionConfirmations.id, confirmationId));
+    }
+
+    return c.json<ApiResponse>(
+      {
+        success: false,
+        error: suppression
+          ? 'This email address cannot be subscribed to this newsletter.'
+          : 'We could not send the confirmation email. Please try again later.',
+        timestamp: Date.now(),
+      },
+      suppression ? 409 : 502
+    );
   }
 
   const isHtmlAccept = (c.req.header('accept') || '').includes('text/html');
@@ -828,6 +906,18 @@ publicRouter.get('/confirm-subscription', async (c) => {
         '#f59e0b'
       ),
       400
+    );
+  }
+
+  // Bounces and complaints are never cleared by an opt-in, even one issued before them.
+  if (contact.status === 'bounced' || (await isEmailSuppressed(db, confirmation.userId, contact.email))) {
+    return c.html(
+      confirmationNoticePage(
+        'Subscription Unavailable',
+        'This email address cannot be subscribed to this newsletter.',
+        '#ef4444'
+      ),
+      409
     );
   }
 

@@ -2,6 +2,7 @@ import {
   campaigns,
   campaignBatches,
   campaignRecipients,
+  contacts,
   newsletters,
   providerKeys,
   unsubscribes,
@@ -20,6 +21,7 @@ import {
 } from '@nostr-newsletter/core';
 import { decryptWithAppSecret, getAppSecret } from '../middleware/encryption';
 import { enqueueWebhookEvent } from '../webhooks/dispatcher';
+import { classifyDeliveryFailure, findSuppressedEmails, recordSuppression } from '../email/suppressions';
 import type { Database } from '@nostr-newsletter/db';
 import type { Bindings, EmailJobMessage } from '../types';
 
@@ -149,7 +151,7 @@ export async function processEmailJob(
         })
       : [];
 
-  // 4. Addresses that unsubscribed after the campaign was scheduled
+  // 4. Addresses that unsubscribed, bounced or complained after the campaign was scheduled
   const deliverableEmails = Array.from(new Set(deliverable.map((r) => r.email.toLowerCase())));
   const suppressedEmails = new Set(
     deliverableEmails.length > 0
@@ -161,6 +163,7 @@ export async function processEmailJob(
         ).map((row) => row.email.toLowerCase())
       : []
   );
+  const bouncedEmails = await findSuppressedEmails(db, job.userId, deliverableEmails);
 
   // 5. Initialize provider driver & credentials (only keys owned by the campaign's creator)
   let provider: 'cloudflare_email' | 'resend' | 'mailchimp' | 'custom' = 'cloudflare_email';
@@ -207,6 +210,8 @@ export async function processEmailJob(
       skipReason = `Contact is ${contact?.status ?? 'deleted'}`;
     } else if (suppressedEmails.has(recipient.email.toLowerCase())) {
       skipReason = 'Contact unsubscribed';
+    } else if (bouncedEmails.has(recipient.email.toLowerCase())) {
+      skipReason = 'Address is suppressed after a bounce or complaint';
     }
 
     if (skipReason) {
@@ -280,6 +285,22 @@ export async function processEmailJob(
       .where(eq(campaignRecipients.id, recipient.id));
 
     if (recipientFailed) {
+      const suppression = classifyDeliveryFailure(bounceReason);
+      if (suppression) {
+        await recordSuppression(db, {
+          userId: job.userId,
+          email: recipient.email,
+          reason: suppression,
+          detail: bounceReason,
+          campaignId: job.campaignId,
+          now,
+        });
+        await db
+          .update(contacts)
+          .set({ status: suppression === 'bounce' ? 'bounced' : 'unsubscribed', updatedAt: now })
+          .where(and(eq(contacts.id, recipient.contactId), eq(contacts.userId, job.userId)));
+      }
+
       await enqueueWebhookEvent(
         db,
         env,
