@@ -6,9 +6,13 @@ import {
   and,
   lte,
   inArray,
+  or,
+  isNull,
+  sql,
 } from '@nostr-newsletter/db';
 import { enqueueWebhookEvent } from '../webhooks/dispatcher';
 import { sweepStaleEmailRecipients } from './email-recovery';
+import { completeEmailCampaign } from '../queue/email-consumer';
 import type { Bindings, EmailJobMessage } from '../types';
 import type { Database } from '@nostr-newsletter/db';
 
@@ -16,15 +20,15 @@ import type { Database } from '@nostr-newsletter/db';
 export const DISPATCH_PAGE_SIZE = 500;
 /** Recipients per EMAIL_QUEUE message. */
 export const EMAIL_JOB_CHUNK_SIZE = 50;
+export const DISPATCH_LEASE_SECONDS = 15 * 60;
 
 /**
  * Hourly Cron Dispatcher (`0 * * * *`)
  * Identifies scheduled timezone batches matching the current UTC time window and enqueues them.
  *
  * Batch lifecycle: `pending` -> `dispatching` (claimed, enqueuing in progress) -> `queued` (every
- * recipient enqueued) -> `completed` (set by the email consumer). Recipients move `pending` -> `queued`
- * as soon as their queue message is sent, so a run that stops part-way leaves the batch `dispatching`
- * and the next run enqueues only the recipients that are still `pending`.
+ * recipient reserved) -> `completed`. Recipients are reserved before enqueueing; uncertain sends
+ * remain queued for stale-delivery recovery rather than risking a duplicate email.
  */
 export async function runHourlyCampaignDispatcher(
   db: Database,
@@ -32,7 +36,11 @@ export async function runHourlyCampaignDispatcher(
   scheduledTime: number
 ): Promise<{ dispatchedBatches: number; enqueuedMessages: number }> {
   const nowSec = Math.floor(scheduledTime / 1000);
-  await sweepStaleEmailRecipients(db, env, nowSec);
+  try {
+    await sweepStaleEmailRecipients(db, env, nowSec);
+  } catch (error) {
+    console.error('Stale email recipient sweep failed', { error });
+  }
 
   // Find due batches that are new, or that a previous run started but did not finish enqueuing
   const dueBatches = await db.query.campaignBatches.findMany({
@@ -49,78 +57,14 @@ export async function runHourlyCampaignDispatcher(
   let enqueuedMessages = 0;
 
   for (const batch of dueBatches) {
-    const campaign = batch.campaign;
-
-    // Only process if parent campaign is scheduled or processing
-    if (!campaign || (campaign.status !== 'scheduled' && campaign.status !== 'processing')) {
-      continue;
+    try {
+      const sent = await dispatchBatch(db, env, batch);
+      if (sent === null) continue;
+      enqueuedMessages += sent;
+      dispatchedBatches++;
+    } catch (error) {
+      console.error('Campaign batch dispatch failed', { batchId: batch.id, error });
     }
-
-    const now = Math.floor(Date.now() / 1000);
-
-    // Claim a new batch; the conditional update keeps overlapping runs from both claiming it
-    if (batch.status === 'pending') {
-      const claimed = await db
-        .update(campaignBatches)
-        .set({
-          status: 'dispatching',
-          dispatchedAt: now,
-        })
-        .where(and(eq(campaignBatches.id, batch.id), eq(campaignBatches.status, 'pending')))
-        .returning({ id: campaignBatches.id });
-      if (claimed.length === 0) {
-        continue;
-      }
-    }
-
-    // Move the parent campaign to processing once; only the run that makes the transition
-    // emits campaign.started, even when several of its batches are due together.
-    const started =
-      campaign.status === 'scheduled'
-        ? await db
-            .update(campaigns)
-            .set({ status: 'processing', updatedAt: now })
-            .where(and(eq(campaigns.id, campaign.id), eq(campaigns.status, 'scheduled')))
-            .returning({ id: campaigns.id })
-        : [];
-
-    if (started.length > 0) {
-      await enqueueWebhookEvent(
-        db,
-        env,
-        campaign.userId,
-        'campaign.started',
-        {
-          campaignId: campaign.id,
-          name: campaign.name,
-          subject: campaign.subject,
-          totalRecipients: campaign.totalRecipients,
-        },
-        now
-      );
-    }
-
-    const sent = await enqueuePendingRecipients(db, env, campaign, batch);
-    enqueuedMessages += sent;
-
-    // Every recipient is enqueued; the email consumer completes the batch once they are processed.
-    // A batch with nothing left in flight is completed here, since no consumer run will see it.
-    // The status guard keeps a batch the consumer already completed from moving backwards.
-    const inFlight =
-      sent > 0
-        ? true
-        : !!(await db.query.campaignRecipients.findFirst({
-            where: and(
-              eq(campaignRecipients.batchId, batch.id),
-              inArray(campaignRecipients.status, ['pending', 'queued'])
-            ),
-          }));
-    await db
-      .update(campaignBatches)
-      .set({ status: inFlight ? 'queued' : 'completed' })
-      .where(and(eq(campaignBatches.id, batch.id), eq(campaignBatches.status, 'dispatching')));
-
-    dispatchedBatches++;
   }
 
   return { dispatchedBatches, enqueuedMessages };
@@ -129,16 +73,74 @@ export async function runHourlyCampaignDispatcher(
 type DueBatch = Awaited<ReturnType<Database['query']['campaignBatches']['findMany']>>[number];
 type CampaignRecord = NonNullable<Awaited<ReturnType<Database['query']['campaigns']['findFirst']>>>;
 
+async function dispatchBatch(
+  db: Database,
+  env: Bindings,
+  batch: DueBatch & { campaign: CampaignRecord | null }
+): Promise<number | null> {
+  const campaign = batch.campaign;
+
+  // Only process if parent campaign is scheduled or processing
+  if (!campaign || (campaign.status !== 'scheduled' && campaign.status !== 'processing')) {
+    await db.update(campaignBatches)
+      .set({ status: 'failed', dispatchLeaseUntil: null })
+      .where(and(eq(campaignBatches.id, batch.id), inArray(campaignBatches.status, ['pending', 'dispatching'])));
+    return null;
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const leaseUntil = now + DISPATCH_LEASE_SECONDS;
+  const claimed = await db.update(campaignBatches)
+    .set({ status: 'dispatching', dispatchedAt: now, dispatchLeaseUntil: leaseUntil })
+    .where(and(
+      eq(campaignBatches.id, batch.id),
+      inArray(campaignBatches.status, ['pending', 'dispatching']),
+      or(isNull(campaignBatches.dispatchLeaseUntil), lte(campaignBatches.dispatchLeaseUntil, now))
+    )).returning({ id: campaignBatches.id });
+  if (claimed.length === 0) return null;
+
+  await startCampaign(db, env, campaign, now);
+  const sent = await enqueuePendingRecipients(db, env, campaign, { ...batch, dispatchLeaseUntil: leaseUntil });
+
+  // The status guard keeps a batch the consumer already completed from moving backwards.
+  await db.update(campaignBatches)
+    .set({ status: 'queued', dispatchLeaseUntil: null })
+    .where(and(eq(campaignBatches.id, batch.id), eq(campaignBatches.status, 'dispatching'),
+      eq(campaignBatches.dispatchLeaseUntil, leaseUntil)));
+  await completeEmailCampaign(db, env, {
+    campaignId: campaign.id, batchId: batch.id, userId: campaign.userId, subject: campaign.subject,
+  }, now);
+  return sent;
+}
+
+async function startCampaign(db: Database, env: Bindings, campaign: CampaignRecord, now: number): Promise<void> {
+  // Move the parent campaign to processing once; only the run that makes the transition
+  // emits campaign.started, even when several of its batches are due together.
+  const started = campaign.status === 'scheduled'
+    ? await db.update(campaigns)
+        .set({ status: 'processing', updatedAt: now })
+        .where(and(eq(campaigns.id, campaign.id), eq(campaigns.status, 'scheduled')))
+        .returning({ id: campaigns.id })
+    : [];
+  if (started.length === 0) return;
+  await enqueueWebhookEvent(db, env, campaign.userId, 'campaign.started', {
+    campaignId: campaign.id,
+    name: campaign.name,
+    subject: campaign.subject,
+    totalRecipients: campaign.totalRecipients,
+  }, now);
+}
+
 /**
  * Enqueues every `pending` recipient of a batch, one page at a time, in messages of
- * EMAIL_JOB_CHUNK_SIZE recipients. Each chunk is marked `queued` right after its message is sent,
- * so the next page query never returns it again. Returns the number of messages sent.
+ * EMAIL_JOB_CHUNK_SIZE recipients. Reserve each page before sending so a crash after queue
+ * acceptance cannot cause redispatch. Uncertain reservations follow queuedAt recovery.
  */
 async function enqueuePendingRecipients(
   db: Database,
   env: Bindings,
   campaign: CampaignRecord,
-  batch: Pick<DueBatch, 'id' | 'timezone'>
+  batch: Pick<DueBatch, 'id' | 'timezone' | 'campaignId'> & { dispatchLeaseUntil: number }
 ): Promise<number> {
   let messages = 0;
 
@@ -155,8 +157,12 @@ async function enqueuePendingRecipients(
       return messages;
     }
 
-    for (let i = 0; i < page.length; i += EMAIL_JOB_CHUNK_SIZE) {
-      const chunk = page.slice(i, i + EMAIL_JOB_CHUNK_SIZE);
+    const jobs: MessageSendRequest<EmailJobMessage>[] = [];
+    for (let offset = 0; offset < page.length; offset += EMAIL_JOB_CHUNK_SIZE) {
+      const candidates = page.slice(offset, offset + EMAIL_JOB_CHUNK_SIZE);
+      const reservedIds = await reserveRecipients(db, batch, candidates.map((recipient) => recipient.id));
+      const chunk = candidates.filter((recipient) => reservedIds.has(recipient.id));
+      if (chunk.length === 0) continue;
 
       const job: EmailJobMessage = {
         campaignId: campaign.id,
@@ -178,22 +184,44 @@ async function enqueuePendingRecipients(
         })),
       };
 
-      await env.EMAIL_QUEUE.send(job);
-      messages++;
-
-      // The consumer may already have processed this chunk; only `pending` rows move to `queued`.
-      await db
-        .update(campaignRecipients)
-        .set({ status: 'queued', queuedAt: Math.floor(Date.now() / 1000) })
-        .where(
-          and(
-            inArray(
-              campaignRecipients.id,
-              chunk.map((r) => r.id)
-            ),
-            eq(campaignRecipients.status, 'pending')
-          )
-        );
+      jobs.push({ body: job });
     }
+    if (jobs.length === 0) continue;
+    await env.EMAIL_QUEUE.sendBatch(jobs);
+    messages += jobs.length;
   }
+}
+
+async function reserveRecipients(
+  db: Database,
+  batch: { id: string; dispatchLeaseUntil: number; campaignId: string },
+  recipientIds: string[]
+): Promise<Set<string>> {
+  const now = Math.floor(Date.now() / 1000);
+  const leaseHeld = and(
+    sql`exists (select 1 from ${campaignBatches} where ${and(
+      eq(campaignBatches.id, batch.id),
+      eq(campaignBatches.status, 'dispatching'),
+      eq(campaignBatches.dispatchLeaseUntil, batch.dispatchLeaseUntil),
+      sql`${campaignBatches.dispatchLeaseUntil} > ${now}`
+    )})`,
+    sql`exists (select 1 from ${campaigns} where ${and(
+      eq(campaigns.id, batch.campaignId), eq(campaigns.status, 'processing')
+    )})`
+  );
+  const reserved = await db.update(campaignRecipients)
+    .set({ status: 'queued', queuedAt: now })
+    .where(and(
+      inArray(campaignRecipients.id, recipientIds),
+      eq(campaignRecipients.status, 'pending'),
+      leaseHeld
+    )).returning({ id: campaignRecipients.id });
+  if (reserved.length === 0) {
+    // Recipients removed mid-dispatch (e.g. contact deletion) leave an empty chunk; only a lost
+    // lease or a cancelled campaign must stop this owner.
+    const [owner] = await db.select({ id: campaignBatches.id }).from(campaignBatches)
+      .where(and(eq(campaignBatches.id, batch.id), leaseHeld)).limit(1);
+    if (!owner) throw new Error('Dispatch lease expired or campaign no longer dispatchable');
+  }
+  return new Set(reserved.map((recipient) => recipient.id));
 }
