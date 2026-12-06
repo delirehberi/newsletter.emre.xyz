@@ -5,6 +5,7 @@ import {
   contacts,
   newsletters,
   providerKeys,
+  suppressions,
   unsubscribes,
   eq,
   and,
@@ -21,9 +22,32 @@ import {
 } from '@nostr-newsletter/core';
 import { decryptWithAppSecret, getAppSecret } from '../middleware/encryption';
 import { enqueueWebhookEvent } from '../webhooks/dispatcher';
-import { classifyDeliveryFailure, findSuppressedEmails, recordSuppression } from '../email/suppressions';
+import { classifyDeliveryFailure, findSuppressedEmails } from '../email/suppressions';
+import { chunk, type D1BatchStatement } from '../db/batch-insert';
 import type { Database } from '@nostr-newsletter/db';
 import type { Bindings, EmailJobMessage } from '../types';
+
+/**
+ * D1 query budget. Workers Paid allows 1,000 D1 queries per invocation, and one `db.batch()`
+ * counts as a single query. For a message of up to 90 recipients the consumer runs at most:
+ * - 6 reads: campaign, newsletter, recipients, unsubscribes, suppressions, provider key
+ * - 3 writes: claim/skip batch, outcome batch, campaign totals
+ * - 6 for completion: batch check + update, campaign check + update, final read + webhook lookup
+ * - plus 1 webhook lookup per recipient whose send failed (`email.bounced`).
+ * With `max_batch_size` 10 (wrangler.jsonc) and EMAIL_JOB_CHUNK_SIZE 25 (cron/dispatcher.ts) the
+ * worst case is 10 x (15 + 25) = 400 queries per invocation.
+ */
+export const EMAIL_JOB_FIXED_QUERIES = 15;
+export const D1_QUERIES_PER_INVOCATION = 1_000;
+
+/** Upper bound on D1 queries for one EMAIL_QUEUE message carrying `recipients` recipients. */
+export function maxQueriesPerEmailJob(recipients: number): number {
+  return EMAIL_JOB_FIXED_QUERIES + recipients;
+}
+
+/** Ids per `WHERE id IN (...)`, leaving room under D1's 100 bound parameters for the other values. */
+const IDS_PER_STATEMENT = 90;
+const MAX_SUPPRESSION_DETAIL_LENGTH = 500;
 
 /** Recipient states that still need a send attempt. Anything else was already handled. */
 const IN_FLIGHT_STATUSES: Array<'pending' | 'queued'> = ['pending', 'queued'];
@@ -192,133 +216,156 @@ export async function processEmailJob(
     cloudflareEmailBinding: env.EMAIL,
   });
 
-  let sentCountInBatch = 0;
-  let failedCountInBatch = 0;
-
-  // 6. Dispatch to recipients in this chunk, recording each outcome before the next send
+  // 6. Claim every sendable recipient and skip ineligible ones in one D1 batch. Only rows this
+  //    delivery claimed are sent, so a duplicate delivery of the message cannot email anyone twice.
+  const skipGroups = new Map<string, string[]>();
+  const sendable: typeof deliverable = [];
   for (const recipient of deliverable) {
-    const claimed = await db
-      .update(campaignRecipients)
-      .set({ status: 'sending', queuedAt: sql`coalesce(${campaignRecipients.queuedAt}, ${now})` })
-      .where(and(eq(campaignRecipients.id, recipient.id), inArray(campaignRecipients.status, IN_FLIGHT_STATUSES)))
-      .returning({ id: campaignRecipients.id });
-    if (claimed.length === 0) continue;
+    const reason = skipReasonFor(recipient, suppressedEmails, bouncedEmails);
+    if (reason) skipGroups.set(reason, [...(skipGroups.get(reason) ?? []), recipient.id]);
+    else sendable.push(recipient);
+  }
 
-    const contact = recipient.contact;
-    let skipReason: string | null = null;
-    if (!contact || contact.status !== 'subscribed') {
-      skipReason = `Contact is ${contact?.status ?? 'deleted'}`;
-    } else if (suppressedEmails.has(recipient.email.toLowerCase())) {
-      skipReason = 'Contact unsubscribed';
-    } else if (bouncedEmails.has(recipient.email.toLowerCase())) {
-      skipReason = 'Address is suppressed after a bounce or complaint';
-    }
+  const inFlight = inArray(campaignRecipients.status, IN_FLIGHT_STATUSES);
+  const claimStatements = chunk(sendable.map((r) => r.id), IDS_PER_STATEMENT).map((ids) => {
+    const where = and(inArray(campaignRecipients.id, ids), inFlight);
+    // Never fall back to the platform sender for a campaign configured with a custom provider.
+    return providerError
+      ? db.update(campaignRecipients).set({ status: 'failed', errorMessage: providerError }).where(where)
+          .returning({ id: campaignRecipients.id })
+      : db.update(campaignRecipients)
+          .set({ status: 'sending', queuedAt: sql`coalesce(${campaignRecipients.queuedAt}, ${now})` })
+          .where(where).returning({ id: campaignRecipients.id });
+  });
+  const skipStatements = Array.from(skipGroups).flatMap(([reason, ids]) =>
+    chunk(ids, IDS_PER_STATEMENT).map((idsChunk) =>
+      db.update(campaignRecipients).set({ status: 'skipped', errorMessage: reason })
+        .where(and(inArray(campaignRecipients.id, idsChunk), inFlight))
+    )
+  );
+  const claimResults = await runBatch(db, [...claimStatements, ...skipStatements]);
+  const claimedIds = new Set(
+    claimResults.slice(0, claimStatements.length).flatMap((result) => (result as Array<{ id: string }>).map((row) => row.id))
+  );
 
-    if (skipReason) {
-      await db
-        .update(campaignRecipients)
-        .set({ status: 'skipped', errorMessage: skipReason })
-        .where(eq(campaignRecipients.id, recipient.id));
-      continue;
-    }
+  let sentCountInBatch = 0;
+  let failedCountInBatch = providerError ? claimedIds.size : 0;
+  const claimed = providerError ? [] : sendable.filter((recipient) => claimedIds.has(recipient.id));
 
-    if (providerError) {
-      // Never fall back to the platform sender for a campaign configured with a custom provider.
-      failedCountInBatch++;
-      await db
-        .update(campaignRecipients)
-        .set({ status: 'failed', errorMessage: providerError })
-        .where(eq(campaignRecipients.id, recipient.id));
-      continue;
-    }
+  // 7. Send to each claimed recipient. Outcomes are collected and written together in one D1 batch,
+  //    so the queries a message costs do not grow with its recipients.
+  const outcomes = new Map<string, RecipientOutcome>();
+  const suppressionStatements: D1BatchStatement[] = [];
+  const bounces: Array<{ recipient: (typeof claimed)[number]; reason: string | null }> = [];
+  const unsent = new Set(claimed.map((recipient) => recipient.id));
+  let chunkError: unknown = null;
+  try {
+    for (const recipient of claimed) {
+      const contact = recipient.contact;
+      const signature = await signUnsubscribeToken(recipient.contactId, job.campaignId, links.secret);
+      const unsubUrl = buildUnsubscribeUrl(links.publicBaseUrl, recipient.contactId, job.campaignId, signature);
+      const personalizedHtml = applyUnsubscribeUrl(newsletter.htmlContent, unsubUrl);
+      let sendResult: SendResult;
 
-    const signature = await signUnsubscribeToken(recipient.contactId, job.campaignId, links.secret);
-    const unsubUrl = buildUnsubscribeUrl(links.publicBaseUrl, recipient.contactId, job.campaignId, signature);
-    const personalizedHtml = applyUnsubscribeUrl(newsletter.htmlContent, unsubUrl);
-    let sendResult: SendResult;
-
-    try {
-      sendResult = await driver.sendBatch(
-        {
-          fromEmail: job.fromEmail,
-          fromName: job.fromName,
-          replyTo: job.replyTo || undefined,
-          subject: job.subject,
-          html: personalizedHtml,
-          recipients: [
-            {
-              email: recipient.email,
-              name: contact?.name || undefined,
-              timezone: contact?.timezone || 'UTC',
-              unsubscribeUrl: unsubUrl,
+      try {
+        sendResult = await driver.sendBatch(
+          {
+            fromEmail: job.fromEmail,
+            fromName: job.fromName,
+            replyTo: job.replyTo || undefined,
+            subject: job.subject,
+            html: personalizedHtml,
+            recipients: [
+              {
+                email: recipient.email,
+                name: contact?.name || undefined,
+                timezone: contact?.timezone || 'UTC',
+                unsubscribeUrl: unsubUrl,
+              },
+            ],
+            headers: {
+              'List-Unsubscribe': `<${unsubUrl}>`,
+              'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
             },
-          ],
-          headers: {
-            'List-Unsubscribe': `<${unsubUrl}>`,
-            'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
           },
-        },
-        credentials
-      );
-    } catch (err) {
-      sendResult = {
-        success: false,
-        provider: driver.name,
-        deliveredCount: 0,
-        failedCount: 1,
-        errors: [{ email: recipient.email, error: err instanceof Error ? err.message : String(err) }],
-      };
-    }
+          credentials
+        );
+      } catch (err) {
+        sendResult = {
+          success: false,
+          provider: driver.name,
+          deliveredCount: 0,
+          failedCount: 1,
+          errors: [{ email: recipient.email, error: err instanceof Error ? err.message : String(err) }],
+        };
+      }
+      unsent.delete(recipient.id);
 
-    const recipientFailed = !sendResult.success || sendResult.failedCount > 0;
-    const bounceReason = sendResult.errors?.[0]?.error || (recipientFailed ? 'Send failed' : null);
-    sentCountInBatch += sendResult.deliveredCount;
-    failedCountInBatch += sendResult.success ? sendResult.failedCount : 1;
-    await db
-      .update(campaignRecipients)
-      .set({
+      const recipientFailed = !sendResult.success || sendResult.failedCount > 0;
+      const bounceReason = sendResult.errors?.[0]?.error || (recipientFailed ? 'Send failed' : null);
+      sentCountInBatch += sendResult.deliveredCount;
+      failedCountInBatch += sendResult.success ? sendResult.failedCount : 1;
+      outcomes.set(recipient.id, {
         status: recipientFailed ? 'failed' : 'sent',
         providerMessageId: sendResult.messageId || null,
         errorMessage: bounceReason,
         sentAt: sendResult.deliveredCount > 0 ? now : null,
-      })
-      .where(eq(campaignRecipients.id, recipient.id));
+      });
 
-    if (recipientFailed) {
-      const suppression = classifyDeliveryFailure(bounceReason);
-      if (suppression) {
-        await recordSuppression(db, {
-          userId: job.userId,
-          email: recipient.email,
-          reason: suppression,
-          detail: bounceReason,
-          campaignId: job.campaignId,
-          now,
-        });
-        await db
-          .update(contacts)
-          .set({ status: suppression === 'bounce' ? 'bounced' : 'unsubscribed', updatedAt: now })
-          .where(and(eq(contacts.id, recipient.contactId), eq(contacts.userId, job.userId)));
+      if (recipientFailed) {
+        const suppression = classifyDeliveryFailure(bounceReason);
+        if (suppression) {
+          // Same row recordSuppression() writes, built as a statement so it joins the outcome batch.
+          suppressionStatements.push(
+            db.insert(suppressions).values({
+              id: crypto.randomUUID(),
+              userId: job.userId,
+              email: recipient.email.toLowerCase(),
+              reason: suppression,
+              detail: bounceReason ? bounceReason.slice(0, MAX_SUPPRESSION_DETAIL_LENGTH) : null,
+              campaignId: job.campaignId,
+              createdAt: now,
+            }).onConflictDoNothing(),
+            db.update(contacts)
+              .set({ status: suppression === 'bounce' ? 'bounced' : 'unsubscribed', updatedAt: now })
+              .where(and(eq(contacts.id, recipient.contactId), eq(contacts.userId, job.userId)))
+          );
+        }
+        bounces.push({ recipient, reason: bounceReason });
       }
-
-      await enqueueWebhookEvent(
-        db,
-        env,
-        job.userId,
-        'email.bounced',
-        {
-          campaignId: job.campaignId,
-          recipientId: recipient.id,
-          contactId: recipient.contactId,
-          email: recipient.email,
-          reason: bounceReason,
-        },
-        now
-      );
     }
+  } catch (err) {
+    chunkError = err;
   }
 
-  // 7. Update campaign totals
+  // Claimed recipients never handed to the provider (an unexpected error mid-chunk) go back to
+  // `queued`, so the retry of this message sends them instead of leaving them for stale recovery.
+  // Outcomes of the sends that did happen are still recorded, counted and announced below.
+  const releaseStatements = chunk(Array.from(unsent), IDS_PER_STATEMENT).map((ids) =>
+    db.update(campaignRecipients).set({ status: 'queued' })
+      .where(and(inArray(campaignRecipients.id, ids), eq(campaignRecipients.status, 'sending')))
+  );
+  await runBatch(db, [...outcomeStatements(db, outcomes), ...suppressionStatements, ...releaseStatements]);
+
+  // 8. Bounce webhooks go out only once their outcomes are stored
+  for (const { recipient, reason } of bounces) {
+    await enqueueWebhookEvent(
+      db,
+      env,
+      job.userId,
+      'email.bounced',
+      {
+        campaignId: job.campaignId,
+        recipientId: recipient.id,
+        contactId: recipient.contactId,
+        email: recipient.email,
+        reason,
+      },
+      now
+    );
+  }
+
+  // 9. Update campaign totals
   if (sentCountInBatch > 0 || failedCountInBatch > 0) {
     await db
       .update(campaigns)
@@ -330,7 +377,50 @@ export async function processEmailJob(
       .where(eq(campaigns.id, job.campaignId));
   }
 
+  if (chunkError) throw chunkError;
   await completeEmailCampaign(db, env, job, now);
+}
+
+interface RecipientOutcome {
+  status: 'sent' | 'failed';
+  providerMessageId: string | null;
+  errorMessage: string | null;
+  sentAt: number | null;
+}
+
+function skipReasonFor(
+  recipient: { email: string; contact: { status: string } | null },
+  unsubscribedEmails: Set<string>,
+  bouncedEmails: Set<string>
+): string | null {
+  const contact = recipient.contact;
+  if (!contact || contact.status !== 'subscribed') return `Contact is ${contact?.status ?? 'deleted'}`;
+  if (unsubscribedEmails.has(recipient.email.toLowerCase())) return 'Contact unsubscribed';
+  if (bouncedEmails.has(recipient.email.toLowerCase())) return 'Address is suppressed after a bounce or complaint';
+  return null;
+}
+
+/** One `UPDATE ... WHERE id IN (...)` per distinct outcome; per-row values (message ids) split groups. */
+function outcomeStatements(db: Database, outcomes: Map<string, RecipientOutcome>): D1BatchStatement[] {
+  const groups = new Map<string, { outcome: RecipientOutcome; ids: string[] }>();
+  for (const [id, outcome] of outcomes) {
+    const key = JSON.stringify(outcome);
+    const group = groups.get(key);
+    if (group) group.ids.push(id);
+    else groups.set(key, { outcome, ids: [id] });
+  }
+  return Array.from(groups.values()).flatMap(({ outcome, ids }) =>
+    chunk(ids, IDS_PER_STATEMENT).map((idsChunk) =>
+      db.update(campaignRecipients).set(outcome).where(inArray(campaignRecipients.id, idsChunk))
+    )
+  );
+}
+
+/** Runs statements as one D1 batch (one transaction, one query against the invocation limit). */
+async function runBatch(db: Database, statements: D1BatchStatement[]): Promise<unknown[]> {
+  const [first, ...rest] = statements;
+  if (!first) return [];
+  return db.batch([first, ...rest]);
 }
 
 export async function completeEmailCampaign(
