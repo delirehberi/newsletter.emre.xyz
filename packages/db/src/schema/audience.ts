@@ -101,3 +101,26 @@ export const unsubscribes = sqliteTable(
     userIdx: index('unsubscribes_user_id_idx').on(table.userId),
   })
 );
+
+/**
+ * Addresses that bounced or complained, per creator. Unlike `unsubscribes`, a suppression is never
+ * cleared by a double opt-in: it outlives the contact row, so deleting and re-adding, importing, a
+ * creator status change or a public re-subscribe cannot make the address mailable again.
+ */
+export const suppressions = sqliteTable(
+  'suppressions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    reason: text('reason', { enum: ['bounce', 'complaint'] }).notNull(),
+    detail: text('detail'),
+    campaignId: text('campaign_id'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => ({
+    userEmailIdx: uniqueIndex('suppressions_user_email_unique_idx').on(table.userId, table.email),
+  })
+);
