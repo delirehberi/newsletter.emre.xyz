@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { DISPATCH_LEASE_SECONDS, EMAIL_JOB_CHUNK_SIZE, runHourlyCampaignDispatcher } from '../src/cron/dispatcher';
+import { zonedLocalTimeToUtc } from '@nostr-newsletter/core';
+import {
+  DISPATCH_LEASE_SECONDS,
+  EMAIL_JOB_CHUNK_SIZE,
+  dispatchDueCampaignBatches,
+  runHourlyCampaignDispatcher,
+} from '../src/cron/dispatcher';
 import type { EmailJobMessage } from '../src/types';
 import { createTestEnv } from './helpers/mock-env';
 import {
@@ -223,4 +229,56 @@ describe('Hourly dispatcher (T8)', () => {
     expect(rows(d1, 'SELECT status FROM campaign_batches')).toEqual([{ status: 'queued' }]);
     expect(rows(d1, 'SELECT status FROM campaigns')).toEqual([{ status: 'processing' }]);
   });
+});
+
+describe('Campaign-scoped dispatch and fractional UTC offsets', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW_MS);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('dispatches only the requested campaign and leaves other due batches for the cron', async () => {
+    const { d1, db, campaignId } = setup(3);
+    const otherCampaignId = seedCampaign(d1, 'user_1', { id: 'camp_other', status: 'scheduled' });
+    const otherBatchId = seedBatch(d1, otherCampaignId, { id: 'batch_other', targetDispatchTimeUtc: NOW_MS / 1000 - 60 });
+    const contact = seedContact(d1, 'user_1', { id: 'con_other', email: 'other@example.com' });
+    seedRecipient(d1, otherCampaignId, otherBatchId, contact, { id: 'rec_other' });
+    const env = createTestEnv(db);
+
+    const result = await dispatchDueCampaignBatches(db, env, NOW_MS / 1000, campaignId);
+
+    expect(result).toEqual({ dispatchedBatches: 1, enqueuedMessages: 1 });
+    expect(rows(d1, "SELECT status FROM campaign_batches WHERE id = 'batch_other'")).toEqual([{ status: 'pending' }]);
+  });
+
+  it.each([
+    ['Asia/Kolkata', 2027, 1, 15, 8, '2027-01-15T02:30:00.000Z'],
+    ['Asia/Kathmandu', 2027, 1, 15, 8, '2027-01-15T02:15:00.000Z'],
+    ['Australia/Adelaide', 2027, 1, 15, 8, '2027-01-14T21:30:00.000Z'],
+  ])(
+    '%s batch waits for its local target and is dispatched by the 15-minute run at that instant',
+    async (timezone, year, month, day, hour, expectedUtc) => {
+      const targetMs = zonedLocalTimeToUtc(timezone, year, month, day, hour);
+      expect(new Date(targetMs).toISOString()).toBe(expectedUtc);
+
+      const { d1, db } = setup(1);
+      d1.sqlite
+        .prepare('UPDATE campaign_batches SET timezone = ?, target_dispatch_time_utc = ?')
+        .run(timezone, targetMs / 1000);
+      const env = createTestEnv(db);
+
+      vi.setSystemTime(targetMs - 15 * 60_000);
+      await expect(runHourlyCampaignDispatcher(db, env, Date.now())).resolves.toEqual({
+        dispatchedBatches: 0,
+        enqueuedMessages: 0,
+      });
+
+      vi.setSystemTime(targetMs);
+      await expect(runHourlyCampaignDispatcher(db, env, Date.now())).resolves.toEqual({
+        dispatchedBatches: 1,
+        enqueuedMessages: 1,
+      });
+    }
+  );
 });

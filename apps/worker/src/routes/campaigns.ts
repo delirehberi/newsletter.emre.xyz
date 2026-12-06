@@ -37,6 +37,7 @@ import { resolveOwnedProviderKey } from '../email/provider-keys';
 import { debitCredits, creditCredits } from '../billing/ledger';
 import { reserveTestSend, testSendRejected } from '../billing/test-send';
 import { chunk, rowsPerInsert, runAtomicBatch, type D1BatchStatement } from '../db/batch-insert';
+import { dispatchDueCampaignBatches } from '../cron/dispatcher';
 import type { Database } from '@nostr-newsletter/db';
 import type { Bindings, Variables, ApiResponse } from '../types';
 
@@ -837,6 +838,16 @@ campaignsRouter.post('/', async (c) => {
         timestamp: Date.now(),
       },
       500
+    );
+  }
+
+  // An immediate campaign is due now. Dispatch it in background work for this request rather than
+  // waiting for the next cron run; a batch this does not finish stays due and the cron picks it up.
+  if (schedule.dispatchMode === 'immediate') {
+    c.executionCtx.waitUntil(
+      dispatchDueCampaignBatches(db, c.env, Math.floor(Date.now() / 1000), campaignId).catch((error: unknown) => {
+        console.error(`[Campaigns] Immediate dispatch of campaign ${campaignId} failed:`, error);
+      })
     );
   }
 

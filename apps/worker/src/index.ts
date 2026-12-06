@@ -123,7 +123,7 @@ app.onError((err, c) => {
 export default {
   fetch: app.fetch,
 
-  // Scheduled Cron Handler for hourly timezone-windowed campaign dispatching.
+  // Scheduled Cron Handler (every 15 minutes) that dispatches campaign batches whose target time has passed.
   // Awaited directly (not via waitUntil) so a failure marks the cron run as failed.
   async scheduled(event: ScheduledEvent, env: Bindings, _ctx: ExecutionContext): Promise<void> {
     if (!env.DB) {
@@ -132,7 +132,7 @@ export default {
     const db = createDb(env.DB);
     const result = await runHourlyCampaignDispatcher(db, env, event.scheduledTime);
     console.log(
-      `[Cron] Hourly campaign dispatcher finished. Batches: ${result.dispatchedBatches}, Messages: ${result.enqueuedMessages}`
+      `[Cron] Campaign dispatcher finished. Batches: ${result.dispatchedBatches}, Messages: ${result.enqueuedMessages}`
     );
     await sweepExpiredSecurityRows(db, Math.floor(event.scheduledTime / 1000));
   },
