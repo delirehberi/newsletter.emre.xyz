@@ -13,7 +13,6 @@ import {
 } from '@nostr-newsletter/db';
 import {
   createEmailDriver,
-  formatSenderAddress,
   applyUnsubscribeUrl,
   buildUnsubscribeUrl,
   signUnsubscribeToken,
@@ -236,7 +235,8 @@ export async function processEmailJob(
     try {
       sendResult = await driver.sendBatch(
         {
-          from: formatSenderAddress(job.fromEmail, job.fromName),
+          fromEmail: job.fromEmail,
+          fromName: job.fromName,
           replyTo: job.replyTo || undefined,
           subject: job.subject,
           html: personalizedHtml,

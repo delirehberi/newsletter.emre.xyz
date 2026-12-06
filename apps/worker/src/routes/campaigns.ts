@@ -29,7 +29,6 @@ import {
   calculateEmailDeliveryCost,
   createEmailDriver,
   validateSenderIdentity,
-  formatSenderAddress,
   resolveBuiltinSenderAddress,
   applyUnsubscribeUrl,
 } from '@nostr-newsletter/core';
@@ -1136,7 +1135,8 @@ campaignsRouter.post('/:id/test-send', async (c) => {
 
     const result = await driver.sendBatch(
       {
-        from: formatSenderAddress(campaign.fromEmail, campaign.fromName),
+        fromEmail: campaign.fromEmail,
+        fromName: campaign.fromName,
         replyTo: campaign.replyTo || undefined,
         recipients: [{ email: testEmail }],
         subject: `[TEST] ${campaign.subject}`,
