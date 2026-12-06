@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { runHourlyCampaignDispatcher } from '../src/cron/dispatcher';
 import type { EmailJobMessage } from '../src/types';
 import { createTestEnv } from './helpers/mock-env';
@@ -45,6 +45,12 @@ function statusCounts(d1: ReturnType<typeof setup>['d1']) {
 }
 
 describe('Hourly dispatcher (T8)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW_MS);
+  });
+  afterEach(() => vi.useRealTimers());
+
   it('a batch with 1200 recipients enqueues 24 jobs covering all of them', async () => {
     const { d1, db } = setup(1200);
     const env = createTestEnv(db);
@@ -57,6 +63,7 @@ describe('Hourly dispatcher (T8)', () => {
     expect(ids).toHaveLength(1200);
     expect(new Set(ids).size).toBe(1200);
     expect(statusCounts(d1)).toEqual([{ status: 'queued', n: 1200 }]);
+    expect(rows(d1, 'SELECT DISTINCT queued_at FROM campaign_recipients')).toEqual([{ queued_at: NOW_MS / 1000 }]);
     expect(rows(d1, 'SELECT status FROM campaign_batches')).toEqual([{ status: 'queued' }]);
     expect(rows(d1, 'SELECT status FROM campaigns')).toEqual([{ status: 'processing' }]);
   });

@@ -8,6 +8,7 @@ import {
   inArray,
 } from '@nostr-newsletter/db';
 import { enqueueWebhookEvent } from '../webhooks/dispatcher';
+import { sweepStaleEmailRecipients } from './email-recovery';
 import type { Bindings, EmailJobMessage } from '../types';
 import type { Database } from '@nostr-newsletter/db';
 
@@ -31,6 +32,7 @@ export async function runHourlyCampaignDispatcher(
   scheduledTime: number
 ): Promise<{ dispatchedBatches: number; enqueuedMessages: number }> {
   const nowSec = Math.floor(scheduledTime / 1000);
+  await sweepStaleEmailRecipients(db, env, nowSec);
 
   // Find due batches that are new, or that a previous run started but did not finish enqueuing
   const dueBatches = await db.query.campaignBatches.findMany({
@@ -182,7 +184,7 @@ async function enqueuePendingRecipients(
       // The consumer may already have processed this chunk; only `pending` rows move to `queued`.
       await db
         .update(campaignRecipients)
-        .set({ status: 'queued' })
+        .set({ status: 'queued', queuedAt: Math.floor(Date.now() / 1000) })
         .where(
           and(
             inArray(
