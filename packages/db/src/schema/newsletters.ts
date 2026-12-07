@@ -117,6 +117,7 @@ export const campaignBatches = sqliteTable(
     recipientsCount: integer('recipients_count').default(0).notNull(),
     createdAt: integer('created_at').notNull(),
     dispatchedAt: integer('dispatched_at'),
+    dispatchLeaseUntil: integer('dispatch_lease_until'),
   },
   (table) => ({
     campaignIdx: index('campaign_batches_campaign_id_idx').on(table.campaignId),
@@ -142,19 +143,22 @@ export const campaignRecipients = sqliteTable(
       .references(() => contacts.id, { onDelete: 'cascade' }),
     email: text('email').notNull(),
     // pending: awaiting dispatch; queued: enqueued on EMAIL_QUEUE; skipped: not sent because the
-    // contact unsubscribed or the campaign was cancelled after scheduling.
+    // contact unsubscribed or the campaign was cancelled after scheduling. sending: claimed, with
+    // delivery in flight or unknown; never automatically resend this state.
     status: text('status', {
-      enum: ['pending', 'queued', 'sent', 'failed', 'bounced', 'skipped'],
+      enum: ['pending', 'queued', 'sending', 'sent', 'failed', 'bounced', 'skipped'],
     })
       .default('pending')
       .notNull(),
     errorMessage: text('error_message'),
     providerMessageId: text('provider_message_id'),
+    queuedAt: integer('queued_at'),
     sentAt: integer('sent_at'),
   },
   (table) => ({
     campaignIdx: index('campaign_recipients_campaign_id_idx').on(table.campaignId),
     batchIdx: index('campaign_recipients_batch_id_idx').on(table.batchId),
     statusIdx: index('campaign_recipients_status_idx').on(table.status),
+    statusQueuedIdx: index('campaign_recipients_status_queued_idx').on(table.status, table.queuedAt),
   })
 );

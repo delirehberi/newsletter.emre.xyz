@@ -4,6 +4,7 @@
  */
 
 import type { EmailProviderDriver, SendPayload, SendResult, VerificationResult } from '../types';
+import { formatSenderAddress } from '../validation';
 
 export class ResendDriver implements EmailProviderDriver {
   readonly name = 'resend' as const;
@@ -110,7 +111,7 @@ export class ResendDriver implements EmailProviderDriver {
         }
 
         return {
-          from: payload.from,
+          from: formatSenderAddress(payload.fromEmail, payload.fromName),
           to: [rec.email],
           reply_to: payload.replyTo,
           subject: payload.subject,

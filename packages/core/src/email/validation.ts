@@ -92,16 +92,27 @@ export function validateSenderIdentity(params: {
 }
 
 /**
- * Formats an RFC 2822 sender string, e.g. "Alice <alice@example.com>" or "alice@example.com".
+ * Strips characters that cannot appear in a display name: angle brackets (they delimit the
+ * mailbox) and CR/LF (header injection). Returns an empty string when nothing usable remains.
+ */
+export function sanitizeDisplayName(fromName: string | undefined): string {
+  return (fromName ?? '').replace(/[\r\n<>]/g, '').trim();
+}
+
+/**
+ * Formats an RFC 5322 mailbox, e.g. `"Support, CEO" <support@example.com>`.
+ * The display name is always emitted as a quoted-string with `\` and `"` escaped, so commas,
+ * colons and quotes in the name cannot split the address list. Without a usable name, returns the bare email.
  */
 export function formatSenderAddress(fromEmail: string, fromName?: string): string {
   const cleanEmail = fromEmail.trim().toLowerCase();
-  if (!fromName || !fromName.trim()) {
+  const cleanName = sanitizeDisplayName(fromName);
+  if (!cleanName) {
     return cleanEmail;
   }
 
-  const cleanName = fromName.trim().replace(/[\r\n"]/g, '');
-  return `${cleanName} <${cleanEmail}>`;
+  const escapedName = cleanName.replace(/[\\"]/g, (char) => `\\${char}`);
+  return `"${escapedName}" <${cleanEmail}>`;
 }
 
 export interface ResolveBuiltinSenderParams {

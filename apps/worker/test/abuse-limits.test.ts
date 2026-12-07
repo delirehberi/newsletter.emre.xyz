@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { STARTER_CREDITS, TURNSTILE_SITEVERIFY_URL } from '@nostr-newsletter/core';
 import worker from '../src/index';
 import { TEST_SEND_LIMIT_PER_CREATOR, SUBSCRIBE_LIMIT_PER_IP } from '../src/middleware/rate-limit';
+import { SUBSCRIBE_LIMIT_PER_IP_PER_CREATOR } from '../src/routes/public';
 import { signedJsonRequest, createTestIdentity } from './helpers/mock-env';
 import { createRouteHarness } from './helpers/route-harness';
 import { balanceOf, rows, insertRow, seedNewsletter, seedContact, seedUnsubscribe } from './helpers/sqlite-d1';
@@ -19,11 +20,31 @@ afterEach(() => {
 });
 
 describe('Security: public subscribe rate limits (T12)', () => {
+  /** Adds creators so one IP can stay under each form's own per-IP limit. */
+  function seedCreators(h: ReturnType<typeof createRouteHarness>, count: number): string[] {
+    const ids = [h.userId];
+    for (let i = 1; i < count; i++) {
+      const id = `user_extra_${i}`;
+      insertRow(h.d1, 'users', {
+        id,
+        pubkey: `${i}`.padStart(64, 'e'),
+        npub: `npub1extra${i}`,
+        role: 'creator',
+        created_at: 1700000000,
+        updated_at: 1700000000,
+      });
+      ids.push(id);
+    }
+    return ids;
+  }
+
   it('Security: the N+1th subscribe from the same IP inside the window returns 429', async () => {
     const h = createRouteHarness();
+    const creators = seedCreators(h, Math.ceil(SUBSCRIBE_LIMIT_PER_IP.limit / SUBSCRIBE_LIMIT_PER_IP_PER_CREATOR.limit));
     const statuses: number[] = [];
     for (let i = 0; i <= SUBSCRIBE_LIMIT_PER_IP.limit; i++) {
-      const res = await worker.fetch(subscribeRequest({ userId: h.userId, email: `reader${i}@example.com` }), h.env, {} as any);
+      const userId = creators[Math.floor(i / SUBSCRIBE_LIMIT_PER_IP_PER_CREATOR.limit) % creators.length];
+      const res = await worker.fetch(subscribeRequest({ userId, email: `reader${i}@example.com` }), h.env, {} as any);
       statuses.push(res.status);
     }
 
@@ -34,6 +55,35 @@ describe('Security: public subscribe rate limits (T12)', () => {
     // Another IP is unaffected.
     const other = await worker.fetch(subscribeRequest({ userId: h.userId, email: 'x@example.com' }, '198.51.100.1'), h.env, {} as any);
     expect(other.status).toBe(200);
+  });
+
+  it('Security: one IP is throttled on one creator form while other IPs can still subscribe', async () => {
+    const h = createRouteHarness();
+    const statuses: number[] = [];
+    for (let i = 0; i <= SUBSCRIBE_LIMIT_PER_IP_PER_CREATOR.limit; i++) {
+      const res = await worker.fetch(subscribeRequest({ userId: h.userId, email: `bot${i}@example.com` }), h.env, {} as any);
+      statuses.push(res.status);
+    }
+    expect(statuses.slice(0, SUBSCRIBE_LIMIT_PER_IP_PER_CREATOR.limit).every((s) => s === 200)).toBe(true);
+    expect(statuses[SUBSCRIBE_LIMIT_PER_IP_PER_CREATOR.limit]).toBe(429);
+
+    // Exhausting every per-IP budget from 61 IPs (more than the old shared 300/hour creator
+    // budget) never locks the form for a fresh visitor.
+    for (let ip = 1; ip <= 61; ip++) {
+      for (let i = 0; i < SUBSCRIBE_LIMIT_PER_IP_PER_CREATOR.limit; i++) {
+        await worker.fetch(
+          subscribeRequest({ userId: h.userId, email: `bot${ip}-${i}@example.com` }, `10.0.${ip}.1`),
+          h.env,
+          {} as any
+        );
+      }
+    }
+    const visitor = await worker.fetch(
+      subscribeRequest({ userId: h.userId, email: 'visitor@example.com' }, '198.51.100.99'),
+      h.env,
+      {} as any
+    );
+    expect(visitor.status).toBe(200);
   });
 
   it('Security: one address cannot be sent more than 3 confirmation emails a day from rotating IPs', async () => {

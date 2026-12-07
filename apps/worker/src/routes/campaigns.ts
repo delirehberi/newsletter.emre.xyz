@@ -29,7 +29,6 @@ import {
   calculateEmailDeliveryCost,
   createEmailDriver,
   validateSenderIdentity,
-  formatSenderAddress,
   resolveBuiltinSenderAddress,
   applyUnsubscribeUrl,
 } from '@nostr-newsletter/core';
@@ -38,6 +37,7 @@ import { resolveOwnedProviderKey } from '../email/provider-keys';
 import { debitCredits, creditCredits } from '../billing/ledger';
 import { reserveTestSend, testSendRejected } from '../billing/test-send';
 import { chunk, rowsPerInsert, runAtomicBatch, type D1BatchStatement } from '../db/batch-insert';
+import { dispatchDueCampaignBatches } from '../cron/dispatcher';
 import type { Database } from '@nostr-newsletter/db';
 import type { Bindings, Variables, ApiResponse } from '../types';
 
@@ -47,9 +47,11 @@ campaignsRouter.use('*', nip98AuthMiddleware);
 
 /**
  * Largest audience one campaign may target. Creation writes every recipient in a single D1 batch
- * (one transaction); at 11 recipient rows per INSERT this is ~910 statements, which keeps the whole
- * request under D1's limit of 1,000 queries per Worker invocation. Larger lists need a queue-based
- * fan-out instead of a single transaction.
+ * (one transaction); at 11 recipient rows per INSERT this is ~910 statements. A `db.batch()` counts
+ * as one query against D1's 1,000 queries per Worker invocation, so the whole creation request runs
+ * a few dozen queries; the cap instead bounds the transaction's size and the 30 s batch duration.
+ * The audience is counted before it is loaded, so an oversized audience is rejected without reading
+ * its rows. Larger lists need a queue-based fan-out instead of a single transaction.
  */
 export const MAX_CAMPAIGN_RECIPIENTS = 10_000;
 
@@ -86,8 +88,13 @@ function customFromRequiresProvider(c: Context<{ Bindings: Bindings; Variables: 
 type ContactRecord = NonNullable<Awaited<ReturnType<Database['query']['contacts']['findFirst']>>>;
 
 type AudienceResult =
-  | { ok: true; contacts: ContactRecord[]; tagFilterApplied: boolean }
+  | { ok: true; contacts: ContactRecord[]; total: number; tagFilterApplied: boolean }
   | { ok: false; error: string };
+
+interface AudienceOptions {
+  /** Count first and return no contacts when the audience is larger than this. */
+  maxContacts?: number;
+}
 
 /**
  * Parses an optional list of tag ids from a request body.
@@ -112,7 +119,8 @@ async function resolveCampaignAudience(
   db: Database,
   userId: string,
   rawIncludedTagIds: unknown,
-  rawExcludedTagIds: unknown
+  rawExcludedTagIds: unknown,
+  options: AudienceOptions = {}
 ): Promise<AudienceResult> {
   const includedTagIds = parseTagIds(rawIncludedTagIds);
   const excludedTagIds = parseTagIds(rawExcludedTagIds);
@@ -158,11 +166,18 @@ async function resolveCampaignAudience(
     );
   }
 
-  const audience = await db.query.contacts.findMany({
-    where: and(...conditions),
-  });
+  const where = and(...conditions);
+  const tagFilterApplied = includedTagIds.length > 0;
+  if (options.maxContacts !== undefined) {
+    const [counted] = await db.select({ total: count() }).from(contacts).where(where);
+    const total = counted?.total ?? 0;
+    if (total === 0 || total > options.maxContacts) {
+      return { ok: true, contacts: [], total, tagFilterApplied };
+    }
+  }
 
-  return { ok: true, contacts: audience, tagFilterApplied: includedTagIds.length > 0 };
+  const audience = await db.query.contacts.findMany({ where });
+  return { ok: true, contacts: audience, total: audience.length, tagFilterApplied };
 }
 
 function invalidAudience(c: Context<{ Bindings: Bindings; Variables: Variables }>, error: string) {
@@ -660,19 +675,21 @@ campaignsRouter.post('/', async (c) => {
   const subject = body.subject || newsletter.title || body.name;
   const targetHour = schedule.targetHour;
 
-  // 4. Query target subscribed contacts
+  // 4. Query target subscribed contacts. The audience is counted first, so an oversized one is
+  //    rejected without loading its rows.
   const audience = await resolveCampaignAudience(
     db,
     user.id,
     body.includedTagIds?.length ? body.includedTagIds : body.tagIds,
-    body.excludedTagIds
+    body.excludedTagIds,
+    { maxContacts: MAX_CAMPAIGN_RECIPIENTS }
   );
   if (!audience.ok) {
     return invalidAudience(c, audience.error);
   }
   const targetContacts = audience.contacts;
 
-  if (targetContacts.length === 0) {
+  if (audience.total === 0) {
     return c.json<ApiResponse>(
       {
         success: false,
@@ -685,11 +702,11 @@ campaignsRouter.post('/', async (c) => {
     );
   }
 
-  if (targetContacts.length > MAX_CAMPAIGN_RECIPIENTS) {
+  if (audience.total > MAX_CAMPAIGN_RECIPIENTS) {
     return c.json<ApiResponse>(
       {
         success: false,
-        error: `This audience has ${targetContacts.length} recipients; a campaign can target at most ${MAX_CAMPAIGN_RECIPIENTS}. Narrow it with tag filters and send in parts.`,
+        error: `This audience has ${audience.total} recipients; a campaign can target at most ${MAX_CAMPAIGN_RECIPIENTS}. Narrow it with tag filters and send in parts.`,
         timestamp: Date.now(),
       },
       400
@@ -821,6 +838,16 @@ campaignsRouter.post('/', async (c) => {
         timestamp: Date.now(),
       },
       500
+    );
+  }
+
+  // An immediate campaign is due now. Dispatch it in background work for this request rather than
+  // waiting for the next cron run; a batch this does not finish stays due and the cron picks it up.
+  if (schedule.dispatchMode === 'immediate') {
+    c.executionCtx.waitUntil(
+      dispatchDueCampaignBatches(db, c.env, Math.floor(Date.now() / 1000), campaignId).catch((error: unknown) => {
+        console.error(`[Campaigns] Immediate dispatch of campaign ${campaignId} failed:`, error);
+      })
     );
   }
 
@@ -1136,7 +1163,8 @@ campaignsRouter.post('/:id/test-send', async (c) => {
 
     const result = await driver.sendBatch(
       {
-        from: formatSenderAddress(campaign.fromEmail, campaign.fromName),
+        fromEmail: campaign.fromEmail,
+        fromName: campaign.fromName,
         replyTo: campaign.replyTo || undefined,
         recipients: [{ email: testEmail }],
         subject: `[TEST] ${campaign.subject}`,

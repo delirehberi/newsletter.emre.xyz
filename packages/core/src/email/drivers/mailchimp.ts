@@ -4,6 +4,9 @@
  */
 
 import type { EmailProviderDriver, SendPayload, SendResult, VerificationResult } from '../types';
+import { sanitizeDisplayName } from '../validation';
+
+const DEFAULT_MANDRILL_FROM_NAME = 'Nostr Newsletter';
 
 export class MailchimpDriver implements EmailProviderDriver {
   readonly name = 'mailchimp' as const;
@@ -73,8 +76,8 @@ export class MailchimpDriver implements EmailProviderDriver {
       html: payload.html,
       text: payload.text,
       subject: payload.subject,
-      from_email: payload.from,
-      from_name: payload.from.split('@')[0] || 'Nostr Newsletter',
+      from_email: payload.fromEmail,
+      from_name: sanitizeDisplayName(payload.fromName) || DEFAULT_MANDRILL_FROM_NAME,
       to: toRecipients,
       headers: {
         ...(payload.replyTo ? { 'Reply-To': payload.replyTo } : {}),

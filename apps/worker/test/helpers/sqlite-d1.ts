@@ -225,6 +225,22 @@ export function seedUnsubscribe(d1: SqliteD1, userId: string, email: string, uns
   });
 }
 
+export function seedSuppression(
+  d1: SqliteD1,
+  userId: string,
+  email: string,
+  reason: 'bounce' | 'complaint' = 'bounce',
+  createdAt = T0
+) {
+  insertRow(d1, 'suppressions', {
+    id: `sup_${crypto.randomUUID()}`,
+    user_id: userId,
+    email,
+    reason,
+    created_at: createdAt,
+  });
+}
+
 export function seedNewsletter(d1: SqliteD1, userId: string, id = 'nl_1', htmlContent = '<p>Hello</p>') {
   insertRow(d1, 'newsletters', {
     id,

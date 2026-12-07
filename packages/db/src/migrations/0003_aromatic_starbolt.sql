@@ -1,0 +1,1 @@
+ALTER TABLE `campaign_batches` ADD `dispatch_lease_until` integer;

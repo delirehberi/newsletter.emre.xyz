@@ -7,7 +7,8 @@ import type { SendPayload } from '../src/email/types';
 
 describe('Email Provider Drivers', () => {
   const samplePayload: SendPayload = {
-    from: 'newsletter@mybrand.com',
+    fromEmail: 'newsletter@mybrand.com',
+    fromName: 'MyBrand News',
     replyTo: 'contact@mybrand.com',
     subject: 'Weekly Digest #1',
     html: '<h1>Hello Subscribers</h1><p>Here is this week’s issue.</p>',
@@ -54,7 +55,7 @@ describe('Email Provider Drivers', () => {
       expect(aliceCall?.subject).toBe('Weekly Digest #1');
       expect(aliceCall?.html).toContain('Hello Subscribers');
       expect(aliceCall?.text).toContain('Hello Subscribers');
-      expect(aliceCall?.from).toBe('newsletter@mybrand.com');
+      expect(aliceCall?.from).toEqual({ email: 'newsletter@mybrand.com', name: 'MyBrand News' });
       expect(aliceCall?.replyTo).toBe('contact@mybrand.com');
       expect(aliceCall?.headers['List-Unsubscribe']).toBe('<https://mybrand.com/unsubscribe/alice_token>');
       expect(aliceCall?.headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
@@ -158,6 +159,28 @@ describe('Email Provider Drivers', () => {
       expect(result.failedCount).toBe(0);
       expect(fetchCalls[0]?.url).toBe('https://api.resend.com/emails/batch');
     });
+
+    it('sends a quoted RFC 5322 From header so display names with commas stay one mailbox', async () => {
+      const fetchCalls: Array<{ body: string }> = [];
+      const mockFetch: typeof fetch = async (_url, opts) => {
+        fetchCalls.push({ body: String(opts?.body) });
+        return new Response(JSON.stringify({ data: [{ id: 'resend_msg' }] }), { status: 200 });
+      };
+
+      const driver = new ResendDriver(mockFetch);
+      await driver.sendBatch(
+        {
+          ...samplePayload,
+          fromName: 'Support, "Team" <ops>',
+          recipients: [{ email: 'alice@example.com' }],
+        },
+        { apiKey: 're_valid_api_key_123' }
+      );
+
+      const sentEmails = JSON.parse(fetchCalls[0]?.body ?? '[]') as Array<{ from: string; reply_to: string }>;
+      expect(sentEmails[0]?.from).toBe('"Support, \\"Team\\" ops" <newsletter@mybrand.com>');
+      expect(sentEmails[0]?.reply_to).toBe('contact@mybrand.com');
+    });
   });
 
   describe('Mailchimp / Mandrill Email Driver', () => {
@@ -190,6 +213,37 @@ describe('Email Provider Drivers', () => {
 
       expect(result.success).toBe(true);
       expect(result.deliveredCount).toBe(2);
+    });
+
+    it('sends from_email and from_name as separate Mandrill fields with Reply-To in headers', async () => {
+      const requestBodies: Array<{ message: Record<string, unknown> }> = [];
+      const mockFetch: typeof fetch = async (_url, opts) => {
+        requestBodies.push(JSON.parse(String(opts?.body)) as { message: Record<string, unknown> });
+        return new Response(JSON.stringify([{ email: 'alice@example.com', status: 'sent' }]), { status: 200 });
+      };
+
+      const driver = new MailchimpDriver(mockFetch);
+      await driver.sendBatch(samplePayload, { apiKey: 'mandrill_key_123' });
+
+      const message = requestBodies[0]?.message;
+      expect(message?.from_email).toBe('newsletter@mybrand.com');
+      expect(message?.from_name).toBe('MyBrand News');
+      expect(message?.headers).toEqual(expect.objectContaining({ 'Reply-To': 'contact@mybrand.com' }));
+    });
+
+    it('falls back to a default from_name and strips CRLF and angle brackets from it', async () => {
+      const requestBodies: Array<{ message: Record<string, unknown> }> = [];
+      const mockFetch: typeof fetch = async (_url, opts) => {
+        requestBodies.push(JSON.parse(String(opts?.body)) as { message: Record<string, unknown> });
+        return new Response(JSON.stringify([]), { status: 200 });
+      };
+
+      const driver = new MailchimpDriver(mockFetch);
+      await driver.sendBatch({ ...samplePayload, fromName: undefined }, { apiKey: 'mandrill_key_123' });
+      await driver.sendBatch({ ...samplePayload, fromName: 'Evil\r\nBcc: <x@y.z>' }, { apiKey: 'mandrill_key_123' });
+
+      expect(requestBodies[0]?.message.from_name).toBe('Nostr Newsletter');
+      expect(requestBodies[1]?.message.from_name).toBe('EvilBcc: x@y.z');
     });
   });
 

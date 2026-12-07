@@ -107,7 +107,7 @@ export function createTestEnv(db: unknown, overrides: Record<string, unknown> = 
     APP_SECRET: TEST_APP_SECRET,
     PUBLIC_BASE_URL: TEST_BASE_URL,
     EMAIL: { send: vi.fn().mockResolvedValue(undefined) },
-    EMAIL_QUEUE: { send: vi.fn().mockResolvedValue(undefined) },
+    EMAIL_QUEUE: { send: vi.fn().mockResolvedValue(undefined), sendBatch: vi.fn().mockResolvedValue(undefined) },
     WEBHOOK_QUEUE: { send: vi.fn().mockResolvedValue(undefined) },
     ...overrides,
   } as any;

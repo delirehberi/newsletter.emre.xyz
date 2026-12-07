@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import worker from '../src/index';
 import { signedJsonRequest } from './helpers/mock-env';
 import { createRouteHarness } from './helpers/route-harness';
@@ -196,6 +196,40 @@ describe('Campaign scheduling modes (T27)', () => {
 
     expect(batchTimes(h, winter)[0]?.t).toBe(Date.UTC(2026, 10, 2, 13) / 1000);
     expect(batchTimes(h, summer)[0]?.t).toBe(Date.UTC(2027, 2, 15, 12) / 1000);
+  });
+
+  it('immediate campaigns are dispatched in background work instead of waiting for the cron', async () => {
+    const h = harness();
+    seedContacts(h, 2, 'Asia/Kolkata');
+    const waitUntil = vi.fn();
+
+    const res = await worker.fetch(
+      signedJsonRequest('/api/campaigns', 'POST', h.secretKey, { newsletterId: 'nl_1', name: 'Breaking', dispatchMode: 'immediate' }),
+      h.env,
+      { waitUntil } as any
+    );
+    expect(res.status).toBe(200);
+    const campaignId = ((await res.json()) as any).data.campaign.id as string;
+
+    expect(waitUntil).toHaveBeenCalledOnce();
+    await waitUntil.mock.calls[0]![0];
+    expect(h.env.EMAIL_QUEUE.sendBatch).toHaveBeenCalledOnce();
+    expect(rows(h.d1, 'SELECT status FROM campaign_batches WHERE campaign_id = ?', campaignId)).toEqual([{ status: 'queued' }]);
+  });
+
+  it('scheduled campaigns are not dispatched early from the request', async () => {
+    const h = harness();
+    seedContacts(h, 1, 'Asia/Kolkata');
+    const waitUntil = vi.fn();
+
+    const res = await worker.fetch(
+      signedJsonRequest('/api/campaigns', 'POST', h.secretKey, { newsletterId: 'nl_1', name: 'Later', scheduledDate: '2027-01-15' }),
+      h.env,
+      { waitUntil } as any
+    );
+    expect(res.status).toBe(200);
+    expect(waitUntil).not.toHaveBeenCalled();
+    expect(h.env.EMAIL_QUEUE.sendBatch).not.toHaveBeenCalled();
   });
 
   it('rejects invalid dispatch modes, hours, and dates before charging', async () => {

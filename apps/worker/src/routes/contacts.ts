@@ -13,6 +13,7 @@ import {
 } from '@nostr-newsletter/db';
 import { isValidTimezone } from '@nostr-newsletter/core';
 import { enqueueWebhookEvent } from '../webhooks/dispatcher';
+import { findSuppressedEmails, isEmailSuppressed, recordSuppression } from '../email/suppressions';
 import { chunk, rowsPerInsert } from '../db/batch-insert';
 import type { Database } from '@nostr-newsletter/db';
 import type { Bindings, Variables, ApiResponse } from '../types';
@@ -258,6 +259,17 @@ contactsRouter.post('/', async (c) => {
     );
   }
 
+  if (await isEmailSuppressed(db, user.id, email)) {
+    return c.json<ApiResponse>(
+      {
+        success: false,
+        error: 'This address bounced or reported your newsletter as spam and cannot be re-added',
+        timestamp: Date.now(),
+      },
+      409
+    );
+  }
+
   const resolvedName =
     (typeof body.name === 'string' && body.name.trim()) ||
     [
@@ -398,12 +410,14 @@ contactsRouter.post('/batch', async (c) => {
     );
   }
 
-  // 3. Skip addresses that unsubscribed or already exist
+  // 3. Skip addresses that unsubscribed, bounced, complained or already exist
   const candidateEmails = candidates.map((candidate) => candidate.email);
-  const [suppressed, existing] = await Promise.all([
+  const [unsubscribed, bounced, existing] = await Promise.all([
     findUnsubscribedEmails(db, user.id, candidateEmails),
+    findSuppressedEmails(db, user.id, candidateEmails),
     findExistingContactEmails(db, user.id, candidateEmails),
   ]);
+  const suppressed = new Set([...unsubscribed, ...bounced]);
 
   const contactRows: Array<typeof contacts.$inferInsert> = [];
   const contactTagRows: Array<typeof contactTags.$inferInsert> = [];
@@ -552,13 +566,28 @@ contactsRouter.put('/:id', async (c) => {
   if (body.status && ['subscribed', 'unsubscribed', 'bounced'].includes(body.status)) {
     if (body.status === 'subscribed' && existing.status !== 'subscribed') {
       // Only the recipient can opt back in (through the double opt-in form); a creator cannot
-      // re-subscribe an address that unsubscribed or bounced.
-      const suppressed = await findUnsubscribedEmails(db, user.id, [existing.email.toLowerCase()]);
-      if (existing.status === 'unsubscribed' || existing.status === 'bounced' || suppressed.size > 0) {
+      // re-subscribe an address that unsubscribed, and nobody can re-subscribe one that bounced
+      // or complained.
+      const email = existing.email.toLowerCase();
+      const [unsubscribed, bounced] = await Promise.all([
+        findUnsubscribedEmails(db, user.id, [email]),
+        isEmailSuppressed(db, user.id, email),
+      ]);
+      if (existing.status === 'bounced' || bounced) {
         return c.json<ApiResponse>(
           {
             success: false,
-            error: `This contact is ${existing.status === 'bounced' ? 'bounced' : 'unsubscribed'} and cannot be re-subscribed by the creator`,
+            error: 'This address bounced or reported your newsletter as spam and cannot be re-subscribed',
+            timestamp: Date.now(),
+          },
+          409
+        );
+      }
+      if (existing.status === 'unsubscribed' || unsubscribed.size > 0) {
+        return c.json<ApiResponse>(
+          {
+            success: false,
+            error: 'This contact is unsubscribed and cannot be re-subscribed by the creator',
             timestamp: Date.now(),
           },
           409
@@ -572,6 +601,17 @@ contactsRouter.put('/:id', async (c) => {
   }
 
   await db.update(contacts).set(updates).where(eq(contacts.id, id));
+
+  if (body.status === 'bounced') {
+    // Survives deleting and re-adding the contact.
+    await recordSuppression(db, {
+      userId: user.id,
+      email: existing.email,
+      reason: 'bounce',
+      detail: 'Contact marked as bounced by the creator',
+      now,
+    });
+  }
 
   if (body.status === 'bounced' && existing.status !== 'bounced') {
     await enqueueWebhookEvent(
