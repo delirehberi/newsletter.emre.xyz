@@ -27,7 +27,7 @@ export interface Nip98ReplayStore {
 export class MemoryReplayStore implements Nip98ReplayStore {
   private seenEvents = new Map<string, number>();
 
-  checkAndRecord(eventId: string, _createdAt: number, ttlSeconds: number): boolean {
+  checkAndRecord(eventId: string, createdAt: number, ttlSeconds: number): boolean {
     const now = Math.floor(Date.now() / 1000);
     this.cleanup(now);
 
@@ -35,7 +35,9 @@ export class MemoryReplayStore implements Nip98ReplayStore {
       return true; // Replay detected
     }
 
-    this.seenEvents.set(eventId, now + ttlSeconds);
+    // An event dated in the future stays acceptable until createdAt + tolerance, so its id
+    // must be remembered at least that long (matches D1ReplayStore in the worker).
+    this.seenEvents.set(eventId, Math.max(now, createdAt) + ttlSeconds);
     return false;
   }
 
@@ -50,6 +52,37 @@ export class MemoryReplayStore implements Nip98ReplayStore {
   clear(): void {
     this.seenEvents.clear();
   }
+}
+
+const HEX_32_BYTES = /^[0-9a-f]{64}$/;
+const HEX_64_BYTES = /^[0-9a-f]{128}$/;
+
+function isStringTag(tag: unknown): tag is string[] {
+  return Array.isArray(tag) && tag.every((item) => typeof item === 'string');
+}
+
+/**
+ * Checks that a decoded Authorization payload has the NIP-01 event shape:
+ * integer kind and created_at, string[][] tags, string content, and lowercase hex id/pubkey/sig.
+ */
+function isNostrEventShape(value: unknown): value is NostrEvent {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const candidate = value as Record<string, unknown>;
+  return (
+    Number.isInteger(candidate.kind) &&
+    Number.isInteger(candidate.created_at) &&
+    Array.isArray(candidate.tags) &&
+    candidate.tags.every(isStringTag) &&
+    typeof candidate.content === 'string' &&
+    typeof candidate.id === 'string' &&
+    HEX_32_BYTES.test(candidate.id) &&
+    typeof candidate.pubkey === 'string' &&
+    HEX_32_BYTES.test(candidate.pubkey) &&
+    typeof candidate.sig === 'string' &&
+    HEX_64_BYTES.test(candidate.sig)
+  );
 }
 
 /**
@@ -168,13 +201,21 @@ export async function verifyNip98Header(
     return { valid: false, error: 'Missing base64 event payload in Authorization header' };
   }
 
-  let event: NostrEvent;
+  let decoded: unknown;
   try {
     const jsonStr = atob(base64Payload);
-    event = JSON.parse(jsonStr) as NostrEvent;
+    decoded = JSON.parse(jsonStr);
   } catch {
     return { valid: false, error: 'Failed to decode base64 JSON event payload' };
   }
+
+  // Every later check reads event fields directly, so the shape must be proven first:
+  // `null` or non-array tags would otherwise throw, and a non-numeric created_at makes the
+  // freshness comparison NaN-based, which always passes.
+  if (!isNostrEventShape(decoded)) {
+    return { valid: false, error: 'Malformed NIP-98 event' };
+  }
+  const event = decoded;
 
   // 1. Kind check
   if (event.kind !== 27235) {
@@ -247,7 +288,12 @@ export async function verifyNip98Header(
   }
 
   // 6. Cryptographic signature check
-  const isValidSignature = verifyEvent(event);
+  let isValidSignature: boolean;
+  try {
+    isValidSignature = verifyEvent(event);
+  } catch {
+    return { valid: false, error: 'Invalid Schnorr signature for pubkey' };
+  }
   if (!isValidSignature) {
     return { valid: false, error: 'Invalid Schnorr signature for pubkey' };
   }
