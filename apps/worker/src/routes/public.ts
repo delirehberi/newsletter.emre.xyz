@@ -18,6 +18,7 @@ import {
   DEFAULT_OPT_IN_EXPIRATION_SECONDS,
   createEmailDriver,
   resolveBuiltinSenderAddress,
+  evaluatePlatformSender,
   isOriginAllowed,
   normalizeOrigin,
   verifyUnsubscribeToken,
@@ -551,8 +552,6 @@ publicRouter.post('/subscribe', async (c) => {
     platformDomain: env.PLATFORM_EMAIL_DOMAIN,
     npub: user.npub,
     pubkey: user.pubkey,
-    nip05: user.profile?.nip05,
-    username: user.profile?.name,
   });
   let fromName = user.profile?.displayName || user.profile?.name || 'Newsletter';
   let replyTo: string | undefined = undefined;
@@ -584,6 +583,26 @@ publicRouter.post('/subscribe', async (c) => {
       );
     }
   }
+
+  const platformSender = evaluatePlatformSender(fromEmail, {
+    npub: user.npub,
+    pubkey: user.pubkey,
+    platformDomain: env.PLATFORM_EMAIL_DOMAIN,
+  });
+  if (!platformSender.allowed || !platformSender.normalizedFromEmail) {
+    console.error(
+      `[Subscribe] requestId=${c.get('requestId')} rejected platform sender for user ${user.id}: ${platformSender.error}`
+    );
+    return c.json<ApiResponse>(
+      {
+        success: false,
+        error: 'This newsletter cannot send confirmation emails right now. Please try again later.',
+        timestamp: Date.now(),
+      },
+      503
+    );
+  }
+  fromEmail = platformSender.normalizedFromEmail;
 
   // An existing pending or unsubscribed contact keeps its status until the link is confirmed, so
   // an anonymous request can never turn it into `pending` for the creator to re-subscribe.

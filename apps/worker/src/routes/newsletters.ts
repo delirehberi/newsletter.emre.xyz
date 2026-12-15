@@ -19,6 +19,7 @@ import {
   createEmailDriver,
   isValidEmailAddress,
   resolveBuiltinSenderAddress,
+  evaluatePlatformSender,
   getAuthorDisplayName,
   type GeminiModelName,
   type NostrWebClientProvider,
@@ -677,8 +678,6 @@ newslettersRouter.post('/:id/test-send', async (c) => {
   let fromEmail = resolveBuiltinSenderAddress({
     npub: user.npub,
     pubkey: user.pubkey,
-    username: profile?.name || profile?.displayName,
-    nip05: profile?.nip05,
     platformDomain: c.env.PLATFORM_EMAIL_DOMAIN,
   });
   let fromName = profile?.displayName || profile?.name || 'Nostr Newsletter';
@@ -715,6 +714,23 @@ newslettersRouter.post('/:id/test-send', async (c) => {
       );
     }
   }
+
+  const platformSender = evaluatePlatformSender(fromEmail, {
+    npub: user.npub,
+    pubkey: user.pubkey,
+    platformDomain: c.env.PLATFORM_EMAIL_DOMAIN,
+  });
+  if (!platformSender.allowed || !platformSender.normalizedFromEmail) {
+    return c.json<ApiResponse>(
+      {
+        success: false,
+        error: platformSender.error || 'Platform sender address does not belong to this account',
+        timestamp: Date.now(),
+      },
+      400
+    );
+  }
+  fromEmail = platformSender.normalizedFromEmail;
 
   // 3b. Daily cap for every test send; platform-sender test sends are charged
   const reservation = await reserveTestSend(db, user.id, !pKey, newsletter.id);

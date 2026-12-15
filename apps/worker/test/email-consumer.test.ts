@@ -261,6 +261,25 @@ describe('Security: email consumer sender identity and unsubscribe links', () =>
     expect(html).toContain(match![1]!.replace(/&/g, '&amp;'));
   });
 
+  it('Security: a queued platform sender that is reserved or not owned is not delivered', async () => {
+    const ctx = setupCampaign();
+    const { d1, db } = ctx;
+    const contact = seedContact(d1, ctx.userId, { email: 'bob@example.com' });
+    const rec = seedRecipient(d1, ctx.campaignId, ctx.batchId, contact, { status: 'queued' });
+    const send = vi.fn();
+    const job = jobFor(d1, ctx, [rec], { fromEmail: 'no-reply@billing.mail.example.com' });
+
+    await processEmailQueueBatch(
+      fakeQueueBatch(EMAIL_QUEUE, [job]),
+      db,
+      createTestEnv(db, { EMAIL: { send }, PLATFORM_EMAIL_DOMAIN: 'mail.example.com' })
+    );
+
+    expect(send).not.toHaveBeenCalled();
+    expect(statusOf(d1, rec)?.status).toBe('failed');
+    expect(statusOf(d1, rec)?.error_message).toMatch(/reserved/i);
+  });
+
   it('Security: email consumer ignores provider key owned by another user', async () => {
     const { d1, db } = createSqliteTestDb();
     const { id: attacker } = seedUser(d1, { id: 'attacker' });

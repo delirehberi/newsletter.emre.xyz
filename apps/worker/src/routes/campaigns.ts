@@ -30,6 +30,7 @@ import {
   createEmailDriver,
   validateSenderIdentity,
   resolveBuiltinSenderAddress,
+  evaluatePlatformSender,
   applyUnsubscribeUrl,
 } from '@nostr-newsletter/core';
 import { decryptWithAppSecret } from '../middleware/encryption';
@@ -83,6 +84,32 @@ function customFromRequiresProvider(c: Context<{ Bindings: Bindings; Variables: 
     },
     400
   );
+}
+
+function ownedFromEmail(
+  c: Context<{ Bindings: Bindings; Variables: Variables }>,
+  fromEmail: string,
+  user: { npub: string; pubkey: string }
+): { ok: true; fromEmail: string } | { ok: false; response: Response } {
+  const decision = evaluatePlatformSender(fromEmail, {
+    npub: user.npub,
+    pubkey: user.pubkey,
+    platformDomain: c.env.PLATFORM_EMAIL_DOMAIN,
+  });
+  if (!decision.allowed || !decision.normalizedFromEmail) {
+    return {
+      ok: false,
+      response: c.json<ApiResponse>(
+        {
+          success: false,
+          error: decision.error || 'Platform sender address does not belong to this account',
+          timestamp: Date.now(),
+        },
+        400
+      ),
+    };
+  }
+  return { ok: true, fromEmail: decision.normalizedFromEmail };
 }
 
 type ContactRecord = NonNullable<Awaited<ReturnType<Database['query']['contacts']['findFirst']>>>;
@@ -401,15 +428,9 @@ campaignsRouter.post('/estimate', async (c) => {
   const providerKey = providerResolution.providerKey;
   const isCustomProvider = !!providerKey;
 
-  const profile = await db.query.nostrProfiles.findFirst({
-    where: eq(nostrProfiles.userId, user.id),
-  });
-
   const builtinFromEmail = resolveBuiltinSenderAddress({
     npub: user.npub,
     pubkey: user.pubkey,
-    username: profile?.name || profile?.displayName,
-    nip05: profile?.nip05,
     platformDomain: c.env.PLATFORM_EMAIL_DOMAIN,
   });
 
@@ -420,6 +441,8 @@ campaignsRouter.post('/estimate', async (c) => {
   const effectiveFromEmail = providerKey
     ? (body.fromEmail?.trim() || providerKey.fromEmail || builtinFromEmail)
     : builtinFromEmail;
+  const ownedSender = ownedFromEmail(c, effectiveFromEmail, user);
+  if (!ownedSender.ok) return ownedSender.response;
 
   // 2. Query target subscribed contacts
   const audience = await resolveCampaignAudience(
@@ -471,7 +494,7 @@ campaignsRouter.post('/estimate', async (c) => {
       platformServiceCredits: costBreakdown.platformServiceCredits,
       emailDeliveryCredits: costBreakdown.emailDeliveryCredits,
       isCustomProvider,
-      effectiveFromEmail,
+      effectiveFromEmail: ownedSender.fromEmail,
       balanceCredits,
       hasSufficientCredits,
       timezoneBuckets,
@@ -596,8 +619,6 @@ campaignsRouter.post('/', async (c) => {
   const builtinFromEmail = resolveBuiltinSenderAddress({
     npub: user.npub,
     pubkey: user.pubkey,
-    username: profile?.name || profile?.displayName,
-    nip05: profile?.nip05,
     platformDomain: c.env.PLATFORM_EMAIL_DOMAIN,
   });
 
@@ -607,9 +628,12 @@ campaignsRouter.post('/', async (c) => {
   if (!providerKey && isCustomFromEmail(body.fromEmail, builtinFromEmail)) {
     return customFromRequiresProvider(c);
   }
-  const effectiveFromEmail = providerKey
+  const requestedFromEmail = providerKey
     ? (body.fromEmail?.trim() || providerKey.fromEmail || builtinFromEmail)
     : builtinFromEmail;
+  const ownedSender = ownedFromEmail(c, requestedFromEmail, user);
+  if (!ownedSender.ok) return ownedSender.response;
+  const effectiveFromEmail = ownedSender.fromEmail;
   const effectiveFromName = body.fromName?.trim() || providerKey?.fromName || profile?.displayName || profile?.name || 'Newsletter';
   const effectiveReplyTo = body.replyTo?.trim() || providerKey?.replyTo || null;
 

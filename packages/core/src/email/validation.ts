@@ -3,6 +3,9 @@
  * Enforces RFC 5322 compliance and protects against SMTP CRLF header injection.
  */
 
+import { nip19 } from 'nostr-tools';
+import { pubkeyToNpub } from '../nostr/nip19';
+
 const EMAIL_REGEX =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
 
@@ -119,50 +122,155 @@ export interface ResolveBuiltinSenderParams {
   platformDomain?: string | null;
   npub?: string | null;
   pubkey?: string | null;
-  username?: string | null;
-  nip05?: string | null;
 }
 
 /**
- * Resolves a safe, read-only system sender address for creators using the built-in platform provider.
- * Follows the configurable domain format: no-reply@<sanitized-user>.<PLATFORM_EMAIL_DOMAIN>
+ * Identity labels that must never appear on the platform domain. A display name or NIP-05 local
+ * part can be any of these, so platform senders are not derived from them.
  */
-export function resolveBuiltinSenderAddress(params: ResolveBuiltinSenderParams): string {
-  const rawDomain = (params.platformDomain || '').trim().replace(/^@+/, '');
-  const domain = rawDomain.length > 0 ? rawDomain : 'newsletter.local';
+export const RESERVED_PLATFORM_SENDER_LABELS = [
+  'abuse',
+  'admin',
+  'administrator',
+  'billing',
+  'compliance',
+  'contact',
+  'help',
+  'hostmaster',
+  'info',
+  'mail',
+  'newsletter',
+  'no-reply',
+  'noreply',
+  'postmaster',
+  'privacy',
+  'root',
+  'sales',
+  'security',
+  'support',
+  'webmaster',
+] as const;
 
-  // Extract candidate prefix from nip05, username, npub, or pubkey
-  let rawPrefix = '';
-  if (params.nip05 && params.nip05.includes('@')) {
-    const nip05Local = params.nip05.split('@')[0]?.trim();
-    if (nip05Local && nip05Local !== '_') {
-      rawPrefix = nip05Local;
+const RESERVED_PLATFORM_SENDER_LABEL_SET = new Set<string>(RESERVED_PLATFORM_SENDER_LABELS);
+
+/** DNS labels are at most 63 characters. A bech32 npub is exactly 63. */
+const MAX_DNS_LABEL_LENGTH = 63;
+
+export function normalizePlatformEmailDomain(platformDomain?: string | null): string {
+  const raw = (platformDomain || '').trim().toLowerCase().replace(/^@+/, '').replace(/\.+$/, '');
+  return raw.length > 0 ? raw : 'newsletter.local';
+}
+
+export function isReservedPlatformSenderLabel(label: string): boolean {
+  return RESERVED_PLATFORM_SENDER_LABEL_SET.has(label.trim().toLowerCase());
+}
+
+/**
+ * The creator's platform-sender label: their full npub. Display names and NIP-05 local parts are
+ * ignored because two creators can choose the same one, including reserved names such as `support`.
+ * Returns null when the npub is missing, not a real npub, or does not match `pubkey`.
+ */
+export function platformSenderLabel(params: ResolveBuiltinSenderParams): string | null {
+  const pubkey = params.pubkey?.trim().toLowerCase() || null;
+  const npub = params.npub?.trim().toLowerCase() || null;
+
+  if (npub) {
+    try {
+      const decoded = nip19.decode(npub);
+      if (decoded.type === 'npub' && typeof decoded.data === 'string') {
+        if (pubkey && pubkey !== decoded.data.toLowerCase()) return null;
+        if (npub.length > 0 && npub.length <= MAX_DNS_LABEL_LENGTH && !isReservedPlatformSenderLabel(npub)) {
+          return npub;
+        }
+      }
+    } catch {
+      // A stored placeholder npub falls through to the hex pubkey below.
     }
   }
 
-  if (!rawPrefix && params.username) {
-    rawPrefix = params.username.trim();
+  if (pubkey && /^[0-9a-f]{64}$/.test(pubkey)) {
+    const encoded = pubkeyToNpub(pubkey).toLowerCase();
+    if (encoded.length === 0 || encoded.length > MAX_DNS_LABEL_LENGTH) return null;
+    if (isReservedPlatformSenderLabel(encoded)) return null;
+    return encoded;
   }
 
-  if (!rawPrefix && params.npub) {
-    rawPrefix = params.npub.trim().slice(0, 12);
+  return null;
+}
+
+/**
+ * Built-in platform sender for one creator: `no-reply@<full-npub>.<platform domain>`.
+ * The full npub is unique per key, so two creators cannot share an address.
+ */
+export function resolveBuiltinSenderAddress(params: ResolveBuiltinSenderParams): string {
+  const label = platformSenderLabel(params);
+  if (!label) {
+    throw new Error('Platform sender requires the creator npub');
+  }
+  return `no-reply@${label}.${normalizePlatformEmailDomain(params.platformDomain)}`;
+}
+
+export function emailUsesPlatformDomain(email: string, platformDomain?: string | null): boolean {
+  const host = email.trim().toLowerCase().split('@')[1];
+  if (!host) return false;
+  const domain = normalizePlatformEmailDomain(platformDomain);
+  return host === domain || host.endsWith(`.${domain}`);
+}
+
+/**
+ * Label a sender is claiming on the platform domain: the mailbox local part on the bare domain
+ * (`support@platform`) or the first subdomain (`no-reply@support.platform`).
+ */
+export function platformIdentityLabel(email: string, platformDomain?: string | null): string | null {
+  const normalized = email.trim().toLowerCase();
+  const at = normalized.lastIndexOf('@');
+  if (at <= 0) return null;
+  const local = normalized.slice(0, at);
+  const host = normalized.slice(at + 1);
+  const domain = normalizePlatformEmailDomain(platformDomain);
+  if (host === domain) return local;
+  if (!host.endsWith(`.${domain}`)) return null;
+  const subdomain = host.slice(0, -(domain.length + 1));
+  return subdomain.split('.')[0] || null;
+}
+
+export interface PlatformSenderDecision {
+  allowed: boolean;
+  error?: string;
+  normalizedFromEmail?: string;
+}
+
+/**
+ * A From address on the platform domain must be exactly this creator's npub sender.
+ * Addresses on any other domain are left to the creator's own provider.
+ */
+export function evaluatePlatformSender(
+  fromEmail: string,
+  params: ResolveBuiltinSenderParams
+): PlatformSenderDecision {
+  const identity = validateSenderIdentity({ fromEmail });
+  if (!identity.valid || !identity.normalizedFromEmail) {
+    return { allowed: false, error: identity.error || 'Invalid From email address format' };
   }
 
-  if (!rawPrefix && params.pubkey) {
-    rawPrefix = params.pubkey.trim().slice(0, 10);
+  const email = identity.normalizedFromEmail;
+  if (!emailUsesPlatformDomain(email, params.platformDomain)) {
+    return { allowed: true, normalizedFromEmail: email };
   }
 
-  const sanitizedPrefix = rawPrefix
-    .toLowerCase()
-    .replace(/[^a-z0-9-]/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 32);
-
-  if (sanitizedPrefix.length > 0 && sanitizedPrefix !== 'no-reply' && sanitizedPrefix !== 'noreply') {
-    return `no-reply@${sanitizedPrefix}.${domain}`;
+  const label = platformIdentityLabel(email, params.platformDomain);
+  if (label && isReservedPlatformSenderLabel(label)) {
+    return { allowed: false, error: 'That sender name is reserved on the platform domain' };
   }
 
-  return `no-reply@${domain}`;
+  const ownerLabel = platformSenderLabel(params);
+  const ownerAddress = ownerLabel
+    ? `no-reply@${ownerLabel}.${normalizePlatformEmailDomain(params.platformDomain)}`
+    : null;
+  if (!ownerAddress || email !== ownerAddress) {
+    return { allowed: false, error: 'Platform sender address does not belong to this account' };
+  }
+
+  return { allowed: true, normalizedFromEmail: ownerAddress };
 }
 
