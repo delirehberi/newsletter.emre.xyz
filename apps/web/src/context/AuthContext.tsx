@@ -63,6 +63,8 @@ export interface AuthContextType {
   loginWithNsec: (nsecOrHex: string) => Promise<boolean>;
   registerWithGeneratedKey: () => Promise<{ nsec: string; npub: string }>;
   loginWithBunker: (bunkerUri: string) => Promise<boolean>;
+  /** Validated https: approval URL the bunker asked the user to open (NIP-46 auth_url). */
+  bunkerAuthUrl: string | null;
   refreshBalance: () => Promise<number>;
   refreshProfile: () => Promise<void>;
   logout: () => void;
@@ -78,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authMethod, setAuthMethod] = useState<AuthMethod | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [bunkerAuthUrl, setBunkerAuthUrl] = useState<string | null>(null);
 
   // Secret key held in memory
   const secretKeyRef = useRef<Uint8Array | null>(null);
@@ -119,6 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setBalanceCredits(0);
     setAuthMethod(null);
     setError(null);
+    setBunkerAuthUrl(null);
     if (typeof window !== 'undefined') {
       void clearSession();
     }
@@ -330,9 +334,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (bunkerUri: string): Promise<boolean> => {
       setIsLoading(true);
       setError(null);
+      setBunkerAuthUrl(null);
       const clientEphemeral = generateSecretKey();
       try {
-        const connected = await connectBunker(bunkerUri.trim(), clientEphemeral);
+        const connected = await connectBunker(bunkerUri.trim(), clientEphemeral, {
+          onAuthUrl: setBunkerAuthUrl,
+        });
 
         if (secretKeyRef.current) {
           secretKeyRef.current.fill(0);
@@ -378,6 +385,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setError((err as Error).message);
         return false;
       } finally {
+        setBunkerAuthUrl(null);
         setIsLoading(false);
       }
     },
@@ -442,7 +450,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             relays: parsed.relays,
             clientSecretKey: restored.clientSecretKey,
             userPubkey: restored.pubkey,
-          });
+          }, { onAuthUrl: setBunkerAuthUrl });
           secretKeyRef.current = restored.clientSecretKey;
           client.setSigner({
             getSecretKey: () => null,
@@ -492,6 +500,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loginWithNsec,
       registerWithGeneratedKey,
       loginWithBunker,
+      bunkerAuthUrl,
       refreshBalance,
       refreshProfile,
       logout,
@@ -501,6 +510,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       isLoading,
       error,
+      bunkerAuthUrl,
       pubkey,
       npub,
       profile,

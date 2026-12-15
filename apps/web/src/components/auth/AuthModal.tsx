@@ -28,6 +28,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
     loginWithNsec,
     registerWithGeneratedKey,
     loginWithBunker,
+    bunkerAuthUrl,
     isLoading,
     error,
     clearError,
@@ -378,6 +379,23 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
                 Connect via remote signer Bunker (Amber, nsec.app, Coracle).
               </p>
             </div>
+
+            {bunkerAuthUrl && (
+              <div className="flex items-start gap-2.5 rounded-lg border border-[var(--color-accent)]/40 bg-[var(--color-accent)]/10 p-3 text-xs text-[var(--color-ink)]">
+                <ExternalLink className="size-4 shrink-0 mt-0.5 text-[var(--color-accent)]" />
+                <div className="flex-1 space-y-2">
+                  <p>Your bunker needs approval. Open it to approve this login, then return here.</p>
+                  <a
+                    href={bunkerAuthUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 font-bold text-[var(--color-accent)] underline underline-offset-2"
+                  >
+                    Open to approve
+                  </a>
+                </div>
+              </div>
+            )}
 
             <button
               type="submit"
