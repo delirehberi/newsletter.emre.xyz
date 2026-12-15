@@ -103,6 +103,21 @@ function defaultWebSocketFactory(relayUrl: string): Nip46WebSocketLike {
 }
 
 /**
+ * Returns the auth_url challenge only when it is an absolute https: URL. Anything else is
+ * dropped so a malicious bunker cannot make the UI open javascript:, data: or plain http links.
+ */
+export function parseAuthUrlChallenge(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length === 0) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return null;
+  }
+  return parsed.protocol === 'https:' ? parsed.toString() : null;
+}
+
+/**
  * Parses a bunker:// connection URI and validates all relay URLs against SSRF.
  * e.g. bunker://<pubkey>?relay=wss://relay.example.com&secret=secret123
  */
@@ -278,8 +293,6 @@ export async function sendNip46Request(
   return new Promise<string>((resolve, reject) => {
     const sockets: Nip46WebSocketLike[] = [];
     let finished = false;
-    let closedCount = 0;
-    let lastError: Error | null = null;
 
     const finish = (error: Error | null, result?: string) => {
       if (finished) return;
@@ -307,22 +320,24 @@ export async function sendNip46Request(
       timeoutMs
     );
 
-    const recordSocketFailure = (err: Error) => {
-      lastError = err;
-      closedCount++;
-      if (closedCount >= validatedRelays.length) {
-        finish(lastError);
+    // A single socket can emit both `error` and `close`; count each relay's failure once.
+    const failedRelayIndexes = new Set<number>();
+    const recordSocketFailure = (relayIndex: number, err: Error) => {
+      if (finished || failedRelayIndexes.has(relayIndex)) return;
+      failedRelayIndexes.add(relayIndex);
+      if (failedRelayIndexes.size >= validatedRelays.length) {
+        finish(err);
       }
     };
 
-    for (const relayUrl of validatedRelays) {
+    validatedRelays.forEach((relayUrl, relayIndex) => {
       let ws: Nip46WebSocketLike;
       try {
         ws = factory(relayUrl);
         sockets.push(ws);
       } catch (err) {
-        recordSocketFailure(err instanceof Error ? err : new Error(String(err)));
-        continue;
+        recordSocketFailure(relayIndex, err instanceof Error ? err : new Error(String(err)));
+        return;
       }
 
       ws.addEventListener('open', () => {
@@ -347,6 +362,7 @@ export async function sendNip46Request(
 
         if (message[0] === 'OK' && message[1] === requestEvent.id && message[2] === false) {
           recordSocketFailure(
+            relayIndex,
             new Error(`Relay rejected NIP-46 request: ${String(message[3] || 'unknown reason')}`)
           );
           return;
@@ -368,8 +384,9 @@ export async function sendNip46Request(
           (response) => {
             if (response.id !== requestId) return;
             if (response.result === 'auth_url') {
-              if (typeof response.error === 'string' && response.error) {
-                options.onAuthUrl?.(response.error);
+              const authUrl = parseAuthUrlChallenge(response.error);
+              if (authUrl) {
+                options.onAuthUrl?.(authUrl);
               }
               return;
             }
@@ -390,12 +407,12 @@ export async function sendNip46Request(
       });
 
       ws.addEventListener('error', () => {
-        recordSocketFailure(new Error('NIP-46 relay connection error'));
+        recordSocketFailure(relayIndex, new Error('NIP-46 relay connection error'));
       });
       ws.addEventListener('close', () => {
-        recordSocketFailure(new Error('NIP-46 relay connection closed before bunker responded'));
+        recordSocketFailure(relayIndex, new Error('NIP-46 relay connection closed before bunker responded'));
       });
-    }
+    });
   });
 }
 
