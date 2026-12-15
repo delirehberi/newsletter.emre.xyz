@@ -9,6 +9,7 @@ import {
   parseAllowedOrigins,
   normalizeOrigin,
 } from '@nostr-newsletter/core';
+import { filterDiscoveredRelays } from './nostr';
 import type { Bindings, Variables, ApiResponse } from '../types';
 
 export const authRouter = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -111,7 +112,8 @@ authRouter.post('/profile/sync', async (c) => {
 
         if (nip65Events.length > 0 && nip65Events[0]) {
           const relaySet = extractAuthorRelays(user.pubkey, nip65Events[0].tags);
-          writeRelays = relaySet.writeRelays;
+          const discovered = filterDiscoveredRelays(relaySet.writeRelays, [], c.env);
+          if (discovered.length > 0) writeRelays = discovered;
         }
 
         const profileEvents = await pool.querySync(writeRelays, {
@@ -125,7 +127,8 @@ authRouter.post('/profile/sync', async (c) => {
           if (accepted.ok) parsedProfile = accepted.profile;
         }
       } finally {
-        pool.close(writeRelays);
+        // Close every socket opened above: the bootstrap relays and any discovered write relays.
+        pool.close([...new Set([...DEFAULT_BOOTSTRAP_RELAYS, ...writeRelays])]);
       }
     }
 

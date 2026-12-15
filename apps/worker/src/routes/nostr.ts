@@ -63,7 +63,7 @@ function parseClientRelays(input: unknown, env: Bindings): Parsed<string[]> {
 }
 
 /** Keeps only discovered (attacker-controllable NIP-65) relays that pass SSRF validation. */
-function filterDiscoveredRelays(candidates: string[], known: string[], env: Bindings): string[] {
+export function filterDiscoveredRelays(candidates: string[], known: string[], env: Bindings): string[] {
   const accepted: string[] = [];
   for (const candidate of candidates) {
     if (accepted.length >= MAX_DISCOVERED_RELAYS) break;
