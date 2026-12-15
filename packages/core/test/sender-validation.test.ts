@@ -1,10 +1,19 @@
 import { describe, it, expect } from 'vitest';
+import { generateSecretKey, getPublicKey } from 'nostr-tools';
+import { pubkeyToNpub } from '../src/nostr/nip19';
 import {
   isValidEmailAddress,
   validateSenderIdentity,
   formatSenderAddress,
   resolveBuiltinSenderAddress,
+  evaluatePlatformSender,
 } from '../src/email/validation';
+
+function identity(name = 'creator') {
+  const secretKey = generateSecretKey();
+  const pubkey = getPublicKey(secretKey);
+  return { name, secretKey, pubkey, npub: pubkeyToNpub(pubkey) };
+}
 
 describe('Sender Identity Validation', () => {
   describe('isValidEmailAddress', () => {
@@ -110,44 +119,84 @@ describe('Sender Identity Validation', () => {
     });
   });
 
-  describe('resolveBuiltinSenderAddress', () => {
-    it('generates subdomain sender using username and configured platform domain', () => {
+  describe('Security: platform sender uniqueness', () => {
+    it('Security: derives the sender from the full npub and ignores display names and NIP-05', () => {
+      const alice = identity('alice');
       const email = resolveBuiltinSenderAddress({
-        username: 'alice',
+        npub: alice.npub,
+        pubkey: alice.pubkey,
         platformDomain: 'blogy.app',
       });
-      expect(email).toBe('no-reply@alice.blogy.app');
+      expect(email).toBe(`no-reply@${alice.npub}.${'blogy.app'}`);
+      expect(email).not.toContain('alice');
+      expect(isValidEmailAddress(email)).toBe(true);
     });
 
-    it('extracts local part from nip05 identifier', () => {
-      const email = resolveBuiltinSenderAddress({
-        nip05: 'bob@customdomain.xyz',
-        platformDomain: 'relay.app',
-      });
-      expect(email).toBe('no-reply@bob.relay.app');
+    it('Security: two creators never share a platform sender address', () => {
+      const alice = identity('alice');
+      const bob = identity('bob');
+      const aliceFrom = resolveBuiltinSenderAddress({ pubkey: alice.pubkey, platformDomain: 'blogy.app' });
+      const bobFrom = resolveBuiltinSenderAddress({ npub: bob.npub, platformDomain: 'blogy.app' });
+      expect(aliceFrom).not.toBe(bobFrom);
     });
 
-    it('sanitizes special characters in username', () => {
-      const email = resolveBuiltinSenderAddress({
-        username: 'Charlie_Crypto & Tech!',
-        platformDomain: 'platform.test',
-      });
-      expect(email).toBe('no-reply@charlie-crypto-tech.platform.test');
+    it('Security: the same creator always gets the same platform sender', () => {
+      const alice = identity('alice');
+      const first = resolveBuiltinSenderAddress({ npub: alice.npub, platformDomain: '@Blogy.app' });
+      const second = resolveBuiltinSenderAddress({ pubkey: alice.pubkey, platformDomain: 'blogy.app' });
+      expect(first).toBe(second);
     });
 
-    it('falls back to npub slice when no name is provided', () => {
-      const email = resolveBuiltinSenderAddress({
-        npub: 'npub1qqqqqqqqqqqqqqqqqqqq',
-        platformDomain: 'myhost.com',
+    it('Security: rejects another creator npub and reserved platform names', () => {
+      const alice = identity('alice');
+      const bob = identity('bob');
+      const domain = 'blogy.app';
+      const bobFrom = resolveBuiltinSenderAddress({ npub: bob.npub, pubkey: bob.pubkey, platformDomain: domain });
+
+      const stolen = evaluatePlatformSender(bobFrom, {
+        npub: alice.npub,
+        pubkey: alice.pubkey,
+        platformDomain: domain,
       });
-      expect(email).toBe('no-reply@npub1qqqqqqq.myhost.com');
+      expect(stolen.allowed).toBe(false);
+      expect(stolen.error).toMatch(/does not belong/i);
+
+      for (const label of ['support', 'billing', 'admin', 'security']) {
+        const reserved = evaluatePlatformSender(`no-reply@${label}.${domain}`, {
+          npub: alice.npub,
+          pubkey: alice.pubkey,
+          platformDomain: domain,
+        });
+        expect(reserved.allowed).toBe(false);
+        expect(reserved.error).toMatch(/reserved/i);
+      }
+
+      const owned = evaluatePlatformSender(
+        resolveBuiltinSenderAddress({ npub: alice.npub, pubkey: alice.pubkey, platformDomain: domain }),
+        { npub: alice.npub, pubkey: alice.pubkey, platformDomain: domain }
+      );
+      expect(owned.allowed).toBe(true);
     });
 
-    it('uses default domain fallback if platformDomain is not provided', () => {
-      const email = resolveBuiltinSenderAddress({
-        username: 'creator',
+    it('Security: a from address on the creator own domain is not rewritten', () => {
+      const alice = identity('alice');
+      const decision = evaluatePlatformSender('News@Creator.example', {
+        npub: alice.npub,
+        pubkey: alice.pubkey,
+        platformDomain: 'blogy.app',
       });
-      expect(email).toBe('no-reply@creator.newsletter.local');
+      expect(decision).toEqual({ allowed: true, normalizedFromEmail: 'news@creator.example' });
+    });
+
+    it('refuses to invent a shared sender when the npub is missing', () => {
+      expect(() => resolveBuiltinSenderAddress({ platformDomain: 'blogy.app' })).toThrow(/npub/i);
+    });
+
+    it('uses the default domain when the platform domain is empty', () => {
+      const alice = identity('alice');
+      expect(resolveBuiltinSenderAddress({ pubkey: alice.pubkey })).toBe(
+        `no-reply@${alice.npub}.newsletter.local`
+      );
     });
   });
 });

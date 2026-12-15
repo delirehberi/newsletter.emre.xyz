@@ -7,6 +7,7 @@ import {
   providerKeys,
   suppressions,
   unsubscribes,
+  users,
   eq,
   and,
   ne,
@@ -18,6 +19,8 @@ import {
   applyUnsubscribeUrl,
   buildUnsubscribeUrl,
   signUnsubscribeToken,
+  emailUsesPlatformDomain,
+  evaluatePlatformSender,
   type SendResult,
 } from '@nostr-newsletter/core';
 import { decryptWithAppSecret, getAppSecret } from '../middleware/encryption';
@@ -30,14 +33,15 @@ import type { Bindings, EmailJobMessage } from '../types';
 /**
  * D1 query budget. Workers Paid allows 1,000 D1 queries per invocation, and one `db.batch()`
  * counts as a single query. For a message of up to 90 recipients the consumer runs at most:
- * - 6 reads: campaign, newsletter, recipients, unsubscribes, suppressions, provider key
+ * - 7 reads on a platform-domain From (campaign, sender owner, newsletter, recipients, unsubscribes,
+ *   suppressions, provider key). The owner lookup is skipped for any other domain.
  * - 3 writes: claim/skip batch, outcome batch, campaign totals
  * - 6 for completion: batch check + update, campaign check + update, final read + webhook lookup
  * - plus 1 webhook lookup per recipient whose send failed (`email.bounced`).
  * With `max_batch_size` 10 (wrangler.jsonc) and EMAIL_JOB_CHUNK_SIZE 25 (cron/dispatcher.ts) the
- * worst case is 10 x (15 + 25) = 400 queries per invocation.
+ * worst case is 10 x (16 + 25) = 410 queries per invocation.
  */
-export const EMAIL_JOB_FIXED_QUERIES = 15;
+export const EMAIL_JOB_FIXED_QUERIES = 16;
 export const D1_QUERIES_PER_INVOCATION = 1_000;
 
 /** Upper bound on D1 queries for one EMAIL_QUEUE message carrying `recipients` recipients. */
@@ -148,6 +152,38 @@ export async function processEmailJob(
         );
     }
     return;
+  }
+
+  // Queued jobs keep the From address they were given. Reject a platform-domain address that is
+  // not this creator's npub sender, including names reserved for the platform (`support`, `billing`).
+  let outboundFromEmail = job.fromEmail;
+  if (emailUsesPlatformDomain(job.fromEmail, env.PLATFORM_EMAIL_DOMAIN)) {
+    const owner = await db.query.users.findFirst({
+      where: eq(users.id, job.userId),
+    });
+    const sender = evaluatePlatformSender(job.fromEmail, {
+      npub: owner?.npub,
+      pubkey: owner?.pubkey,
+      platformDomain: env.PLATFORM_EMAIL_DOMAIN,
+    });
+    if (!sender.allowed) {
+      const errorMessage = sender.error || 'Platform sender address does not belong to this account';
+      console.error(`[EmailConsumer] Campaign ${job.campaignId} sender rejected: ${errorMessage}`);
+      if (recipientIds.length > 0) {
+        await db
+          .update(campaignRecipients)
+          .set({ status: 'failed', errorMessage })
+          .where(
+            and(
+              inArray(campaignRecipients.id, recipientIds),
+              eq(campaignRecipients.campaignId, job.campaignId),
+              inArray(campaignRecipients.status, IN_FLIGHT_STATUSES)
+            )
+          );
+      }
+      return;
+    }
+    outboundFromEmail = sender.normalizedFromEmail || job.fromEmail;
   }
 
   // 2. Fetch newsletter HTML
@@ -270,7 +306,7 @@ export async function processEmailJob(
       try {
         sendResult = await driver.sendBatch(
           {
-            fromEmail: job.fromEmail,
+            fromEmail: outboundFromEmail,
             fromName: job.fromName,
             replyTo: job.replyTo || undefined,
             subject: job.subject,
