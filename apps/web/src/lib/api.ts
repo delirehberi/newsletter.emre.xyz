@@ -32,6 +32,7 @@ export interface ApiResponse<T = any> {
   error?: string;
   message?: string;
   timestamp: number;
+  httpStatus?: number; // Set by the client from the HTTP response, never by the server body.
 }
 
 export interface UserProfile {
@@ -281,9 +282,8 @@ export class NostrNewsletterClient {
       timestamp: Date.now(),
     }))) as ApiResponse<T>;
 
-    if (!response.ok && data.success) {
-      data.success = false;
-    }
+    data.httpStatus = response.status;
+    if (!response.ok) data.success = false;
 
     return data;
   }
