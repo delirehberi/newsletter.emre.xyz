@@ -2,10 +2,11 @@ import { getPublicKey, toResumableBunkerURI } from '@nostr-newsletter/core';
 import {
   idbWrappingKeyStore,
   isNonExtractableAesGcmKey,
+  type SessionStorageLike,
   type WrappingKeyStore,
 } from './wrapping-key-store';
 
-export type { WrappingKeyStore };
+export type { SessionStorageLike, WrappingKeyStore };
 
 export const SESSION_STORAGE_KEY = 'nostr_newsletter_session';
 
@@ -15,12 +16,6 @@ const SECRET_KEY_BYTES = 32;
 const PUBKEY_HEX_REGEX = /^[0-9a-f]{64}$/i;
 
 export type SecretKeySessionMethod = 'nsec' | 'generated';
-
-export interface SessionStorageLike {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
-}
 
 export interface VaultOptions {
   storage?: SessionStorageLike;
