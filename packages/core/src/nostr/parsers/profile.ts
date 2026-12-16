@@ -3,7 +3,7 @@
  * Extracts author profile details: name, display_name, about, picture, banner, nip05, lud16, website.
  */
 
-import type { NostrEvent } from 'nostr-tools';
+import { verifyEvent, type NostrEvent } from 'nostr-tools';
 import { pubkeyToNpub } from '../nip19';
 
 export interface ParsedProfile {
@@ -53,6 +53,61 @@ export function parseProfileEvent(event: NostrEvent): ParsedProfile {
     website: typeof contentObj.website === 'string' ? contentObj.website.trim() : undefined,
     updatedAt: event.created_at,
   };
+}
+
+export type OwnedKind0Result =
+  | { ok: true; profile: ParsedProfile }
+  | { ok: false; error: string };
+
+/**
+ * Accepts a kind 0 profile only when it is signed by `ownerPubkey`.
+ * The event is copied field by field before `verifyEvent`: nostr-tools caches a verified flag on the
+ * object, and a spread copy would keep that flag and skip the signature check.
+ */
+export function acceptOwnedKind0Event(event: unknown, ownerPubkey: string): OwnedKind0Result {
+  if (!ownerPubkey || typeof ownerPubkey !== 'string') {
+    return { ok: false, error: 'Profile event must be signed by this account' };
+  }
+  if (!event || typeof event !== 'object') {
+    return { ok: false, error: 'Profile event must be a kind 0 event signed by this account' };
+  }
+
+  const raw = event as Partial<NostrEvent>;
+  if (raw.kind !== 0) {
+    return { ok: false, error: 'Profile event must be a kind 0 event signed by this account' };
+  }
+  if (typeof raw.pubkey !== 'string' || raw.pubkey.toLowerCase() !== ownerPubkey.toLowerCase()) {
+    return { ok: false, error: 'Profile event must be signed by this account' };
+  }
+  if (
+    typeof raw.id !== 'string' ||
+    typeof raw.sig !== 'string' ||
+    typeof raw.content !== 'string' ||
+    typeof raw.created_at !== 'number' ||
+    !Array.isArray(raw.tags)
+  ) {
+    return { ok: false, error: 'Profile event must be a kind 0 event signed by this account' };
+  }
+
+  const candidate: NostrEvent = {
+    id: raw.id,
+    pubkey: raw.pubkey,
+    sig: raw.sig,
+    kind: 0,
+    created_at: raw.created_at,
+    content: raw.content,
+    tags: raw.tags.map((tag) => (Array.isArray(tag) ? tag.map((value) => String(value)) : [])),
+  };
+
+  try {
+    if (!verifyEvent(candidate)) {
+      return { ok: false, error: 'Profile event signature is invalid' };
+    }
+  } catch {
+    return { ok: false, error: 'Profile event signature is invalid' };
+  }
+
+  return { ok: true, profile: parseProfileEvent(candidate) };
 }
 
 export interface AuthorProfileInput {

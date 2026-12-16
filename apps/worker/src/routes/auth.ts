@@ -3,12 +3,13 @@ import { SimplePool, type NostrEvent } from 'nostr-tools';
 import { nip98AuthMiddleware } from '../middleware/auth';
 import { nostrProfiles, creditLedger, users, eq } from '@nostr-newsletter/db';
 import {
-  parseProfileEvent,
+  acceptOwnedKind0Event,
   extractAuthorRelays,
   DEFAULT_BOOTSTRAP_RELAYS,
   parseAllowedOrigins,
   normalizeOrigin,
 } from '@nostr-newsletter/core';
+import { filterDiscoveredRelays } from './nostr';
 import type { Bindings, Variables, ApiResponse } from '../types';
 
 export const authRouter = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -83,10 +84,22 @@ authRouter.post('/profile/sync', async (c) => {
     let parsedProfile = null;
     let writeRelays = DEFAULT_BOOTSTRAP_RELAYS;
 
-    // Check if client supplied optional profile event directly
+    // A client-supplied profile is stored only after the signature and author check.
+    // Omitting the event still loads kind 0 from relays, and that copy is checked the same way.
     const body = ((await c.req.json().catch(() => ({}))) || {}) as { profileEvent?: NostrEvent };
-    if (body.profileEvent && body.profileEvent.kind === 0) {
-      parsedProfile = parseProfileEvent(body.profileEvent);
+    if (body.profileEvent) {
+      const accepted = acceptOwnedKind0Event(body.profileEvent, user.pubkey);
+      if (!accepted.ok) {
+        return c.json<ApiResponse>(
+          {
+            success: false,
+            error: accepted.error,
+            timestamp: Date.now(),
+          },
+          400
+        );
+      }
+      parsedProfile = accepted.profile;
     } else {
       // Discover NIP-65 relays and fetch Kind 0 metadata via WebSocket pool
       const pool = new SimplePool();
@@ -99,7 +112,8 @@ authRouter.post('/profile/sync', async (c) => {
 
         if (nip65Events.length > 0 && nip65Events[0]) {
           const relaySet = extractAuthorRelays(user.pubkey, nip65Events[0].tags);
-          writeRelays = relaySet.writeRelays;
+          const discovered = filterDiscoveredRelays(relaySet.writeRelays, [], c.env);
+          if (discovered.length > 0) writeRelays = discovered;
         }
 
         const profileEvents = await pool.querySync(writeRelays, {
@@ -109,10 +123,12 @@ authRouter.post('/profile/sync', async (c) => {
         });
 
         if (profileEvents.length > 0 && profileEvents[0]) {
-          parsedProfile = parseProfileEvent(profileEvents[0]);
+          const accepted = acceptOwnedKind0Event(profileEvents[0], user.pubkey);
+          if (accepted.ok) parsedProfile = accepted.profile;
         }
       } finally {
-        pool.close(writeRelays);
+        // Close every socket opened above: the bootstrap relays and any discovered write relays.
+        pool.close([...new Set([...DEFAULT_BOOTSTRAP_RELAYS, ...writeRelays])]);
       }
     }
 

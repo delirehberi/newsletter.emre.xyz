@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useMemo, type ReactNode } from 'react';
 import {
   NostrNewsletterClient,
   type UserProfile,
@@ -10,7 +10,6 @@ import {
   secretKeyToNsec,
   generateSecretKey,
   getPublicKey,
-  fetchAuthorEventsInBrowser,
   parseProfileEvent,
   connectBunker,
   createBunkerRemoteSigner,
@@ -23,9 +22,15 @@ import {
   persistBunkerSession,
   restoreSession as restoreVaultSession,
   clearSession,
+  type RestoredSession,
 } from '../lib/session-vault';
+import { SessionSigner, type SessionData, type SignerCandidate } from '../lib/session-signer';
+import { fetchLatestProfileEvent } from '../lib/profile-event';
 
 export type AuthMethod = 'nip07' | 'nsec' | 'generated' | 'bunker';
+
+const PROFILE_FETCH_TIMEOUT_MS = 5000;
+const RESTORE_FAILED_MESSAGE = 'Could not restore your session right now. Reload the page to try again.';
 
 interface Nip07BrowserSigner {
   getPublicKey: () => Promise<string>;
@@ -41,6 +46,36 @@ function getBrowserNostrSigner(): Nip07BrowserSigner | null {
     return win.nostr;
   }
   return null;
+}
+
+function needsProfileSync(profile: UserProfile | null): boolean {
+  return !profile || (!profile.displayName && !profile.name && !profile.nip05);
+}
+
+/** Signer for a stored session, or null when its NIP-07 extension is no longer available. */
+function candidateFromRestored(
+  restored: RestoredSession,
+  onAuthUrl: (url: string) => void
+): SignerCandidate | null {
+  if (restored.method === 'nip07') {
+    const nostr = getBrowserNostrSigner();
+    return nostr ? { kind: 'remote', signEvent: (template) => nostr.signEvent(template) } : null;
+  }
+  if (restored.method === 'bunker') {
+    const parsed = parseBunkerURI(restored.bunkerUri);
+    const signer = createBunkerRemoteSigner({
+      bunkerPubkey: parsed.bunkerPubkey,
+      relays: parsed.relays,
+      clientSecretKey: restored.clientSecretKey,
+      userPubkey: restored.pubkey,
+    }, { onAuthUrl });
+    return {
+      kind: 'remote',
+      signEvent: (template) => signer.signEvent(template),
+      ownedSecret: restored.clientSecretKey,
+    };
+  }
+  return { kind: 'local', secretKey: restored.secretKey };
 }
 
 export interface UserSession {
@@ -63,6 +98,8 @@ export interface AuthContextType {
   loginWithNsec: (nsecOrHex: string) => Promise<boolean>;
   registerWithGeneratedKey: () => Promise<{ nsec: string; npub: string }>;
   loginWithBunker: (bunkerUri: string) => Promise<boolean>;
+  /** Validated https: approval URL the bunker asked the user to open (NIP-46 auth_url). */
+  bunkerAuthUrl: string | null;
   refreshBalance: () => Promise<number>;
   refreshProfile: () => Promise<void>;
   logout: () => void;
@@ -78,15 +115,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authMethod, setAuthMethod] = useState<AuthMethod | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-
-  // Secret key held in memory
-  const secretKeyRef = useRef<Uint8Array | null>(null);
-
+  const [bunkerAuthUrl, setBunkerAuthUrl] = useState<string | null>(null);
 
   // Persistent client instance
   const client = useMemo(() => {
     return new NostrNewsletterClient({
-      getSecretKey: () => secretKeyRef.current,
       signEvent: async (template: NostrEventTemplate) => {
         const nostr = getBrowserNostrSigner();
         if (nostr) {
@@ -96,6 +129,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
     });
   }, []);
+
+  // Owns the in-memory secret key; swaps the client's signer only after the server accepts a login.
+  const sessionSigner = useMemo(() => new SessionSigner(client), [client]);
 
   const pubkey = user?.pubkey ?? null;
   const npub = useMemo(() => {
@@ -110,19 +146,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const clearError = useCallback(() => setError(null), []);
 
   const logout = useCallback(() => {
-    if (secretKeyRef.current) {
-      secretKeyRef.current.fill(0);
-      secretKeyRef.current = null;
-    }
+    sessionSigner.clear();
     setUser(null);
     setProfile(null);
     setBalanceCredits(0);
     setAuthMethod(null);
     setError(null);
+    setBunkerAuthUrl(null);
     if (typeof window !== 'undefined') {
       void clearSession();
     }
-  }, []);
+  }, [sessionSigner]);
 
   const refreshBalance = useCallback(async (): Promise<number> => {
     try {
@@ -138,46 +172,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return balanceCredits;
   }, [client, balanceCredits]);
 
-  const syncProfileInBackground = useCallback(async (pubkeyHex?: string) => {
+  const syncProfileInBackground = useCallback(async (pubkeyHex: string) => {
     try {
       const syncRes = await client.syncProfile();
       if (syncRes.success && syncRes.data) {
         setProfile(syncRes.data);
         return;
       }
-    } catch {
-      // Backend sync on server failed or relays returned no events, try browser fetch
+    } catch (err) {
+      console.warn('Server profile sync failed, falling back to browser relays:', err);
     }
 
-    if (pubkeyHex) {
-      try {
-        const fetchRes = await fetchAuthorEventsInBrowser(pubkeyHex, { timeoutMs: 5000 });
-        const kind0 = fetchRes.events.find((e) => e.kind === 0);
-        if (kind0) {
-          const parsed = parseProfileEvent(kind0);
-          const localProfile: UserProfile = {
-            id: 'client-synced',
-            userId: 'me',
-            pubkey: pubkeyHex,
-            name: parsed.name || null,
-            displayName: parsed.displayName || null,
-            about: parsed.about || null,
-            picture: parsed.picture || null,
-            banner: parsed.banner || null,
-            nip05: parsed.nip05 || null,
-            lud16: parsed.lud16 || null,
-            relays: null,
-            syncedAt: Math.floor(Date.now() / 1000),
-          };
-          setProfile(localProfile);
-          // Also persist to backend
-          await client.syncProfile(kind0).catch(() => {});
-        }
-      } catch (err) {
-        console.warn('Browser Kind 0 fetch failed:', err);
-      }
+    try {
+      const kind0 = await fetchLatestProfileEvent(pubkeyHex, PROFILE_FETCH_TIMEOUT_MS);
+      if (!kind0) return;
+      const parsed = parseProfileEvent(kind0);
+      setProfile({
+        id: 'client-synced',
+        userId: 'me',
+        pubkey: pubkeyHex,
+        name: parsed.name || null,
+        displayName: parsed.displayName || null,
+        about: parsed.about || null,
+        picture: parsed.picture || null,
+        banner: parsed.banner || null,
+        nip05: parsed.nip05 || null,
+        lud16: parsed.lud16 || null,
+        relays: null,
+        syncedAt: Math.floor(Date.now() / 1000),
+      });
+      // Also persist to backend
+      await client.syncProfile(kind0).catch((err: unknown) => console.warn('Failed to persist relay profile:', err));
+    } catch (err) {
+      console.warn('Browser Kind 0 fetch failed:', err);
     }
   }, [client]);
+
+  const applySession = useCallback((data: SessionData, method: AuthMethod, syncProfile = true) => {
+    setUser(data.user);
+    setProfile(data.profile);
+    setBalanceCredits(data.balanceCredits);
+    setAuthMethod(method);
+    if (syncProfile && needsProfileSync(data.profile)) {
+      void syncProfileInBackground(data.user.pubkey);
+    }
+  }, [syncProfileInBackground]);
 
   const refreshProfile = useCallback(async () => {
     try {
@@ -186,8 +225,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(res.data.profile);
         setBalanceCredits(res.data.balanceCredits);
         setUser(res.data.user);
-        if (!res.data.profile || (!res.data.profile.displayName && !res.data.profile.name && !res.data.profile.nip05)) {
-          syncProfileInBackground(res.data.user.pubkey);
+        if (needsProfileSync(res.data.profile)) {
+          void syncProfileInBackground(res.data.user.pubkey);
         }
       }
     } catch (err) {
@@ -210,82 +249,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error('Failed to retrieve public key from Nostr extension.');
       }
 
-      if (secretKeyRef.current) {
-        secretKeyRef.current.fill(0);
-        secretKeyRef.current = null;
-      }
-      client.setSigner({
-        getSecretKey: () => null,
-        signEvent: async (template: NostrEventTemplate) => {
-          return await nostr.signEvent(template);
-        },
-      });
-
-      const res = await client.login();
-      if (!res.success || !res.data) {
-        throw new Error(res.error || 'Failed to authenticate with Nostr extension.');
-      }
-
-      setUser(res.data.user);
-      setProfile(res.data.profile);
-      setBalanceCredits(res.data.balanceCredits);
-      setAuthMethod('nip07');
-
-      persistNip07Session(res.data.user.pubkey);
-
-      if (!res.data.profile || (!res.data.profile.displayName && !res.data.profile.name && !res.data.profile.nip05)) {
-        syncProfileInBackground(res.data.user.pubkey);
-      }
-
+      const data = await sessionSigner.login(
+        { kind: 'remote', signEvent: (template) => nostr.signEvent(template) },
+        { expectedPubkey: extPubkey, fallbackError: 'Failed to authenticate with Nostr extension.' }
+      );
+      applySession(data, 'nip07');
+      persistNip07Session(data.user.pubkey);
       return true;
     } catch (err) {
-      const msg = (err as Error).message;
-      setError(msg);
+      setError((err as Error).message);
       return false;
     } finally {
       setIsLoading(false);
     }
-  }, [client, syncProfileInBackground]);
+  }, [sessionSigner, applySession]);
 
-  // Login via nsec
+  // Login via nsec: the key becomes active only once the server accepts it.
   const loginWithNsec = useCallback(
     async (nsecOrHex: string): Promise<boolean> => {
       setIsLoading(true);
       setError(null);
       try {
         const secretKey = nsecToSecretKey(nsecOrHex);
-
-        secretKeyRef.current = secretKey;
-        client.setSigner({
-          getSecretKey: () => secretKeyRef.current,
-        });
-
-        const res = await client.login();
-        if (!res.success || !res.data) {
-          throw new Error(res.error || 'Failed to authenticate with secret key.');
-        }
-
-        setUser(res.data.user);
-        setProfile(res.data.profile);
-        setBalanceCredits(res.data.balanceCredits);
-        setAuthMethod('nsec');
-
+        const data = await sessionSigner.login(
+          { kind: 'local', secretKey },
+          { expectedPubkey: getPublicKey(secretKey), fallbackError: 'Failed to authenticate with secret key.' }
+        );
+        applySession(data, 'nsec');
         await persistSecretKey('nsec', secretKey);
-
-        if (!res.data.profile || (!res.data.profile.displayName && !res.data.profile.name && !res.data.profile.nip05)) {
-          syncProfileInBackground(res.data.user.pubkey);
-        }
-
         return true;
       } catch (err) {
-        const msg = (err as Error).message;
-        setError(msg);
+        setError((err as Error).message);
         return false;
       } finally {
         setIsLoading(false);
       }
     },
-    [client, syncProfileInBackground]
+    [sessionSigner, applySession]
   );
 
   // Register with generated keypair
@@ -298,183 +298,107 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const nsec = secretKeyToNsec(secretKey);
       const generatedNpub = pubkeyToNpub(derivedPubkey);
 
-      secretKeyRef.current = secretKey;
-      client.setSigner({
-        getSecretKey: () => secretKeyRef.current,
-      });
-
-      const res = await client.login();
-      if (!res.success || !res.data) {
-        throw new Error(res.error || 'Failed to auto-register new account.');
-      }
-
-      setUser(res.data.user);
-      setProfile(res.data.profile);
-      setBalanceCredits(res.data.balanceCredits);
-      setAuthMethod('generated');
-
+      const data = await sessionSigner.login(
+        { kind: 'local', secretKey },
+        { expectedPubkey: derivedPubkey, fallbackError: 'Failed to auto-register new account.' }
+      );
+      // A freshly generated key has no relay profile to sync.
+      applySession(data, 'generated', false);
       await persistSecretKey('generated', secretKey);
 
       return { nsec, npub: generatedNpub };
     } catch (err) {
-      const msg = (err as Error).message;
-      setError(msg);
+      setError((err as Error).message);
       throw err;
     } finally {
       setIsLoading(false);
     }
-  }, [client]);
+  }, [sessionSigner, applySession]);
 
   // Login via NIP-46 Bunker
   const loginWithBunker = useCallback(
     async (bunkerUri: string): Promise<boolean> => {
       setIsLoading(true);
       setError(null);
+      setBunkerAuthUrl(null);
       const clientEphemeral = generateSecretKey();
       try {
-        const connected = await connectBunker(bunkerUri.trim(), clientEphemeral);
-
-        if (secretKeyRef.current) {
-          secretKeyRef.current.fill(0);
-        }
-        secretKeyRef.current = clientEphemeral;
-        client.setSigner({
-          getSecretKey: () => null,
-          signEvent: async (template: NostrEventTemplate) => {
-            return await connected.signEvent(template);
-          },
+        const connected = await connectBunker(bunkerUri.trim(), clientEphemeral, {
+          onAuthUrl: setBunkerAuthUrl,
+        }).catch((err: unknown) => {
+          clientEphemeral.fill(0);
+          throw err;
         });
 
-        const res = await client.login();
-        if (!res.success || !res.data) {
-          throw new Error(res.error || 'Failed to authenticate via Bunker.');
-        }
-
-        if (res.data.user.pubkey.toLowerCase() !== connected.userPubkey.toLowerCase()) {
-          throw new Error('Bunker signed login event with an unexpected public key.');
-        }
-
-        setUser(res.data.user);
-        setProfile(res.data.profile);
-        setBalanceCredits(res.data.balanceCredits);
-        setAuthMethod('bunker');
+        // SessionSigner zeroes clientEphemeral itself if the login is rejected.
+        const data = await sessionSigner.login(
+          {
+            kind: 'remote',
+            signEvent: (template) => connected.signEvent(template),
+            ownedSecret: clientEphemeral,
+          },
+          { expectedPubkey: connected.userPubkey, fallbackError: 'Failed to authenticate via Bunker.' }
+        );
+        applySession(data, 'bunker');
 
         await persistBunkerSession({
           pubkey: connected.userPubkey,
           bunkerUri: connected.resumableBunkerUri,
           clientSecretKey: clientEphemeral,
         });
-
-        if (!res.data.profile || (!res.data.profile.displayName && !res.data.profile.name && !res.data.profile.nip05)) {
-          syncProfileInBackground(res.data.user.pubkey);
-        }
-
         return true;
       } catch (err) {
-        clientEphemeral.fill(0);
-        if (secretKeyRef.current === clientEphemeral) {
-          secretKeyRef.current = null;
-        }
         setError((err as Error).message);
         return false;
       } finally {
+        setBunkerAuthUrl(null);
         setIsLoading(false);
       }
     },
-    [client, syncProfileInBackground]
+    [sessionSigner, applySession]
   );
 
   // Restore session from encrypted session vault on mount
   useEffect(() => {
+    let cancelled = false;
     const restoreSession = async () => {
       try {
         const restored = await restoreVaultSession();
-        if (!restored) {
-          setIsLoading(false);
+        if (!restored) return;
+
+        const candidate = candidateFromRestored(restored, setBunkerAuthUrl);
+        if (!candidate) {
+          await clearSession();
           return;
         }
 
-        if (restored.method === 'nip07') {
-          const nostr = getBrowserNostrSigner();
-          if (nostr) {
-            client.setSigner({
-              getSecretKey: () => null,
-              signEvent: async (template: NostrEventTemplate) => {
-                return await nostr.signEvent(template);
-              },
-            });
-            const res = await client.getMe();
-            if (res.success && res.data) {
-              setUser(res.data.user);
-              setProfile(res.data.profile);
-              setBalanceCredits(res.data.balanceCredits);
-              setAuthMethod('nip07');
-              if (!res.data.profile || (!res.data.profile.displayName && !res.data.profile.name && !res.data.profile.nip05)) {
-                syncProfileInBackground(res.data.user.pubkey);
-              }
-            } else {
-              await clearSession();
-            }
-          } else {
-            await clearSession();
-          }
-        } else if (restored.method === 'nsec' || restored.method === 'generated') {
-          secretKeyRef.current = restored.secretKey;
-          client.setSigner({ getSecretKey: () => secretKeyRef.current, signEvent: undefined });
-          const res = await client.getMe();
-          if (res.success && res.data) {
-            setUser(res.data.user);
-            setProfile(res.data.profile);
-            setBalanceCredits(res.data.balanceCredits);
-            setAuthMethod(restored.method);
-            if (!res.data.profile || (!res.data.profile.displayName && !res.data.profile.name && !res.data.profile.nip05)) {
-              syncProfileInBackground(res.data.user.pubkey);
-            }
-          } else {
-            restored.secretKey.fill(0);
-            secretKeyRef.current = null;
-            await clearSession();
-          }
-        } else if (restored.method === 'bunker') {
-          const parsed = parseBunkerURI(restored.bunkerUri);
-          const signer = createBunkerRemoteSigner({
-            bunkerPubkey: parsed.bunkerPubkey,
-            relays: parsed.relays,
-            clientSecretKey: restored.clientSecretKey,
-            userPubkey: restored.pubkey,
-          });
-          secretKeyRef.current = restored.clientSecretKey;
-          client.setSigner({
-            getSecretKey: () => null,
-            signEvent: async (template: NostrEventTemplate) => {
-              return await signer.signEvent(template);
-            },
-          });
-          const res = await client.getMe();
-          if (res.success && res.data) {
-            setUser(res.data.user);
-            setProfile(res.data.profile);
-            setBalanceCredits(res.data.balanceCredits);
-            setAuthMethod('bunker');
-            if (!res.data.profile || (!res.data.profile.displayName && !res.data.profile.name && !res.data.profile.nip05)) {
-              syncProfileInBackground(res.data.user.pubkey);
-            }
-          } else {
-            restored.clientSecretKey.fill(0);
-            secretKeyRef.current = null;
-            await clearSession();
-          }
+        const outcome = await sessionSigner.restore(candidate, restored.pubkey);
+        if (cancelled) return;
+        if (outcome.status === 'authenticated') {
+          applySession(outcome.data, restored.method);
+          return;
         }
+        // Only an explicit, repeated rejection ends the session; transient failures keep the
+        // encrypted record so the next reload can restore it.
+        if (outcome.status === 'unauthorized') {
+          await clearSession();
+          return;
+        }
+        console.warn('Session restore deferred, server unavailable:', outcome.error);
+        setError(RESTORE_FAILED_MESSAGE);
       } catch (err) {
         console.warn('Session restoration failed:', err);
-        await clearSession();
+        if (!cancelled) setError(RESTORE_FAILED_MESSAGE);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     };
 
     void restoreSession();
-  }, [client, syncProfileInBackground]);
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionSigner, applySession]);
 
   const value = useMemo(
     () => ({
@@ -492,6 +416,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loginWithNsec,
       registerWithGeneratedKey,
       loginWithBunker,
+      bunkerAuthUrl,
       refreshBalance,
       refreshProfile,
       logout,
@@ -501,6 +426,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       isLoading,
       error,
+      bunkerAuthUrl,
       pubkey,
       npub,
       profile,

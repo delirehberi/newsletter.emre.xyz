@@ -9,7 +9,6 @@ import {
 } from '@nostr-newsletter/core';
 import {
   SESSION_STORAGE_KEY,
-  createInMemoryWrappingKeyStore,
   persistSecretKey,
   persistNip07Session,
   persistBunkerSession,
@@ -17,6 +16,7 @@ import {
   clearSession,
   type SessionStorageLike,
 } from '../src/lib/session-vault.js';
+import { createInMemoryWrappingKeyStore } from '../src/lib/wrapping-key-store.js';
 
 function createMockSessionStorage(): SessionStorageLike & { dump(): Map<string, string> } {
   const store = new Map<string, string>();

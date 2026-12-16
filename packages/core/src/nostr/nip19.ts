@@ -12,6 +12,7 @@ export interface DecodedEntity {
 
 /**
  * Decodes any NIP-19 bech32 Nostr string into its typed representation.
+ * Never echoes raw input or upstream decoder messages, which can leak secret keys.
  */
 export function decodeNip19(bech32String: string): DecodedEntity {
   if (!bech32String || typeof bech32String !== 'string') {
@@ -19,6 +20,9 @@ export function decodeNip19(bech32String: string): DecodedEntity {
   }
 
   const cleanInput = bech32String.trim().replace(/^nostr:/i, '');
+  if (!cleanInput) {
+    throw new Error('Input must be a non-empty string');
+  }
 
   try {
     const decoded = nip19.decode(cleanInput);
@@ -26,8 +30,11 @@ export function decodeNip19(bech32String: string): DecodedEntity {
       type: decoded.type as DecodedEntity['type'],
       data: decoded.data,
     };
-  } catch (error) {
-    throw new Error(`Failed to decode NIP-19 string "${bech32String}": ${(error as Error).message}`);
+  } catch {
+    if (/^nsec/i.test(cleanInput)) {
+      throw new Error('Invalid nsec');
+    }
+    throw new Error('Invalid NIP-19 string');
   }
 }
 
@@ -55,16 +62,19 @@ export function normalizeToHexPubkey(input: string): string {
     return (decoded.data as { pubkey: string }).pubkey;
   }
 
-  throw new Error(`Input is not a valid public key identifier (expected npub, nprofile, or 64-char hex): ${input}`);
+  throw new Error('Input is not a valid public key identifier (expected npub, nprofile, or 64-char hex)');
 }
 
 /**
  * Encodes a 32-byte hex public key to an npub.
  */
 export function pubkeyToNpub(hexPubkey: string): string {
+  if (!hexPubkey || typeof hexPubkey !== 'string') {
+    throw new Error('Invalid hex public key length');
+  }
   const cleanHex = hexPubkey.trim().toLowerCase();
   if (!/^[0-9a-fA-F]{64}$/.test(cleanHex)) {
-    throw new Error(`Invalid hex public key length: ${hexPubkey}`);
+    throw new Error('Invalid hex public key length');
   }
   return nip19.npubEncode(cleanHex);
 }
@@ -73,9 +83,12 @@ export function pubkeyToNpub(hexPubkey: string): string {
  * Encodes a hex event ID to a note.
  */
 export function noteIdToNote(hexEventId: string): string {
+  if (!hexEventId || typeof hexEventId !== 'string') {
+    throw new Error('Invalid hex event ID length');
+  }
   const cleanHex = hexEventId.trim().toLowerCase();
   if (!/^[0-9a-fA-F]{64}$/.test(cleanHex)) {
-    throw new Error(`Invalid hex event ID length: ${hexEventId}`);
+    throw new Error('Invalid hex event ID length');
   }
   return nip19.noteEncode(cleanHex);
 }
@@ -111,9 +124,18 @@ export function secretKeyToNsec(secretKey: Uint8Array): string {
 
 /**
  * Decodes an nsec or 64-character hex private key into a Uint8Array secret key.
+ * Always throws a fixed "Invalid nsec" error without echoing user input.
  */
 export function nsecToSecretKey(nsecOrHex: string): Uint8Array {
+  if (!nsecOrHex || typeof nsecOrHex !== 'string') {
+    throw new Error('Invalid nsec');
+  }
+
   const clean = nsecOrHex.trim().replace(/^nostr:/i, '');
+  if (!clean) {
+    throw new Error('Invalid nsec');
+  }
+
   if (/^[0-9a-fA-F]{64}$/.test(clean)) {
     const bytes = new Uint8Array(32);
     for (let i = 0; i < 32; i++) {
@@ -122,9 +144,15 @@ export function nsecToSecretKey(nsecOrHex: string): Uint8Array {
     return bytes;
   }
 
-  const decoded = decodeNip19(clean);
+  let decoded: DecodedEntity;
+  try {
+    decoded = decodeNip19(clean);
+  } catch {
+    throw new Error('Invalid nsec');
+  }
+
   if (decoded.type !== 'nsec' || !(decoded.data instanceof Uint8Array)) {
-    throw new Error('Invalid Nostr secret key (expected nsec1... or 64-character hex)');
+    throw new Error('Invalid nsec');
   }
   return decoded.data;
 }
