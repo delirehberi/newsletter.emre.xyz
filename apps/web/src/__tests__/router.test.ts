@@ -203,6 +203,18 @@ describe('Security: malformed paths and open redirects in the web router', () =>
       expect(sanitizeRedirectTarget('')).toBeNull();
       expect(sanitizeRedirectTarget('dashboard')).toBeNull();
     });
+
+    it('rejects targets that the URL parser cannot resolve instead of throwing', () => {
+      expect(sanitizeRedirectTarget('//[')).toBeNull();
+      expect(sanitizeRedirectTarget('//%zz')).toBeNull();
+      expect(sanitizeRedirectTarget('/\t/[')).toBeNull();
+    });
+  });
+
+  it('parseLocation does not throw on an unparseable redirect target', () => {
+    const state = parseLocation('/login?redirect=%2F%2F%5B');
+    expect(state.redirectTarget).toBeNull();
+    expect(state.routeName).toBe('login');
   });
 
   it('parseLocation drops an off-origin redirect target', () => {

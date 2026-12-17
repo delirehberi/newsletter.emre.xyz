@@ -112,7 +112,14 @@ const REDIRECT_BASE_URL = 'http://localhost';
 export function sanitizeRedirectTarget(candidate: string | null | undefined): string | null {
   if (!candidate || !candidate.startsWith('/')) return null;
 
-  const resolved = new URL(candidate, REDIRECT_BASE_URL);
+  // Values such as `//[` parse as an invalid authority and make the URL
+  // constructor throw; parseLocation runs on every navigation, so reject them.
+  let resolved: URL;
+  try {
+    resolved = new URL(candidate, REDIRECT_BASE_URL);
+  } catch {
+    return null;
+  }
   if (resolved.origin !== REDIRECT_BASE_URL) return null;
 
   return `${resolved.pathname}${resolved.search}${resolved.hash}`;
