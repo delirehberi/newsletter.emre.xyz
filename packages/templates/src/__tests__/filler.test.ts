@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
+  UNSUBSCRIBE_URL_PLACEHOLDER,
+  applyUnsubscribeUrl,
+} from '@nostr-newsletter/core';
+import {
   fillHtmlTemplate,
   processConditionals,
   formatParagraphs,
@@ -251,5 +255,183 @@ describe('HTML Template Slot-Filling Engine (filler.ts)', () => {
     expect(compiled.html).toContain('By Satoshi Nakamoto');
     // CSS inlined
     expect(compiled.html).toContain('color: #dc2626');
+  });
+
+  it('renders {{header}}, {{footer}}, and {{word}} literally in content without secondary expansion or stripping', () => {
+    const decodeBraces = (html: string) => html.replace(/&#123;/g, '{');
+
+    const tokenBearingContext: NewsletterRenderContext = {
+      ...sampleContext,
+      creatorName: 'Alice {{footer}}',
+      issueTitle: 'Templates 101: {{header}} vs {{word}}',
+      issueSubtitle: 'Subtitle with {{footer}} and {{custom_slot}}',
+      physicalAddress: '123 {{header}} Lane, {{city}}',
+      content: {
+        issueTitle: 'Templates 101: {{header}} vs {{word}}',
+        issueSubtitle: 'Subtitle with {{footer}} and {{custom_slot}}',
+        editorialIntro:
+          'AI intro mentioning {{footer}}, {{header}}, and literal {{word}} plus $& $$ $1.',
+        featuredArticles: [
+          {
+            id: 'art_tok',
+            title: 'Article about {{footer}}',
+            summary: 'Use {{header}} and {{unknown_token}} in layouts.',
+            keyTakeaways: ['Keep {{word}} intact', 'Never expand {{footer}} twice'],
+            readTimeMinutes: 4,
+            url: 'https://example.com/post',
+          },
+        ],
+        quickTakes: [
+          {
+            id: 'qt_tok',
+            category: '{{header}}',
+            authorName: 'bob_{{word}}',
+            summary: 'Note text with {{footer}} and {{mystery}}.',
+          },
+        ],
+        highlights: [
+          {
+            id: 'hl_tok',
+            quote: 'Quote with {{header}} and {{word}}',
+            author: 'Carol {{footer}}',
+            comment: 'Curator note {{keep_me}}',
+          },
+        ],
+        readingList: [
+          {
+            id: 'read_tok',
+            title: 'Guide to {{header}}',
+            summary: 'Covers {{word}} syntax',
+            url: 'https://example.com/guide',
+          },
+        ],
+        mediaHighlights: [
+          {
+            id: 'med_tok',
+            title: 'Video {{footer}}',
+            description: 'Explains {{word}}',
+            mediaUrl: 'https://example.com/v.mp4',
+            type: 'video',
+          },
+        ],
+        topSupporters: [
+          {
+            pubkey: '0000000000000000000000000000000000000000000000000000000000000000',
+            npub: 'npub1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq3wndx8',
+            name: 'Dave {{header}}',
+            totalSats: 1000,
+            comment: 'Zapping {{footer}} and {{word}}!',
+          },
+        ],
+        closingThought: 'Final note with {{header}}, {{footer}}, and {{word}}.',
+      },
+    };
+
+    const layout = `
+      <!DOCTYPE html>
+      <html>
+      <head><title>{{issueTitle}}</title></head>
+      <body>
+        {{header}}
+        <!-- IF:HAS_INTRO --><div id="intro">{{editorialIntro}}</div><!-- /IF:HAS_INTRO -->
+        <!-- IF:HAS_ARTICLES --><div id="articles">{{featuredArticles}}</div><!-- /IF:HAS_ARTICLES -->
+        <!-- IF:HAS_QUICK_TAKES --><div id="takes">{{quickTakes}}</div><!-- /IF:HAS_QUICK_TAKES -->
+        <!-- IF:HAS_HIGHLIGHTS --><div id="highlights">{{highlights}}</div><!-- /IF:HAS_HIGHLIGHTS -->
+        <!-- IF:HAS_CURATED_FEED --><div id="curated">{{curatedFeed}}</div><!-- /IF:HAS_CURATED_FEED -->
+        <!-- IF:HAS_MEDIA --><div id="media">{{mediaHighlights}}</div><!-- /IF:HAS_MEDIA -->
+        <!-- IF:HAS_SUPPORTERS --><div id="supporters">{{topSupporters}}</div><!-- /IF:HAS_SUPPORTERS -->
+        <!-- IF:HAS_CLOSING --><div id="closing">{{closingThought}}</div><!-- /IF:HAS_CLOSING -->
+        {{unusedTemplateSlot}}
+        {{footer}}
+      </body>
+      </html>
+    `;
+
+    const filled = fillHtmlTemplate(layout, tokenBearingContext, { variant: 'atelier' });
+
+    // Only one header and one footer should be rendered despite {{header}}/{{footer}} appearing throughout content
+    const unsubscribeLinks = filled.match(/href="https:\/\/newsletter\.example\.com\/unsub\?id=123"/g) || [];
+    expect(unsubscribeLinks).toHaveLength(1);
+    const h1Headings = filled.match(/<h1\b/g) || [];
+    expect(h1Headings).toHaveLength(1);
+
+    // Unused template slot is cleaned, and all braces in user text are escaped as &#123;
+    expect(filled).not.toContain('unusedTemplateSlot');
+    expect(filled).not.toContain('{{');
+    expect(filled).toContain('&#123;&#123;footer}}');
+    expect(filled).toContain('&#123;&#123;header}}');
+    expect(filled).toContain('&#123;&#123;word}}');
+
+    // Decoded HTML renders every {{...}} token literally
+    const renderedText = decodeBraces(filled);
+    expect(renderedText).toContain(
+      'AI intro mentioning {{footer}}, {{header}}, and literal {{word}} plus $&amp; $$ $1.'
+    );
+    expect(renderedText).toContain('Templates 101: {{header}} vs {{word}}');
+    expect(renderedText).toContain('Use {{header}} and {{unknown_token}} in layouts.');
+    expect(renderedText).toContain('Keep {{word}} intact');
+    expect(renderedText).toContain('Note text with {{footer}} and {{mystery}}.');
+    expect(renderedText).toContain('Quote with {{header}} and {{word}}');
+    expect(renderedText).toContain('Curator note {{keep_me}}');
+    expect(renderedText).toContain('Covers {{word}} syntax');
+    expect(renderedText).toContain('Explains {{word}}');
+    expect(renderedText).toContain('Zapping {{footer}} and {{word}}!');
+    expect(renderedText).toContain('Final note with {{header}}, {{footer}}, and {{word}}.');
+  });
+
+  it('escapes {{UNSUBSCRIBE_URL}} in user text while keeping the genuine send-time unsubscribe placeholder intact', () => {
+    const contextWithPlaceholder: NewsletterRenderContext = {
+      ...sampleContext,
+      creatorName: 'Creator {{UNSUBSCRIBE_URL}}',
+      unsubscribeUrl: UNSUBSCRIBE_URL_PLACEHOLDER,
+      content: {
+        ...sampleContext.content,
+        editorialIntro: 'Include {{UNSUBSCRIBE_URL}} in custom templates.',
+      },
+    };
+
+    const layout = '<div>{{header}}{{editorialIntro}}{{footer}}</div>';
+    const filled = fillHtmlTemplate(layout, contextWithPlaceholder, { variant: 'bento' });
+
+    // Exactly one real {{UNSUBSCRIBE_URL}} merge tag (in the footer <a href="...">)
+    expect(filled.match(/\{\{UNSUBSCRIBE_URL\}\}/g)).toHaveLength(1);
+    expect(filled).toContain(`href="${UNSUBSCRIBE_URL_PLACEHOLDER}"`);
+    expect(filled).toContain('Include &#123;&#123;UNSUBSCRIBE_URL}} in custom templates.');
+    expect(filled).toContain('Creator &#123;&#123;UNSUBSCRIBE_URL}}');
+
+    // Send-time substitution replaces only the real link and never leaks the signed URL into body copy
+    const personalized = applyUnsubscribeUrl(filled, 'https://example.com/api/public/unsubscribe?sig=secret');
+    expect(personalized.match(/sig=secret/g)).toHaveLength(1);
+    expect(personalized.replace(/&#123;/g, '{')).toContain(
+      'Include {{UNSUBSCRIBE_URL}} in custom templates.'
+    );
+  });
+
+  it('does not re-expand or delete tokens inside rawHtmlContent or leak Object.prototype properties', () => {
+    const rawContext: NewsletterRenderContext = {
+      ...sampleContext,
+      content: undefined,
+      rawHtmlContent: '<p>Raw {{footer}} and {{word}} stay literal</p>',
+    };
+
+    const layout = '<div>{{rawHtmlContent}}{{constructor}}{{toString}}</div>{{footer}}';
+    const filled = fillHtmlTemplate(layout, rawContext);
+
+    expect(filled).toContain('<p>Raw {{footer}} and {{word}} stay literal</p>');
+    expect(filled).not.toContain('function');
+    const unsubscribeLinks = filled.match(/href="https:\/\/newsletter\.example\.com\/unsub\?id=123"/g) || [];
+    expect(unsubscribeLinks).toHaveLength(1);
+  });
+
+  it('escapes braces in formatParagraphs and preserves unused template slots when cleanUnusedPlaceholders is false', () => {
+    expect(formatParagraphs('Hello {{footer}} and {brace}')).toBe(
+      '<p>Hello &#123;&#123;footer}} and &#123;brace}</p>'
+    );
+
+    const layout = '<div>{{issueTitle}} {{keepUnusedSlot}}</div>';
+    const filled = fillHtmlTemplate(layout, sampleContext, {
+      cleanUnusedPlaceholders: false,
+    });
+    expect(filled).toContain('The Sovereign Epoch {{keepUnusedSlot}}');
   });
 });

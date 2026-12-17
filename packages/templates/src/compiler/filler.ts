@@ -52,13 +52,29 @@ export function processConditionals(html: string, conditions: Record<string, boo
   return result;
 }
 
+const PLACEHOLDER_TOKEN_REGEX = /\{\{[a-zA-Z0-9_]+\}\}/g;
+
+/**
+ * Escapes `{` in already-escaped HTML fragments so user text cannot form `{{...}}` placeholders.
+ */
+function escapeBraces(html: string): string {
+  return html.replace(/\{/g, '&#123;');
+}
+
+/**
+ * Escapes unsafe HTML characters and `{` in user text.
+ */
+function escapeUserText(text: string | null | undefined): string {
+  return escapeBraces(escapeHtml(text));
+}
+
 /**
  * Converts plain multi-line editorial text into styled semantic <p> paragraphs.
  */
 export function formatParagraphs(text: string, paragraphStyle?: string): string {
   if (!text || !text.trim()) return '';
   const styleAttr = paragraphStyle ? ` style="${paragraphStyle}"` : '';
-  return escapeHtml(text.trim())
+  return escapeUserText(text.trim())
     .split(/\n\s*\n/)
     .filter((p) => p.trim().length > 0)
     .map((p) => `<p${styleAttr}>${p.trim().replace(/\n/g, '<br />')}</p>`)
@@ -147,64 +163,76 @@ export function fillHtmlTemplate(
   // 2. Render structured section blocks
   let articlesHtml = '';
   if (hasArticles && content?.featuredArticles) {
-    articlesHtml = content.featuredArticles
-      .map((article) => renderArticleCard({ article, variant, accentColor: accent, language }))
-      .join('\n');
+    articlesHtml = escapeBraces(
+      content.featuredArticles
+        .map((article) => renderArticleCard({ article, variant, accentColor: accent, language }))
+        .join('\n')
+    );
   }
 
   let quickTakesHtml = '';
   if (hasQuickTakes && content?.quickTakes) {
-    quickTakesHtml = renderQuickTakes({
-      quickTakes: content.quickTakes,
-      variant,
-      accentColor: accent,
-      language,
-    });
+    quickTakesHtml = escapeBraces(
+      renderQuickTakes({
+        quickTakes: content.quickTakes,
+        variant,
+        accentColor: accent,
+        language,
+      })
+    );
   }
 
   let highlightsHtml = '';
   if (hasHighlights && content?.highlights) {
-    highlightsHtml = renderHighlights({
-      highlights: content.highlights,
-      variant,
-      accentColor: accent,
-      language,
-    });
+    highlightsHtml = escapeBraces(
+      renderHighlights({
+        highlights: content.highlights,
+        variant,
+        accentColor: accent,
+        language,
+      })
+    );
   }
 
   let curatedFeedHtml = '';
   if (hasCuratedFeed && content) {
-    curatedFeedHtml = renderCuratedFeed({
-      readingList: content.readingList,
-      upcomingEvents: content.upcomingEvents,
-      liveStreams: content.liveStreams,
-      communityPolls: content.communityPolls,
-      codeReleases: content.codeReleases,
-      variant,
-      accentColor: accent,
-      language,
-    });
+    curatedFeedHtml = escapeBraces(
+      renderCuratedFeed({
+        readingList: content.readingList,
+        upcomingEvents: content.upcomingEvents,
+        liveStreams: content.liveStreams,
+        communityPolls: content.communityPolls,
+        codeReleases: content.codeReleases,
+        variant,
+        accentColor: accent,
+        language,
+      })
+    );
   }
 
   let mediaHtml = '';
   if (hasMedia && content?.mediaHighlights) {
-    mediaHtml = renderMediaHighlights({
-      mediaHighlights: content.mediaHighlights,
-      variant,
-      accentColor: accent,
-      language,
-    });
+    mediaHtml = escapeBraces(
+      renderMediaHighlights({
+        mediaHighlights: content.mediaHighlights,
+        variant,
+        accentColor: accent,
+        language,
+      })
+    );
   }
 
   let supportersHtml = '';
   if (hasSupporters) {
-    supportersHtml = renderSupporters({
-      topSupporters: content?.topSupporters || [],
-      lightningAddress: context.lightningAddress,
-      variant,
-      accentColor: accent,
-      language,
-    });
+    supportersHtml = escapeBraces(
+      renderSupporters({
+        topSupporters: content?.topSupporters || [],
+        lightningAddress: context.lightningAddress,
+        variant,
+        accentColor: accent,
+        language,
+      })
+    );
   }
 
   // 3. Render composite header and footer components for templates that use {{header}} and {{footer}}
@@ -217,28 +245,52 @@ export function fillHtmlTemplate(
     context.dateFormatted
   );
 
-  const headerHtml = renderHeader({
-    creatorName: context.creatorName,
-    creatorAvatar: context.creatorAvatar,
-    creatorNpub: context.creatorNpub,
-    creatorNip05: context.creatorNip05,
-    editionNumber: context.editionNumber,
-    editionCode,
-    dateFormatted: localizedDate,
-    issueDate: context.issueDate,
-    issueTitle: context.issueTitle,
-    issueSubtitle: context.issueSubtitle,
-    accentColor: accent,
-    variant,
-    language,
-  });
+  const headerHtml = escapeBraces(
+    renderHeader({
+      creatorName: context.creatorName,
+      creatorAvatar: context.creatorAvatar,
+      creatorNpub: context.creatorNpub,
+      creatorNip05: context.creatorNip05,
+      editionNumber: context.editionNumber,
+      editionCode,
+      dateFormatted: localizedDate,
+      issueDate: context.issueDate,
+      issueTitle: context.issueTitle,
+      issueSubtitle: context.issueSubtitle,
+      accentColor: accent,
+      variant,
+      language,
+    })
+  );
 
-  const footerHtml = renderFooter({
+  const sanitizedUnsubUrl = sanitizeUrl(context.unsubscribeUrl || '#');
+  const hasUnsubPlaceholder = sanitizedUnsubUrl === UNSUBSCRIBE_URL_PLACEHOLDER;
+  let unsubSentinel = 'https://unsubscribe-placeholder.invalid/0/';
+  if (hasUnsubPlaceholder) {
+    const footerInputs = [
+      context.creatorName,
+      context.creatorNpub,
+      context.creatorNip05,
+      context.lightningAddress,
+      context.managePreferencesUrl,
+      context.physicalAddress,
+      ...(context.socialLinks?.flatMap((link) => [link.platform, link.url, link.label]) ?? []),
+    ]
+      .filter(Boolean)
+      .join('\0');
+    let counter = 0;
+    while (footerInputs.includes(unsubSentinel)) {
+      counter += 1;
+      unsubSentinel = `https://unsubscribe-placeholder.invalid/${counter}/`;
+    }
+  }
+
+  const rawFooterHtml = renderFooter({
     creatorName: context.creatorName,
     creatorNpub: context.creatorNpub,
     creatorNip05: context.creatorNip05,
     lightningAddress: context.lightningAddress,
-    unsubscribeUrl: context.unsubscribeUrl,
+    unsubscribeUrl: hasUnsubPlaceholder ? unsubSentinel : context.unsubscribeUrl,
     managePreferencesUrl: context.managePreferencesUrl,
     currentYear: context.currentYear,
     physicalAddress: context.physicalAddress,
@@ -246,6 +298,9 @@ export function fillHtmlTemplate(
     variant,
     language,
   });
+  const footerHtml = hasUnsubPlaceholder
+    ? escapeBraces(rawFooterHtml).split(unsubSentinel).join(UNSUBSCRIBE_URL_PLACEHOLDER)
+    : escapeBraces(rawFooterHtml);
 
   // Paragraph styling matching theme
   let introParagraphStyle: string;
@@ -266,7 +321,7 @@ export function fillHtmlTemplate(
 
   const formattedIntro = content?.editorialIntro ? formatParagraphs(content.editorialIntro, introParagraphStyle) : '';
   const formattedClosing = content?.closingThought
-    ? escapeHtml(content.closingThought).replace(/\n/g, '<br />')
+    ? escapeUserText(content.closingThought).replace(/\n/g, '<br />')
     : '';
 
   const cleanCreator =
@@ -279,16 +334,16 @@ export function fillHtmlTemplate(
 
   // 4. Token dictionary for replacement
   const tokens: Record<string, string> = {
-    '{{issueTitle}}': escapeHtml(context.issueTitle || ''),
-    '{{issueSubtitle}}': escapeHtml(context.issueSubtitle || ''),
-    '{{preheader}}': escapeHtml(context.issueSubtitle || context.issueTitle || ''),
-    '{{creatorName}}': escapeHtml(cleanCreator),
-    '{{creatorAvatar}}': context.creatorAvatar ? sanitizeUrl(context.creatorAvatar) : '',
-    '{{creatorNpub}}': escapeHtml(context.creatorNpub || ''),
-    '{{creatorNip05}}': escapeHtml(context.creatorNip05 || ''),
-    '{{editionNumber}}': escapeHtml(editionCode),
-    '{{editionCode}}': escapeHtml(editionCode),
-    '{{dateFormatted}}': escapeHtml(localizedDate || ''),
+    '{{issueTitle}}': escapeUserText(context.issueTitle || ''),
+    '{{issueSubtitle}}': escapeUserText(context.issueSubtitle || ''),
+    '{{preheader}}': escapeUserText(context.issueSubtitle || context.issueTitle || ''),
+    '{{creatorName}}': escapeUserText(cleanCreator),
+    '{{creatorAvatar}}': context.creatorAvatar ? escapeBraces(sanitizeUrl(context.creatorAvatar)) : '',
+    '{{creatorNpub}}': escapeUserText(context.creatorNpub || ''),
+    '{{creatorNip05}}': escapeUserText(context.creatorNip05 || ''),
+    '{{editionNumber}}': escapeUserText(editionCode),
+    '{{editionCode}}': escapeUserText(editionCode),
+    '{{dateFormatted}}': escapeUserText(localizedDate || ''),
     '{{accentColor}}': accent,
     '{{customCss}}': context.customCss || '',
     '{{editorialIntro}}': formattedIntro,
@@ -301,25 +356,28 @@ export function fillHtmlTemplate(
     '{{closingThought}}': formattedClosing,
     '{{header}}': headerHtml,
     '{{footer}}': footerHtml,
-    '{{lightningAddress}}': escapeHtml(context.lightningAddress || ''),
-    '{{unsubscribeUrl}}': sanitizeUrl(context.unsubscribeUrl || '#'),
-    '{{managePreferencesUrl}}': context.managePreferencesUrl ? sanitizeUrl(context.managePreferencesUrl) : '',
+    '{{lightningAddress}}': escapeUserText(context.lightningAddress || ''),
+    '{{unsubscribeUrl}}': hasUnsubPlaceholder ? UNSUBSCRIBE_URL_PLACEHOLDER : escapeBraces(sanitizedUnsubUrl),
+    '{{managePreferencesUrl}}': context.managePreferencesUrl
+      ? escapeBraces(sanitizeUrl(context.managePreferencesUrl))
+      : '',
     '{{currentYear}}': String(context.currentYear || new Date().getFullYear()),
-    '{{physicalAddress}}': escapeHtml(context.physicalAddress || ''),
+    '{{physicalAddress}}': escapeUserText(context.physicalAddress || ''),
     '{{rawHtmlContent}}': context.rawHtmlContent || '',
   };
 
-  for (const [token, value] of Object.entries(tokens)) {
-    filled = filled.split(token).join(value);
-  }
-
-  // 5. Clean up any remaining unreplaced {{...}} placeholders if requested. The send-time
-  //    unsubscribe placeholder is kept: the email consumer replaces it with a signed link.
-  if (cleanUnused) {
-    filled = filled.replace(/\{\{[a-zA-Z0-9_]+\}\}/g, (token) =>
-      token === UNSUBSCRIBE_URL_PLACEHOLDER ? token : ''
-    );
-  }
+  // 5. Replace known placeholders and optionally clean unused {{...}} slots in a single pass
+  //    so injected content cannot expand secondary tokens or have literal tokens deleted.
+  //    The send-time unsubscribe placeholder is kept: the email consumer replaces it with a signed link.
+  filled = filled.replace(PLACEHOLDER_TOKEN_REGEX, (token) => {
+    if (Object.prototype.hasOwnProperty.call(tokens, token)) {
+      return tokens[token]!;
+    }
+    if (!cleanUnused || token === UNSUBSCRIBE_URL_PLACEHOLDER) {
+      return token;
+    }
+    return '';
+  });
 
   return filled;
 }
