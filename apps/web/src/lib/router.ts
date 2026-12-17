@@ -91,6 +91,34 @@ export function buildUrl(
 }
 
 /**
+ * Decodes one percent-encoded path segment. Returns null for malformed
+ * encoding (e.g. `%E0`) so callers can route the URL to not_found.
+ */
+export function decodePathSegment(segment: string): string | null {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
+}
+
+const REDIRECT_BASE_URL = 'http://localhost';
+
+/**
+ * Returns a same-origin path for a `?redirect=` value, or null when it is
+ * absent or would leave the origin. Browsers resolve `//host` and `/\host`
+ * as cross-origin, so the candidate is resolved and its origin compared.
+ */
+export function sanitizeRedirectTarget(candidate: string | null | undefined): string | null {
+  if (!candidate || !candidate.startsWith('/')) return null;
+
+  const resolved = new URL(candidate, REDIRECT_BASE_URL);
+  if (resolved.origin !== REDIRECT_BASE_URL) return null;
+
+  return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+}
+
+/**
  * Matches a pathname string against application route patterns.
  */
 export function matchRoute(pathname: string): {
@@ -123,9 +151,13 @@ export function matchRoute(pathname: string): {
   // Parameterized Studio Route (/studio/:id)
   const studioMatch = normalized.match(/^\/studio\/([^/]+)$/);
   if (studioMatch && studioMatch[1]) {
+    const studioId = decodePathSegment(studioMatch[1]);
+    if (studioId === null) {
+      return { routeName: 'not_found', params: {}, activeDashboardTab: null };
+    }
     return {
       routeName: 'studio',
-      params: { id: decodeURIComponent(studioMatch[1]) },
+      params: { id: studioId },
       activeDashboardTab: 'studio',
     };
   }
@@ -133,9 +165,13 @@ export function matchRoute(pathname: string): {
   // Parameterized Campaigns Route (/campaigns/:id)
   const campaignMatch = normalized.match(/^\/campaigns\/([^/]+)$/);
   if (campaignMatch && campaignMatch[1]) {
+    const campaignId = decodePathSegment(campaignMatch[1]);
+    if (campaignId === null) {
+      return { routeName: 'not_found', params: {}, activeDashboardTab: null };
+    }
     return {
       routeName: 'campaigns',
-      params: { id: decodeURIComponent(campaignMatch[1]) },
+      params: { id: campaignId },
       activeDashboardTab: 'campaigns',
     };
   }
@@ -208,7 +244,7 @@ export function parseLocation(urlOrPath: string): RouteState {
     isAuthModalOpen = true;
   }
 
-  const redirectTarget = query.redirect || null;
+  const redirectTarget = sanitizeRedirectTarget(query.redirect);
   const fullPath = `${pathname}${search}${hash}`;
 
   return {

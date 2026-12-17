@@ -4,6 +4,8 @@ import {
   buildUrl,
   matchRoute,
   parseLocation,
+  decodePathSegment,
+  sanitizeRedirectTarget,
 } from '../lib/router';
 
 describe('Client-Side Router Library & URL Matching', () => {
@@ -160,5 +162,57 @@ describe('Client-Side Router Library & URL Matching', () => {
       expect(state.activeNewsletterId).toBe('camp_55');
       expect(state.activeDashboardTab).toBe('campaigns');
     });
+  });
+});
+
+describe('Security: malformed paths and open redirects in the web router', () => {
+  describe('decodePathSegment', () => {
+    it('decodes valid percent-encoding and returns null for malformed encoding', () => {
+      expect(decodePathSegment('nl%20one')).toBe('nl one');
+      expect(decodePathSegment('%E0')).toBeNull();
+    });
+  });
+
+  describe('matchRoute with malformed encoding', () => {
+    it('routes malformed /studio and /campaigns ids to not_found instead of throwing', () => {
+      expect(matchRoute('/studio/%E0')).toEqual({ routeName: 'not_found', params: {}, activeDashboardTab: null });
+      expect(matchRoute('/campaigns/%E0')).toEqual({ routeName: 'not_found', params: {}, activeDashboardTab: null });
+    });
+
+    it('decodes well-formed ids on /studio/:id', () => {
+      expect(matchRoute('/studio/nl%20one').params).toEqual({ id: 'nl one' });
+    });
+  });
+
+  describe('sanitizeRedirectTarget', () => {
+    it('keeps same-origin single-slash paths including query and hash', () => {
+      expect(sanitizeRedirectTarget('/studio?id=nl_1')).toBe('/studio?id=nl_1');
+      expect(sanitizeRedirectTarget('/dashboard#billing')).toBe('/dashboard#billing');
+    });
+
+    it('rejects cross-origin and protocol-relative targets, including backslash variants', () => {
+      expect(sanitizeRedirectTarget('//evil.com')).toBeNull();
+      expect(sanitizeRedirectTarget('/\\evil.com')).toBeNull();
+      expect(sanitizeRedirectTarget('https://evil.com')).toBeNull();
+      expect(sanitizeRedirectTarget('javascript:alert(1)')).toBeNull();
+    });
+
+    it('rejects missing and relative targets', () => {
+      expect(sanitizeRedirectTarget(null)).toBeNull();
+      expect(sanitizeRedirectTarget(undefined)).toBeNull();
+      expect(sanitizeRedirectTarget('')).toBeNull();
+      expect(sanitizeRedirectTarget('dashboard')).toBeNull();
+    });
+  });
+
+  it('parseLocation drops an off-origin redirect target', () => {
+    const state = parseLocation('/login?redirect=%2F%2Fevil.com');
+    expect(state.redirectTarget).toBeNull();
+    expect(state.routeName).toBe('login');
+  });
+
+  it('parseLocation does not throw on a malformed studio path', () => {
+    const state = parseLocation('/studio/%E0');
+    expect(state.routeName).toBe('not_found');
   });
 });

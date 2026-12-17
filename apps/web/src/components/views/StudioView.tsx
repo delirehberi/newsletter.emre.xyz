@@ -403,6 +403,7 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
   const [recentDrafts, setRecentDrafts] = useState<NewsletterItem[]>([]);
   const [isDraftPickerOpen, setIsDraftPickerOpen] = useState<boolean>(false);
   const [isLoadingDrafts, setIsLoadingDrafts] = useState<boolean>(false);
+  const [draftLoadError, setDraftLoadError] = useState<string | null>(null);
   const [deleteDraftTarget, setDeleteDraftTarget] = useState<NewsletterItem | null>(null);
   const [isDeletingDraft, setIsDeletingDraft] = useState<boolean>(false);
   const draftPickerRef = useRef<HTMLDivElement>(null);
@@ -451,9 +452,11 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
   // Load drafts on mount or when initialNewsletterId changes
   useEffect(() => {
     let cancelled = false;
+    const draftLoadErrorMessage = 'Draft could not be loaded. Please try again.';
 
     const hydrateDrafts = async () => {
       setIsLoadingDrafts(true);
+      setDraftLoadError(null);
       try {
         const res = await client.listNewsletters(1, 10);
         if (cancelled) return;
@@ -466,6 +469,7 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
             let targetDraft = drafts.find((d) => d.id === initialNewsletterId);
             if (!targetDraft) {
               const singleRes = await client.getNewsletter(initialNewsletterId);
+              if (cancelled) return;
               if (singleRes.success && singleRes.data) {
                 targetDraft = singleRes.data;
               }
@@ -512,20 +516,28 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
           }
         }
 
+        // A requested draft that was not loaded must not fall back to a blank workspace.
+        if (initialNewsletterId) {
+          setDraftLoadError(draftLoadErrorMessage);
+          return;
+        }
+
         // When no initialNewsletterId is provided, initialize a fresh blank digest workspace
-        if (!initialNewsletterId) {
-          setNewsletter(null);
-          setTitle('Nostr Weekly Digest');
-          const initialCompiled = compileForSlug(templateSlug);
-          setHtmlContent(initialCompiled.html);
-          setTextContent(initialCompiled.text);
+        setNewsletter(null);
+        setTitle('Nostr Weekly Digest');
+        const initialCompiled = compileForSlug(templateSlug);
+        setHtmlContent(initialCompiled.html);
+        setTextContent(initialCompiled.text);
+      } catch (err) {
+        if (cancelled) return;
+        console.error('[StudioView] hydrateDrafts error:', err);
+        if (initialNewsletterId) {
+          setDraftLoadError(draftLoadErrorMessage);
+          return;
         }
-      } catch {
-        if (!initialNewsletterId) {
-          const initialCompiled = compileForSlug(templateSlug);
-          setHtmlContent(initialCompiled.html);
-          setTextContent(initialCompiled.text);
-        }
+        const initialCompiled = compileForSlug(templateSlug);
+        setHtmlContent(initialCompiled.html);
+        setTextContent(initialCompiled.text);
       } finally {
         if (!cancelled) setIsLoadingDrafts(false);
       }
@@ -1025,6 +1037,12 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
             <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
               <Loader2 className="size-3.5 animate-spin" />
               Loading drafts…
+            </span>
+          )}
+
+          {draftLoadError && (
+            <span role="alert" className="text-xs text-rose-300">
+              {draftLoadError}
             </span>
           )}
 

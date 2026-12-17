@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { RouterProvider, useRouter } from './context/RouterContext';
-import type { AuthTabType } from './lib/router';
+import { buildUrl, type AuthTabType } from './lib/router';
 import { Navbar } from './components/layout/Navbar';
 import { AuthModal } from './components/auth/AuthModal';
 import { AppShell, type DashboardTab } from './components/layout/AppShell';
@@ -83,6 +83,8 @@ const TEMPLATE_SHOWCASE: ShowcaseTemplate[] = [
   },
 ];
 
+const REDIRECT_QUERY_PARAM = 'redirect';
+
 function AppContent() {
   const { isAuthenticated, isLoading } = useAuth();
   const {
@@ -93,6 +95,8 @@ function AppContent() {
     authModalTab,
     isAuthModalOpen,
     redirectTarget,
+    query,
+    hash,
     navigate,
   } = useRouter();
 
@@ -141,16 +145,25 @@ function AppContent() {
     }
   };
 
-  // Redirect to target destination after successful authentication
+  // Redirect to target destination after successful authentication.
+  // redirectTarget is already same-origin; a rejected ?redirect= is stripped from the URL.
   useEffect(() => {
-    if (isAuthenticated) {
-      if (redirectTarget) {
-        navigate(redirectTarget, { replace: true });
-      } else if (routeName === 'login' || routeName === 'register') {
-        navigate('/dashboard', { replace: true });
-      }
+    if (!isAuthenticated) return;
+    if (redirectTarget) {
+      navigate(redirectTarget, { replace: true });
+      return;
     }
-  }, [isAuthenticated, redirectTarget, routeName, navigate]);
+    if ('redirect' in query) {
+      const remainingQuery = Object.fromEntries(
+        Object.entries(query).filter(([key]) => key !== REDIRECT_QUERY_PARAM)
+      );
+      navigate(buildUrl(pathname, remainingQuery, hash), { replace: true });
+      return;
+    }
+    if (routeName === 'login' || routeName === 'register') {
+      navigate('/dashboard', { replace: true });
+    }
+  }, [isAuthenticated, redirectTarget, query, pathname, hash, routeName, navigate]);
 
   // Loading Screen while restoring session
   if (isLoading) {
