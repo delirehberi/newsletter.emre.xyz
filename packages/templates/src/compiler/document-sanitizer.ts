@@ -40,7 +40,7 @@ const DROP_WITH_CONTENT = new Set([
 
 /** Elements re-emitted (with sanitized attributes). Unknown elements are unwrapped: tag dropped, content kept. */
 const ALLOWED_TAGS = new Set([
-  'html', 'head', 'body', 'meta', 'title', 'style',
+  'html', 'head', 'body', 'meta', 'style',
   'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th', 'caption', 'col', 'colgroup',
   'div', 'span', 'p', 'br', 'hr', 'a', 'img', 'picture', 'source',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
@@ -259,6 +259,7 @@ function sanitizeComment(body: string): string {
 function sanitizeFragment(html: string): string {
   let out = '';
   let i = 0;
+  let inHead = false;
 
   while (i < html.length) {
     const lt = html.indexOf('<', i);
@@ -295,6 +296,7 @@ function sanitizeFragment(html: string): string {
         continue;
       }
       const name = closing[1]!.toLowerCase();
+      if (name === 'head' || name === 'html') inHead = false;
       if (ALLOWED_TAGS.has(name) || OFFICE_TAG.test(name)) out += `</${name}>`;
       i += closing[0].length;
       continue;
@@ -308,17 +310,22 @@ function sanitizeFragment(html: string): string {
 
     const tag = readStartTag(html, i);
     if (!tag) break; // a tag still open at the end of input is dropped, as in a browser
+    if (tag.name === 'head') inHead = true;
+    if (tag.name === 'body') inHead = false;
 
     if (DROP_WITH_CONTENT.has(tag.name)) {
       i = tag.selfClosing ? tag.end : skipPastClosingTag(html, tag.end, tag.name).next;
       continue;
     }
 
-    if (tag.name === 'style') {
-      const { contentEnd, next } = skipPastClosingTag(html, tag.end, 'style');
-      const css = html.slice(tag.end, contentEnd);
-      if (!isDangerousCss(css)) {
-        out += `<style${sanitizeAttributes('style', tag.attributes)}>${css}</style>`;
+    if (tag.name === 'style' || tag.name === 'title') {
+      const { contentEnd, next } = skipPastClosingTag(html, tag.end, tag.name);
+      const content = html.slice(tag.end, contentEnd);
+      if (tag.name === 'title' && inHead) {
+        // RCDATA ends at the first title closer, even inside apparent quoted attributes.
+        out += `<title>${content.replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</title>`;
+      } else if (tag.name === 'style' && !isDangerousCss(content)) {
+        out += `<style${sanitizeAttributes('style', tag.attributes)}>${content}</style>`;
       }
       i = next;
       continue;

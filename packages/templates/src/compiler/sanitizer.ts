@@ -6,6 +6,8 @@
 import { UNSUBSCRIBE_URL_PLACEHOLDER } from '@nostr-newsletter/core';
 import { formatLocalizedReadingTime } from './i18n';
 
+export { sanitizeEmailDocument as sanitizeHtmlContent } from './document-sanitizer';
+
 const HTML_ESCAPE_MAP: Record<string, string> = {
   '&': '&amp;',
   '<': '&lt;',
@@ -66,65 +68,6 @@ export function sanitizeUrl(
 
   // Reject anything else that doesn't match safe schemes
   return fallback;
-}
-
-/**
- * Strips script tags, style injections, iframes, and on* handlers from untrusted HTML.
- * Uses recursive parsing passes to neutralize nested tag evasion techniques.
- */
-export function sanitizeHtmlContent(html: string | null | undefined): string {
-  if (!html) return '';
-
-  let sanitized = html;
-  let previous = '';
-
-  // Multi-pass loop to eliminate nested tags like <scr<script>ipt>
-  while (sanitized !== previous) {
-    previous = sanitized;
-
-    // 1. Remove dangerous active tags and their full contents
-    sanitized = sanitized.replace(
-      /<(script|iframe|object|embed|applet|form|svg|math|base|meta|link)\b[^<]*(?:(?!<\/\1>)<[^<]*)*<\/\1>/gi,
-      ''
-    );
-
-    // 2. Remove self-closing or lone start/end tags for dangerous elements
-    sanitized = sanitized.replace(
-      /<\/?(script|iframe|object|embed|applet|form|input|button|textarea|select|svg|math|base|meta|link)\b[^>]*>/gi,
-      ''
-    );
-  }
-
-  // 3. Remove inline event handlers like onclick="...", onload="...", onmouseover="..."
-  sanitized = sanitized.replace(
-    /\s+on[a-zA-Z0-9_-]+\s*=\s*(?:'[^']*'|"[^"]*"|[^\s>]+)/gi,
-    ''
-  );
-
-  // 4. Remove javascript:, data:, vbscript: pseudo-protocols in any attribute
-  sanitized = sanitized.replace(
-    /(href|src|action|formaction|background|dynsrc|lowsrc)\s*=\s*["']?\s*(javascript|data|vbscript|blob|file):[^"'>\s]+/gi,
-    '$1="#"'
-  );
-
-  // 5. Sanitize style attributes containing expression(), behavior:, or url(javascript:...)
-  sanitized = sanitized.replace(
-    /style\s*=\s*(['"])(.*?)\1/gi,
-    (match, _quote, styleContent) => {
-      const lowerStyle = styleContent.toLowerCase();
-      if (
-        lowerStyle.includes('expression(') ||
-        lowerStyle.includes('behavior:') ||
-        lowerStyle.includes('javascript:') ||
-        lowerStyle.includes('data:')
-      ) {
-        return '';
-      }
-      return match;
-    }
-  );
-
-  return sanitized;
 }
 
 /**
