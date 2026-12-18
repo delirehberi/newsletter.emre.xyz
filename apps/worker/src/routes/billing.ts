@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { getDomain } from 'tldts';
 import { nip98AuthMiddleware } from '../middleware/auth';
 import {
   creditLedger,
@@ -7,6 +8,7 @@ import {
   nwcConfigs,
   nostrProfiles,
   starterCreditGrants,
+  users,
   eq,
   and,
   or,
@@ -14,6 +16,7 @@ import {
   gte,
   like,
   count,
+  sql,
 } from '@nostr-newsletter/db';
 import type { LightningInvoice } from '@nostr-newsletter/db';
 import {
@@ -43,8 +46,9 @@ export const billingRouter = new Hono<{ Bindings: Bindings; Variables: Variables
 billingRouter.use('*', nip98AuthMiddleware);
 
 const DEFAULT_NWC_MAX_BUDGET_SATS = 100_000;
-/** Successful starter credit claims allowed per NIP-05 domain per day (one domain can mint many names). */
-const STARTER_CLAIMS_PER_DOMAIN_PER_DAY = 20;
+/** Successful starter credit claims allowed per registrable NIP-05 domain (eTLD+1, subdomains included) per day. */
+export const STARTER_CLAIMS_PER_DOMAIN_PER_DAY = 20;
+const SECONDS_PER_DAY = 86_400;
 const MAX_NWC_BUDGET_SATS = 10_000_000;
 
 function lightningTopUpDescription(invoice: Pick<LightningInvoice, 'amountSats' | 'creditsAwarded'>): string {
@@ -453,20 +457,32 @@ billingRouter.post('/starter-credits/claim', async (c) => {
     return rateLimitedResponse(c, attempts, 'Too many claim attempts. Please try again later.');
   }
 
-  const now = Math.floor(Date.now() / 1000);
-  const [domainGrants] = await db
-    .select({ total: count() })
-    .from(starterCreditGrants)
-    .where(and(like(starterCreditGrants.nip05, `%@${identifier.domain}`), gte(starterCreditGrants.grantedAt, now - 86_400)));
-  if ((domainGrants?.total ?? 0) >= STARTER_CLAIMS_PER_DOMAIN_PER_DAY) {
-    return c.json<ApiResponse>(
+  // The cap counts the registrable domain and every subdomain under it, so wildcard DNS
+  // (x1.evil.com, x2.evil.com, ...) shares evil.com's cap. Only ICANN suffixes count as public
+  // (tldts' default): private suffixes such as github.io or duckdns.org hand out subdomains for
+  // free, so they share one cap too. A host that is itself a public suffix caps on its own.
+  const capDomain = getDomain(identifier.domain) ?? identifier.domain;
+  const domainCapReached = () =>
+    c.json<ApiResponse>(
       {
         success: false,
-        error: `Starter credits for ${identifier.domain} identifiers are temporarily unavailable. Please try again tomorrow.`,
+        error: `Starter credits for ${capDomain} identifiers are temporarily unavailable. Please try again tomorrow.`,
         timestamp: Date.now(),
       },
       429
     );
+
+  const now = Math.floor(Date.now() / 1000);
+  // nip05 is "name@host" and hosts only hold [a-z0-9.-], so these suffix patterns need no LIKE escaping.
+  const domainGrantsToday = and(
+    or(like(starterCreditGrants.nip05, `%@${capDomain}`), like(starterCreditGrants.nip05, `%.${capDomain}`)),
+    gte(starterCreditGrants.grantedAt, now - SECONDS_PER_DAY)
+  );
+
+  // Fail fast before the outbound NIP-05 lookup; the conditional insert below is what enforces the cap.
+  const [domainGrants] = await db.select({ total: count() }).from(starterCreditGrants).where(domainGrantsToday);
+  if ((domainGrants?.total ?? 0) >= STARTER_CLAIMS_PER_DOMAIN_PER_DAY) {
+    return domainCapReached();
   }
 
   const verification = await verifyNip05(identifier.normalized, user.pubkey);
@@ -474,22 +490,40 @@ billingRouter.post('/starter-credits/claim', async (c) => {
     return c.json<ApiResponse>({ success: false, error: verification.error, timestamp: Date.now() }, 400);
   }
 
-  // The unique indexes on user_id and nip05 make the grant row the single source of truth:
-  // concurrent or repeated claims for the same account or identifier fail here.
+  // One INSERT ... SELECT counts the domain's grants and writes the new one, so concurrent claims
+  // cannot all pass the cap: SQLite runs the statement atomically and D1 serializes writes.
+  // The unique indexes on user_id and nip05 reject repeated claims for the same account or identifier.
   const grantId = crypto.randomUUID();
+  let granted: Array<{ id: string }>;
   try {
-    await db.insert(starterCreditGrants).values({
-      id: grantId,
-      userId: user.id,
-      nip05: identifier.normalized,
-      credits: STARTER_CREDITS,
-      grantedAt: now,
-    });
+    granted = await db
+      .insert(starterCreditGrants)
+      .select((qb) =>
+        qb
+          .select({
+            id: sql<string>`${grantId}`.as('id'),
+            userId: users.id,
+            nip05: sql<string>`${identifier.normalized}`.as('nip05'),
+            credits: sql<number>`${STARTER_CREDITS}`.as('credits'),
+            grantedAt: sql<number>`${now}`.as('granted_at'),
+          })
+          .from(users)
+          .where(
+            and(
+              eq(users.id, user.id),
+              sql`(select count(*) from ${starterCreditGrants} where ${domainGrantsToday}) < ${STARTER_CLAIMS_PER_DOMAIN_PER_DAY}`
+            )
+          )
+      )
+      .returning({ id: starterCreditGrants.id });
   } catch (error) {
     if (/UNIQUE constraint failed/i.test((error as Error).message)) {
       return alreadyClaimed();
     }
     throw error;
+  }
+  if (granted.length === 0) {
+    return domainCapReached();
   }
 
   let newBalance: number;
