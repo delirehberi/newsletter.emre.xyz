@@ -7,6 +7,7 @@ import {
   DEFAULT_BOOTSTRAP_RELAYS,
   fetchEventsFromRelays,
   parseZapEvent,
+  resolveAuthorZapReceiptSigner,
   type NostrContentType,
   NOSTR_CONTENT_KINDS,
   resolveFilterFlags,
@@ -390,8 +391,11 @@ nostrRouter.post('/fetch-activity', async (c) => {
       }
     }
 
-    const activities = normalizedPubkeys.map((pubkey: string) =>
-      processNostrAuthorEvents(pubkey, rawEvents, flags)
+    const activities = await Promise.all(
+      normalizedPubkeys.map(async (pubkey: string) => {
+        const zapReceiptSignerPubkey = await resolveAuthorZapReceiptSigner(pubkey, rawEvents);
+        return processNostrAuthorEvents(pubkey, rawEvents, { ...flags, zapReceiptSignerPubkey });
+      })
     );
 
     const primaryActivity = activities[0];

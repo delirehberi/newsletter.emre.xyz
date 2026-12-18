@@ -13,6 +13,8 @@ export interface DecodedBolt11Invoice {
   amountSats: number;
   amountMillisats: number;
   description?: string;
+  /** 32-byte SHA-256 of the description as lowercase hex (BOLT-11 `h` field, used by NIP-57 zap invoices). */
+  descriptionHash?: string;
   /** 32-byte payment hash as lowercase hex. */
   paymentHash: string;
   /** Seconds after `timestamp` at which the invoice expires (BOLT-11 default 3600). */
@@ -33,6 +35,8 @@ export interface LnurlPayParams {
   metadata: string;
   commentAllowed?: number;
   tag: string;
+  /** Server key that signs NIP-57 zap receipts for this address (present when `allowsNostr` is set). */
+  nostrPubkey?: string;
 }
 
 export interface GeneratedInvoiceResult {
@@ -86,6 +90,7 @@ export async function fetchLnurlPayParams(
     metadata: string;
     commentAllowed?: number;
     tag: string;
+    nostrPubkey?: string;
     status?: string;
     reason?: string;
   };
@@ -101,6 +106,7 @@ export async function fetchLnurlPayParams(
     metadata: data.metadata || '',
     commentAllowed: data.commentAllowed,
     tag: data.tag || 'payRequest',
+    nostrPubkey: typeof data.nostrPubkey === 'string' ? data.nostrPubkey : undefined,
   };
 }
 
@@ -177,6 +183,7 @@ const BOLT11_DEFAULT_EXPIRY_SECONDS = 3600;
 const BOLT11_TAG_PAYMENT_HASH = 1;
 const BOLT11_TAG_EXPIRY = 6;
 const BOLT11_TAG_DESCRIPTION = 13;
+const BOLT11_TAG_DESCRIPTION_HASH = 23;
 
 const MSATS_PER_BTC = 100_000_000_000n;
 
@@ -245,6 +252,7 @@ export function decodeBolt11(bolt11: string): DecodedBolt11Invoice {
   let paymentHash: string | undefined;
   let expirySeconds = BOLT11_DEFAULT_EXPIRY_SECONDS;
   let description: string | undefined;
+  let descriptionHash: string | undefined;
 
   let i = 0;
   while (i < tagged.length) {
@@ -265,6 +273,8 @@ export function decodeBolt11(bolt11: string): DecodedBolt11Invoice {
       expirySeconds = wordsToNumber(data);
     } else if (type === BOLT11_TAG_DESCRIPTION) {
       description = utf8.encode(bech32.fromWordsUnsafe(data) ?? new Uint8Array());
+    } else if (type === BOLT11_TAG_DESCRIPTION_HASH && length === 52 && descriptionHash === undefined) {
+      descriptionHash = hex.encode(bech32.fromWords(data));
     }
   }
 
@@ -277,6 +287,7 @@ export function decodeBolt11(bolt11: string): DecodedBolt11Invoice {
     amountSats: Number(amountMillisats / 1000n),
     amountMillisats: Number(amountMillisats),
     description,
+    descriptionHash,
     paymentHash,
     expirySeconds,
     timestamp,

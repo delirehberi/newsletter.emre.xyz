@@ -186,12 +186,13 @@ describe('Ingestion Content Filter Logic', () => {
       expect(result.articles.length).toBe(1);
       expect(result.articles[0].title).toBe('Sovereign Publishing on Nostr');
       expect(result.videos.length).toBe(1);
-      expect(result.zaps.length).toBe(1);
+      // No LNURL signer is supplied, so this unsigned receipt is not counted (see zap-receipt-verification.test.ts).
+      expect(result.zaps.length).toBe(0);
       expect(result.stats.totalNotes).toBe(1);
       expect(result.stats.totalArticles).toBe(1);
       expect(result.stats.totalVideos).toBe(1);
-      expect(result.stats.totalZapsReceived).toBe(1);
-      expect(result.stats.totalSatsReceived).toBe(21000);
+      expect(result.stats.totalZapsReceived).toBe(0);
+      expect(result.stats.totalSatsReceived).toBe(0);
     });
 
     it('filters down to articles only when contentTypes is ["articles"]', () => {
@@ -263,12 +264,12 @@ describe('Ingestion Content Filter Logic', () => {
         contentTypes: ['zaps'],
       });
 
-      expect(result.zaps.length).toBe(1);
+      expect(result.zaps.length).toBe(0);
       expect(result.articles).toEqual([]);
       expect(result.notes).toEqual([]);
       expect(result.videos).toEqual([]);
-      expect(result.stats.totalZapsReceived).toBe(1);
-      expect(result.stats.totalSatsReceived).toBe(21000);
+      expect(result.stats.totalZapsReceived).toBe(0);
+      expect(result.stats.totalSatsReceived).toBe(0);
     });
   });
 });
