@@ -1,4 +1,5 @@
 import { sqliteTable, text, integer, index, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
 import { users } from './users';
 
 export const creditLedger = sqliteTable(
@@ -45,6 +46,11 @@ export const creditTransactions = sqliteTable(
   (table) => ({
     userIdx: index('credit_transactions_user_id_idx').on(table.userId),
     userTypeIdx: index('credit_transactions_user_type_idx').on(table.userId, table.type),
+    // A paid invoice credits the ledger exactly once. Other types (e.g. refunds against one
+    // campaign) may legitimately repeat a reference, so the index covers purchases only.
+    purchaseReferenceUniqueIdx: uniqueIndex('credit_transactions_purchase_reference_unique_idx')
+      .on(table.referenceId, table.type)
+      .where(sql`${table.type} = 'purchase'`),
   })
 );
 
