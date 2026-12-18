@@ -322,6 +322,11 @@ export function computeBatchDispatchTimeUtc(schedule: ScheduleInput, timezone: s
  * (credit transactions referencing the campaign) minus what the recipients already attempted cost.
  * The platform fee is kept once any recipient was attempted; earlier refunds are subtracted, so a
  * repeated calculation never refunds twice.
+ *
+ * Attempts come from the campaign's send-time counters, because deleting a contact cascades to its
+ * `campaign_recipients` rows and would otherwise make mail that was already sent look unsent. The
+ * live row count still acts as a floor: the email consumer writes recipient outcomes and the
+ * counters in separate statements, so a worker that dies between them leaves the counters short.
  */
 async function computeCancellationRefund(
   db: Database,
@@ -349,7 +354,12 @@ async function computeCancellationRefund(
     .where(
       and(eq(campaignRecipients.campaignId, campaignId), inArray(campaignRecipients.status, ATTEMPTED_RECIPIENT_STATUSES))
     );
-  const attempted = attemptedRow?.attempted ?? 0;
+  const [counters] = await db
+    .select({ sent: campaigns.sentCount, failed: campaigns.failedCount, bounced: campaigns.bouncedCount })
+    .from(campaigns)
+    .where(eq(campaigns.id, campaignId));
+  const recordedAttempts = counters ? counters.sent + counters.failed + counters.bounced : 0;
+  const attempted = Math.max(attemptedRow?.attempted ?? 0, recordedAttempts);
 
   const retainedPlatform = attempted > 0 ? chargedPlatform : 0;
   const retainedDelivery = Math.min(chargedDelivery, calculateEmailDeliveryCost(attempted, isCustomProvider));

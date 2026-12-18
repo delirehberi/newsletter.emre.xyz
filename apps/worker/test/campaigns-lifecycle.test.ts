@@ -136,6 +136,40 @@ describe('Security: cancellation refunds (T27)', () => {
     ]);
   });
 
+  it('Security: deleting already-emailed contacts does not raise the cancellation refund', async () => {
+    const h = harness();
+    seedContacts(h, 3);
+    const id = await createCampaign(h);
+    // 5 platform + 5 for the single delivery unit
+    expect(balanceOf(h.d1, h.userId)).toBe(990);
+    // What the email consumer records for one delivered recipient: the row outcome plus the counter.
+    markRecipients(h, id, 'sent', 1);
+    h.d1.sqlite.prepare(`UPDATE campaigns SET sent_count = 1 WHERE id = ?`).run(id);
+    const [emailed] = rows<{ contactId: string }>(
+      h.d1,
+      `SELECT contact_id AS contactId FROM campaign_recipients WHERE campaign_id = ? AND status = 'sent'`,
+      id
+    );
+
+    const deleted = await worker.fetch(
+      signedJsonRequest(`/api/contacts/${emailed!.contactId}`, 'DELETE', h.secretKey),
+      h.env,
+      {} as any
+    );
+    expect(deleted.status).toBe(200);
+    // The contact FK cascades, so the delivery evidence is gone from campaign_recipients.
+    expect(
+      rows(h.d1, `SELECT COUNT(*) AS n FROM campaign_recipients WHERE campaign_id = ? AND status = 'sent'`, id)
+    ).toEqual([{ n: 0 }]);
+
+    const { res, json } = await post(h, `/api/campaigns/${id}/cancel`);
+
+    expect(res.status).toBe(200);
+    // Same as without the deletion: the platform fee and the delivery unit are kept.
+    expect(json.data.refundedCredits).toBe(0);
+    expect(balanceOf(h.d1, h.userId)).toBe(990);
+  });
+
   it('Security: a second cancel does not refund again', async () => {
     const h = harness();
     seedContacts(h, 3);
