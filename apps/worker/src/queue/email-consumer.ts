@@ -16,6 +16,7 @@ import {
 } from '@nostr-newsletter/db';
 import {
   createEmailDriver,
+  isSendableProviderKey,
   applyUnsubscribeUrl,
   buildUnsubscribeUrl,
   signUnsubscribeToken,
@@ -226,7 +227,7 @@ export async function processEmailJob(
   const bouncedEmails = await findSuppressedEmails(db, job.userId, deliverableEmails);
 
   // 5. Initialize provider driver & credentials (only keys owned by the campaign's creator)
-  let provider: 'cloudflare_email' | 'resend' | 'mailchimp' | 'custom' = 'cloudflare_email';
+  let provider: 'cloudflare_email' | 'resend' | 'mailchimp' = 'cloudflare_email';
   let credentials: Record<string, string> = {};
   let providerError: string | null = null;
 
@@ -236,11 +237,15 @@ export async function processEmailJob(
     });
     if (!pKey) {
       providerError = 'Provider key unavailable';
+    } else if (!isSendableProviderKey(pKey)) {
+      // The key was un-verified (new config or From address) or is a legacy platform-binding row
+      // after the campaign was scheduled; it was billed as custom, so it must not reach env.EMAIL.
+      providerError = 'Provider key is not verified';
     } else {
       try {
         const decryptedJson = await decryptWithAppSecret(pKey.encryptedConfig, env.APP_SECRET, env.ENVIRONMENT);
         credentials = JSON.parse(decryptedJson);
-        provider = pKey.provider as any;
+        provider = pKey.provider;
       } catch (err) {
         console.error(`[EmailConsumer] Failed to decrypt provider credentials: ${(err as Error).message}`);
         providerError = 'Provider credentials could not be decrypted';

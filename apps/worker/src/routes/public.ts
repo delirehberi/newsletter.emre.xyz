@@ -17,6 +17,7 @@ import {
   isTokenExpired,
   DEFAULT_OPT_IN_EXPIRATION_SECONDS,
   createEmailDriver,
+  isSendableProviderKey,
   resolveBuiltinSenderAddress,
   evaluatePlatformSender,
   isOriginAllowed,
@@ -26,6 +27,7 @@ import {
   isValidTimezone,
   TURNSTILE_SCRIPT_URL,
   type SendResult,
+  type EmailProviderDriver,
 } from '@nostr-newsletter/core';
 import { renderOptInEmail, escapeHtml } from '@nostr-newsletter/templates';
 import { decryptWithAppSecret, getAppSecret } from '../middleware/encryption';
@@ -546,7 +548,7 @@ publicRouter.post('/subscribe', async (c) => {
 
   // Resolve sender credentials & provider before writing anything. Same default resolution as
   // campaigns: the creator's default key, then any of their keys, then the platform sender.
-  let providerType: 'cloudflare_email' | 'resend' | 'mailchimp' | 'custom' = 'cloudflare_email';
+  let providerType: 'cloudflare_email' | 'resend' | 'mailchimp' = 'cloudflare_email';
   let providerCredentials: Record<string, string> = {};
   let fromEmail = resolveBuiltinSenderAddress({
     platformDomain: env.PLATFORM_EMAIL_DOMAIN,
@@ -560,10 +562,25 @@ publicRouter.post('/subscribe', async (c) => {
   const activeProviderKey = providerResolution.ok ? providerResolution.providerKey : null;
 
   if (activeProviderKey) {
+    // Never send through an unverified key or a legacy `cloudflare_email`/`custom` row, and never
+    // fall back to the platform sender for a creator who configured their own provider.
+    if (!isSendableProviderKey(activeProviderKey)) {
+      console.error(
+        `[Subscribe] requestId=${c.get('requestId')} provider key ${activeProviderKey.id} for user ${user.id} is not sendable (provider=${activeProviderKey.provider}, verified=${activeProviderKey.verified})`
+      );
+      return c.json<ApiResponse>(
+        {
+          success: false,
+          error: 'This newsletter cannot send confirmation emails right now. Please try again later.',
+          timestamp: Date.now(),
+        },
+        503
+      );
+    }
     try {
       const decrypted = await decryptWithAppSecret(activeProviderKey.encryptedConfig, env.APP_SECRET, env.ENVIRONMENT);
       providerCredentials = JSON.parse(decrypted);
-      providerType = activeProviderKey.provider as any;
+      providerType = activeProviderKey.provider;
       if (activeProviderKey.fromEmail) fromEmail = activeProviderKey.fromEmail;
       if (activeProviderKey.fromName) fromName = activeProviderKey.fromName;
       if (activeProviderKey.replyTo) replyTo = activeProviderKey.replyTo;
@@ -603,6 +620,27 @@ publicRouter.post('/subscribe', async (c) => {
     );
   }
   fromEmail = platformSender.normalizedFromEmail;
+
+  // Create the driver before writing the contact, so a driver failure leaves nothing behind.
+  let driver: EmailProviderDriver;
+  try {
+    driver = createEmailDriver(providerType, {
+      cloudflareEmailBinding: env.EMAIL,
+    });
+  } catch (err) {
+    console.error(
+      `[Subscribe] requestId=${c.get('requestId')} cannot create ${providerType} driver for user ${user.id}:`,
+      (err as Error).message
+    );
+    return c.json<ApiResponse>(
+      {
+        success: false,
+        error: 'This newsletter cannot send confirmation emails right now. Please try again later.',
+        timestamp: Date.now(),
+      },
+      503
+    );
+  }
 
   // An existing pending or unsubscribed contact keeps its status until the link is confirmed, so
   // an anonymous request can never turn it into `pending` for the creator to re-subscribe.
@@ -672,10 +710,6 @@ publicRouter.post('/subscribe', async (c) => {
     confirmationUrl,
     recipientEmail: cleanEmail,
     expiresInHours: 48,
-  });
-
-  const driver = createEmailDriver(providerType, {
-    cloudflareEmailBinding: env.EMAIL,
   });
 
   let sendResult: SendResult;

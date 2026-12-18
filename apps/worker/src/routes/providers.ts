@@ -1,11 +1,30 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { nip98AuthMiddleware } from '../middleware/auth';
-import { providerKeys, eq, and } from '@nostr-newsletter/db';
+import { providerKeys, campaigns, eq, and, inArray, notExists } from '@nostr-newsletter/db';
 import { encryptWithAppSecret, decryptWithAppSecret } from '../middleware/encryption';
-import { createEmailDriver, validateSenderIdentity } from '@nostr-newsletter/core';
+import {
+  createEmailDriver,
+  isUserEmailProvider,
+  validateSenderIdentity,
+  USER_EMAIL_PROVIDERS,
+} from '@nostr-newsletter/core';
 import type { Bindings, Variables, ApiResponse } from '../types';
 
 export const providersRouter = new Hono<{ Bindings: Bindings; Variables: Variables }>();
+
+/** Campaigns in these states still send (or will send) through the provider key they reference. */
+const ACTIVE_CAMPAIGN_STATUSES: Array<'draft' | 'scheduled' | 'processing'> = ['draft', 'scheduled', 'processing'];
+
+function unsupportedProvider(c: Context<{ Bindings: Bindings; Variables: Variables }>) {
+  return c.json<ApiResponse>(
+    {
+      success: false,
+      error: `Unsupported email provider. Supported providers: ${USER_EMAIL_PROVIDERS.join(', ')}`,
+      timestamp: Date.now(),
+    },
+    400
+  );
+}
 
 providersRouter.use('*', nip98AuthMiddleware);
 
@@ -47,7 +66,7 @@ providersRouter.get('/', async (c) => {
  */
 providersRouter.post('/', async (c) => {
   const body = ((await c.req.json().catch(() => ({}))) || {}) as {
-    provider?: 'cloudflare_email' | 'resend' | 'mailchimp' | 'custom';
+    provider?: unknown;
     config?: Record<string, any>;
     fromEmail?: string;
     fromName?: string;
@@ -65,6 +84,13 @@ providersRouter.post('/', async (c) => {
       400
     );
   }
+
+  // Only external providers that use the creator's own credentials may be stored. The platform
+  // binding (`cloudflare_email`) is reserved for the built-in sender, which is billed for delivery.
+  if (!isUserEmailProvider(body.provider)) {
+    return unsupportedProvider(c);
+  }
+  const provider = body.provider;
 
   // Validate sender identity if provided
   let normalizedFromEmail: string | null = null;
@@ -109,7 +135,7 @@ providersRouter.post('/', async (c) => {
   const newProviderKey = {
     id,
     userId: user.id,
-    provider: body.provider,
+    provider,
     fromEmail: normalizedFromEmail,
     fromName: normalizedFromName,
     replyTo: normalizedReplyTo,
@@ -128,7 +154,7 @@ providersRouter.post('/', async (c) => {
     success: true,
     data: {
       id,
-      provider: body.provider,
+      provider,
       fromEmail: normalizedFromEmail,
       fromName: normalizedFromName,
       replyTo: normalizedReplyTo,
@@ -164,12 +190,18 @@ providersRouter.put('/:id', async (c) => {
   }
 
   const body = ((await c.req.json().catch(() => ({}))) || {}) as {
+    provider?: unknown;
     fromEmail?: string;
     fromName?: string;
     replyTo?: string;
     isDefault?: boolean;
     config?: Record<string, any>;
   };
+
+  // Keys stored before the allow-list existed cannot be revived; the creator must reconnect.
+  if (!isUserEmailProvider(existing.provider) || (body.provider !== undefined && body.provider !== existing.provider)) {
+    return unsupportedProvider(c);
+  }
 
   const now = Math.floor(Date.now() / 1000);
   const updateData: Partial<typeof providerKeys.$inferInsert> = {
@@ -212,6 +244,12 @@ providersRouter.put('/:id', async (c) => {
     updateData.encryptedConfig = encrypted.encryptedPayload;
     updateData.iv = encrypted.iv;
     updateData.authTag = encrypted.authTag;
+    updateData.verified = false;
+  }
+
+  // Verification covers the From address (its domain is checked against the provider), so a new
+  // address needs a fresh verification before anything is sent from it.
+  if (updateData.fromEmail !== undefined && updateData.fromEmail !== existing.fromEmail) {
     updateData.verified = false;
   }
 
@@ -271,6 +309,10 @@ providersRouter.post('/:id/verify', async (c) => {
     );
   }
 
+  if (!isUserEmailProvider(pKey.provider)) {
+    return unsupportedProvider(c);
+  }
+
   try {
     const decryptedJson = await decryptWithAppSecret(pKey.encryptedConfig, c.env.APP_SECRET, c.env.ENVIRONMENT);
     const credentials: Record<string, string> = JSON.parse(decryptedJson);
@@ -281,7 +323,7 @@ providersRouter.post('/:id/verify', async (c) => {
       ...(pKey.fromEmail && pKey.fromEmail.includes('@') ? { verifiedDomain: pKey.fromEmail.split('@')[1] } : {}),
     };
 
-    const driver = createEmailDriver(pKey.provider as any, {
+    const driver = createEmailDriver(pKey.provider, {
       cloudflareEmailBinding: c.env.EMAIL,
     });
 
@@ -346,7 +388,35 @@ providersRouter.delete('/:id', async (c) => {
     );
   }
 
-  await db.delete(providerKeys).where(eq(providerKeys.id, id));
+  // A campaign keeps its provider key id, and the key's removal would null it (ON DELETE SET NULL),
+  // so a campaign billed as custom would fall back to the platform sender without paying delivery.
+  // The guard sits in the DELETE itself so a campaign created meanwhile cannot slip past it.
+  const deleted = await db
+    .delete(providerKeys)
+    .where(
+      and(
+        eq(providerKeys.id, id),
+        eq(providerKeys.userId, user.id),
+        notExists(
+          db
+            .select({ id: campaigns.id })
+            .from(campaigns)
+            .where(and(eq(campaigns.providerKeyId, id), inArray(campaigns.status, ACTIVE_CAMPAIGN_STATUSES)))
+        )
+      )
+    )
+    .returning({ id: providerKeys.id });
+
+  if (deleted.length === 0) {
+    return c.json<ApiResponse>(
+      {
+        success: false,
+        error: 'This provider is used by a campaign that has not finished sending. Cancel the campaign first.',
+        timestamp: Date.now(),
+      },
+      409
+    );
+  }
 
   return c.json<ApiResponse>({
     success: true,

@@ -28,6 +28,7 @@ import {
   calculateCampaignTotalCost,
   calculateEmailDeliveryCost,
   createEmailDriver,
+  isSendableProviderKey,
   validateSenderIdentity,
   resolveBuiltinSenderAddress,
   evaluatePlatformSender,
@@ -72,6 +73,21 @@ function providerKeyNotFound(c: Context<{ Bindings: Bindings; Variables: Variabl
       timestamp: Date.now(),
     },
     404
+  );
+}
+
+/**
+ * A provider key that is not an allow-listed, verified external provider must never send: legacy
+ * `cloudflare_email` rows would use the platform binding while billed as custom.
+ */
+function providerKeyNotSendable(c: Context<{ Bindings: Bindings; Variables: Variables }>) {
+  return c.json<ApiResponse>(
+    {
+      success: false,
+      error: 'Your email provider is not verified. Verify it (or reconnect it) before sending with it.',
+      timestamp: Date.now(),
+    },
+    400
   );
 }
 
@@ -426,6 +442,9 @@ campaignsRouter.post('/estimate', async (c) => {
     return providerKeyNotFound(c);
   }
   const providerKey = providerResolution.providerKey;
+  if (providerKey && !isSendableProviderKey(providerKey)) {
+    return providerKeyNotSendable(c);
+  }
   const isCustomProvider = !!providerKey;
 
   const builtinFromEmail = resolveBuiltinSenderAddress({
@@ -611,6 +630,9 @@ campaignsRouter.post('/', async (c) => {
     return providerKeyNotFound(c);
   }
   const providerKey = providerResolution.providerKey;
+  if (providerKey && !isSendableProviderKey(providerKey)) {
+    return providerKeyNotSendable(c);
+  }
 
   const profile = await db.query.nostrProfiles.findFirst({
     where: eq(nostrProfiles.userId, user.id),
@@ -929,6 +951,20 @@ campaignsRouter.post('/:id/schedule', async (c) => {
     );
   }
 
+  // A campaign with a provider key is billed without delivery credits, so that key must still be
+  // one that sends through the creator's own provider.
+  if (campaign.providerKeyId) {
+    const pKey = await db.query.providerKeys.findFirst({
+      where: and(eq(providerKeys.id, campaign.providerKeyId), eq(providerKeys.userId, user.id)),
+    });
+    if (!pKey) {
+      return providerKeyNotFound(c);
+    }
+    if (!isSendableProviderKey(pKey)) {
+      return providerKeyNotSendable(c);
+    }
+  }
+
   const costBreakdown = calculateCampaignTotalCost({
     recipientCount: campaign.totalRecipients,
     isCustomProvider: !!campaign.providerKeyId,
@@ -1147,7 +1183,7 @@ campaignsRouter.post('/:id/test-send', async (c) => {
     );
   }
 
-  let provider: 'cloudflare_email' | 'resend' | 'mailchimp' | 'custom' = 'cloudflare_email';
+  let provider: 'cloudflare_email' | 'resend' | 'mailchimp' = 'cloudflare_email';
   let credentials: Record<string, string> = {};
 
   if (campaign.providerKeyId) {
@@ -1157,10 +1193,13 @@ campaignsRouter.post('/:id/test-send', async (c) => {
     if (!pKey) {
       return providerKeyNotFound(c);
     }
+    if (!isSendableProviderKey(pKey)) {
+      return providerKeyNotSendable(c);
+    }
     try {
       const decryptedJson = await decryptWithAppSecret(pKey.encryptedConfig, c.env.APP_SECRET, c.env.ENVIRONMENT);
       credentials = JSON.parse(decryptedJson);
-      provider = pKey.provider as any;
+      provider = pKey.provider;
     } catch (error) {
       console.error(`[Campaigns] Failed to decrypt provider credentials: ${(error as Error).message}`);
       return c.json<ApiResponse>(

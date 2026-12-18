@@ -17,6 +17,7 @@ import {
   calculateAiGenerationCost,
   processNostrAuthorEvents,
   createEmailDriver,
+  isSendableProviderKey,
   isValidEmailAddress,
   resolveBuiltinSenderAddress,
   evaluatePlatformSender,
@@ -673,7 +674,7 @@ newslettersRouter.post('/:id/test-send', async (c) => {
   });
 
   // 3. Resolve user's email provider integration & sender credentials
-  let provider: 'cloudflare_email' | 'resend' | 'mailchimp' | 'custom' = 'cloudflare_email';
+  let provider: 'cloudflare_email' | 'resend' | 'mailchimp' = 'cloudflare_email';
   let credentials: Record<string, string> = {};
   let fromEmail = resolveBuiltinSenderAddress({
     npub: user.npub,
@@ -694,10 +695,22 @@ newslettersRouter.post('/:id/test-send', async (c) => {
   const pKey = defaultKey || fallbackKey;
 
   if (pKey) {
+    // An unverified key (or a legacy `cloudflare_email`/`custom` row) never sends, and never falls
+    // back to the platform sender either: test sends through a creator's key are not charged.
+    if (!isSendableProviderKey(pKey)) {
+      return c.json<ApiResponse>(
+        {
+          success: false,
+          error: 'Your email provider is not verified. Verify it (or reconnect it) before sending with it.',
+          timestamp: Date.now(),
+        },
+        400
+      );
+    }
     try {
       const decryptedJson = await decryptWithAppSecret(pKey.encryptedConfig, c.env.APP_SECRET, c.env.ENVIRONMENT);
       credentials = JSON.parse(decryptedJson);
-      provider = pKey.provider as any;
+      provider = pKey.provider;
       if (pKey.fromEmail) fromEmail = pKey.fromEmail;
       if (pKey.fromName) fromName = pKey.fromName;
       if (pKey.replyTo) replyTo = pKey.replyTo;
@@ -738,11 +751,6 @@ newslettersRouter.post('/:id/test-send', async (c) => {
     return testSendRejected(c, reservation);
   }
 
-  // 4. Instantiate email driver
-  const driver = createEmailDriver(provider, {
-    cloudflareEmailBinding: c.env.EMAIL,
-  });
-
   // 5. Prepare test payload with a preview unsubscribe link (signed for a non-existent contact)
   const testUnsubUrl = c.env.PUBLIC_BASE_URL
     ? buildUnsubscribeUrl(
@@ -766,6 +774,10 @@ newslettersRouter.post('/:id/test-send', async (c) => {
     .trim();
 
   try {
+    // 4. Instantiate the email driver inside the try, so a failure refunds the test-send reservation
+    const driver = createEmailDriver(provider, {
+      cloudflareEmailBinding: c.env.EMAIL,
+    });
     const sendResult = await driver.sendBatch(
       {
         fromEmail,

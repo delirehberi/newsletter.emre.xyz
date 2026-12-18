@@ -87,6 +87,7 @@ describe('Security: platform sender cannot be borrowed with a provider key', () 
       iv: 'iv',
       auth_tag: 'tag',
       is_default: 1,
+      verified: 1,
       created_at: 1700000000,
       updated_at: 1700000000,
     });
