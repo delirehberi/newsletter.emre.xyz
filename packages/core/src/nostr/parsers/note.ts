@@ -46,18 +46,14 @@ export function parseNoteEvent(event: NostrEvent): ParsedNote {
   }
 
   // Parse tags for e (event) and p (pubkey) references
-  let replyToEventId: string | undefined;
   let replyToPubkey: string | undefined;
   const mentionedPubkeys: string[] = [];
   const hashtags: string[] = [];
+  const eventTags: string[][] = [];
 
   for (const tag of event.tags) {
     if (tag[0] === 'e' && tag[1]) {
-      // If tag has marker 'reply' or 'root'
-      const marker = tag[3];
-      if (marker === 'reply' || !replyToEventId) {
-        replyToEventId = tag[1];
-      }
+      eventTags.push(tag);
     }
     if (tag[0] === 'p' && tag[1]) {
       mentionedPubkeys.push(tag[1]);
@@ -70,7 +66,14 @@ export function parseNoteEvent(event: NostrEvent): ParsedNote {
     }
   }
 
-  const isReply = Boolean(replyToEventId);
+  // NIP-10: a 'reply' marker names the direct parent, a lone 'root' marker names the thread root (which is
+  // also the parent). 'mention' and other markers are quotes or references, not replies. Without any markers
+  // (deprecated positional form) the last unmarked e-tag is the parent.
+  const markedReplyTag = eventTags.find((tag) => tag[3] === 'reply') ?? eventTags.find((tag) => tag[3] === 'root');
+  const unmarkedEventTags = eventTags.filter((tag) => !tag[3]);
+  const replyToEventId = markedReplyTag?.[1] ?? unmarkedEventTags[unmarkedEventTags.length - 1]?.[1];
+
+  const isReply = replyToEventId !== undefined;
   const isRoot = !isReply;
 
   // Extract media URLs
