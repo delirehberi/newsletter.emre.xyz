@@ -23,18 +23,29 @@ export const DEFAULT_BOOTSTRAP_RELAYS = [
   'wss://purplerelay.com',
 ];
 
+const EXPLICIT_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:\/\//i;
+
 /**
- * Normalizes a relay WebSocket URL to standard lowercase format.
+ * Normalizes a relay URL to its canonical WebSocket form. Bare hosts default to `wss://`, `https://` and
+ * `http://` map to `wss://` and `ws://`, and the WHATWG URL parser lowercases the scheme and host while
+ * keeping the path intact. Throws when the input is not a valid URL or uses an unsupported scheme.
  */
 export function normalizeRelayUrl(url: string): string {
-  let normalized = url.trim().toLowerCase();
-  if (normalized.endsWith('/')) {
-    normalized = normalized.slice(0, -1);
+  const trimmed = url.trim();
+  // Any explicit scheme is kept so unsupported ones (e.g. ftp://) are rejected below instead of being
+  // mangled by the `wss://` prefix.
+  const parsed = new URL(EXPLICIT_SCHEME_PATTERN.test(trimmed) ? trimmed : `wss://${trimmed}`);
+
+  if (parsed.protocol === 'https:') {
+    parsed.protocol = 'wss:';
+  } else if (parsed.protocol === 'http:') {
+    parsed.protocol = 'ws:';
+  } else if (parsed.protocol !== 'wss:' && parsed.protocol !== 'ws:') {
+    throw new Error(`Unsupported relay URL scheme: ${url}`);
   }
-  if (!normalized.startsWith('wss://') && !normalized.startsWith('ws://')) {
-    normalized = `wss://${normalized}`;
-  }
-  return normalized;
+
+  const serialized = parsed.toString();
+  return serialized.endsWith('/') ? serialized.slice(0, -1) : serialized;
 }
 
 /**
