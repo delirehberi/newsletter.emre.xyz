@@ -129,9 +129,22 @@ export interface CampaignItem {
   newsletter?: NewsletterItem;
 }
 
+export const USER_EMAIL_PROVIDERS = ['resend', 'mailchimp'] as const;
+export type UserEmailProvider = (typeof USER_EMAIL_PROVIDERS)[number];
+
+export function isUserEmailProvider(provider: unknown): provider is UserEmailProvider {
+  return USER_EMAIL_PROVIDERS.some((allowed) => allowed === provider);
+}
+
+export function isSendableProviderKey<K extends { provider: string; verified: boolean }>(
+  key: K
+): key is K & { provider: UserEmailProvider; verified: true } {
+  return isUserEmailProvider(key.provider) && key.verified === true;
+}
+
 export interface ProviderItem {
   id: string;
-  provider: 'cloudflare_email' | 'resend' | 'mailchimp' | 'custom' | string;
+  provider: UserEmailProvider;
   fromEmail?: string | null;
   fromName?: string | null;
   replyTo?: string | null;
@@ -599,11 +612,17 @@ export class NostrNewsletterClient {
     newsletterId: string;
     includedTagIds?: string[];
     excludedTagIds?: string[];
-    provider?: string;
+    providerKeyId?: string;
+    provider?: UserEmailProvider;
+    fromEmail?: string;
   }) {
     return this.request<{
       totalEligibleSubscribers: number;
       estimatedCreditCost: number;
+      platformServiceCredits?: number;
+      emailDeliveryCredits?: number;
+      isCustomProvider?: boolean;
+      effectiveFromEmail?: string;
       balanceCredits: number;
       hasSufficientCredits: boolean;
       timezoneBuckets: { timezone: string; count: number; hourOffset: number }[];
@@ -618,7 +637,7 @@ export class NostrNewsletterClient {
     name: string;
     newsletterId: string;
     templateId?: string;
-    provider?: string;
+    provider?: UserEmailProvider;
     providerKeyId?: string;
     fromEmail?: string;
     fromName?: string;
@@ -730,7 +749,7 @@ export class NostrNewsletterClient {
   }
 
   async createProvider(body: {
-    provider: 'cloudflare_email' | 'resend' | 'mailchimp' | 'custom';
+    provider: UserEmailProvider;
     config: Record<string, any>;
     fromEmail?: string;
     fromName?: string;

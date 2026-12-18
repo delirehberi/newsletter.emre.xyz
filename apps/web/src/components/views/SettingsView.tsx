@@ -10,8 +10,30 @@ import {
   Loader2,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import type { ProviderItem } from '../../lib/api';
+import {
+  isSendableProviderKey,
+  isUserEmailProvider,
+  type ApiResponse,
+  type ProviderItem,
+  type UserEmailProvider,
+} from '../../lib/api';
 import { EditProviderModal } from './EditProviderModal';
+
+export const PROVIDER_DRIVER_OPTIONS: ReadonlyArray<{
+  value: UserEmailProvider;
+  label: string;
+}> = [
+  { value: 'resend', label: 'Resend API (Recommended)' },
+  { value: 'mailchimp', label: 'Mailchimp / Mandrill API' },
+];
+
+export function resolveDeleteProviderError(res: Pick<ApiResponse, 'error' | 'httpStatus'>): string {
+  if (res.error) return res.error;
+  if (res.httpStatus === 409) {
+    return 'This provider is used by a campaign that has not finished sending. Cancel the campaign first.';
+  }
+  return 'Failed to delete provider integration.';
+}
 
 export function SettingsView() {
   const { client, pubkey, npub, profile, authMethod, logout } = useAuth();
@@ -19,7 +41,7 @@ export function SettingsView() {
   const [providers, setProviders] = useState<ProviderItem[]>([]);
 
   // New provider form
-  const [selectedDriver, setSelectedDriver] = useState<'cloudflare_email' | 'resend' | 'mailchimp'>('resend');
+  const [selectedDriver, setSelectedDriver] = useState<UserEmailProvider>('resend');
   const [apiKey, setApiKey] = useState<string>('');
   const [fromName, setFromName] = useState<string>('');
   const [fromEmail, setFromEmail] = useState<string>('');
@@ -30,6 +52,7 @@ export function SettingsView() {
   const [editingProvider, setEditingProvider] = useState<ProviderItem | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -96,7 +119,10 @@ export function SettingsView() {
         setFromName('');
         setFromEmail('');
         setReplyTo('');
-        setStatusMessage({ type: 'success', text: 'Email provider configured with AES-256 encryption and sender identity saved.' });
+        setStatusMessage({
+          type: 'success',
+          text: 'Email provider saved as unverified. Click "Verify" on the key below before using it for campaigns, test sends, or subscribe confirmations.',
+        });
         loadProviders();
       } else {
         throw new Error(res.error || 'Failed to configure provider');
@@ -110,15 +136,27 @@ export function SettingsView() {
 
   const handleDeleteProvider = async (id: string) => {
     if (!confirm('Delete this provider integration?')) return;
+    setDeletingId(id);
+    setStatusMessage(null);
     try {
       const res = await client.deleteProvider(id);
       if (res.success) {
+        setStatusMessage({
+          type: 'success',
+          text: 'Email provider integration removed.',
+        });
         loadProviders();
+      } else {
+        throw new Error(resolveDeleteProviderError(res));
       }
     } catch (err) {
-      console.warn('Failed to delete provider:', err);
+      setStatusMessage({ type: 'error', text: (err as Error).message });
+    } finally {
+      setDeletingId(null);
     }
   };
+
+  const hasNonSendableProvider = providers.some((p) => !isSendableProviderKey(p));
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -132,6 +170,7 @@ export function SettingsView() {
 
       {statusMessage && (
         <div
+          role="alert"
           className={`flex items-center gap-2 rounded-xl p-3 text-xs ${
             statusMessage.type === 'success'
               ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
@@ -156,8 +195,27 @@ export function SettingsView() {
           <div>
             <h3 className="font-bold text-white text-base">Email Delivery Drivers</h3>
             <p className="text-xs text-slate-400">
-              Encrypted at rest with AES-256-GCM.
+              Encrypted at rest with AES-256-GCM. Connect Resend or Mailchimp to send from your own domain.
             </p>
+          </div>
+        </div>
+
+        {/* Verification requirement notice */}
+        <div
+          className={`flex items-start gap-2.5 rounded-xl p-3.5 text-xs leading-relaxed ${
+            hasNonSendableProvider
+              ? 'border border-amber-500/30 bg-amber-500/10 text-amber-200'
+              : 'border border-slate-800 bg-slate-950/80 text-slate-300'
+          }`}
+        >
+          <AlertCircle
+            className={`size-4 shrink-0 mt-0.5 ${
+              hasNonSendableProvider ? 'text-amber-400' : 'text-purple-400'
+            }`}
+          />
+          <div>
+            <span className="font-semibold text-white">Verification required before sending:</span>{' '}
+            A connected Resend or Mailchimp key must be <strong>Verified</strong> before campaigns, test sends, and double opt-in subscribe confirmations can use it. Changing a key&apos;s <strong>From Email</strong> address or rotating its API key un-verifies it until you verify it again.
           </div>
         </div>
 
@@ -165,75 +223,91 @@ export function SettingsView() {
         <div className="space-y-2">
           {providers.length === 0 ? (
             <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-xs text-slate-500 text-center">
-              No email delivery drivers configured yet. Add your Resend, Cloudflare Email, or Mailchimp credentials below.
+              No custom email delivery drivers configured yet. Add and verify your Resend or Mailchimp credentials below, or leave empty to send with built-in platform delivery.
             </div>
           ) : (
-            providers.map((p) => (
-              <div
-                key={p.id}
-                className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950 p-3.5 text-xs gap-3"
-              >
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="font-bold text-white uppercase">{p.provider.replace('_', ' ')}</span>
-                  {p.isDefault && (
-                    <span className="rounded-full bg-purple-500/10 border border-purple-500/20 px-2 py-0.5 text-[10px] font-semibold text-purple-300">
-                      Default Driver
-                    </span>
-                  )}
-                  {p.verified ? (
-                    <span className="rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
-                      Verified
-                    </span>
-                  ) : (
-                    <span className="rounded-full bg-slate-800 border border-slate-700 px-2 py-0.5 text-[10px] font-semibold text-slate-400">
-                      Unverified
-                    </span>
-                  )}
-                  {p.fromEmail && (
-                    <span className="rounded-lg bg-slate-900 border border-slate-800 px-2 py-0.5 text-[11px] text-slate-300 font-mono">
-                      From: {p.fromName ? `${p.fromName} <${p.fromEmail}>` : p.fromEmail}
-                    </span>
-                  )}
-                  {p.replyTo && (
-                    <span className="rounded-lg bg-slate-900 border border-slate-800 px-2 py-0.5 text-[11px] text-slate-400 font-mono">
-                      Reply-To: {p.replyTo}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    onClick={() => handleVerifyProvider(p.id)}
-                    disabled={verifyingId === p.id}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-medium text-slate-300 hover:bg-slate-800 hover:text-white disabled:opacity-50 transition-colors"
-                    title="Test and verify provider credentials"
-                  >
-                    {verifyingId === p.id ? (
-                      <Loader2 className="size-3 animate-spin text-purple-400" />
-                    ) : (
-                      <CheckCircle className="size-3 text-emerald-400" />
+            providers.map((p) => {
+              const supported = isUserEmailProvider(p.provider);
+              return (
+                <div
+                  key={p.id}
+                  className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950 p-3.5 text-xs gap-3"
+                >
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="font-bold text-white uppercase">{p.provider.replace('_', ' ')}</span>
+                    {p.isDefault && (
+                      <span className="rounded-full bg-purple-500/10 border border-purple-500/20 px-2 py-0.5 text-[10px] font-semibold text-purple-300">
+                        Default Driver
+                      </span>
                     )}
-                    <span>{verifyingId === p.id ? 'Verifying...' : 'Verify'}</span>
-                  </button>
+                    {!supported ? (
+                      <span className="rounded-full bg-rose-500/10 border border-rose-500/30 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
+                        Unsupported — reconnect with Resend or Mailchimp
+                      </span>
+                    ) : p.verified ? (
+                      <span className="rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
+                        Verified
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                        Unverified — click Verify to enable sending
+                      </span>
+                    )}
+                    {p.fromEmail && (
+                      <span className="rounded-lg bg-slate-900 border border-slate-800 px-2 py-0.5 text-[11px] text-slate-300 font-mono">
+                        From: {p.fromName ? `${p.fromName} <${p.fromEmail}>` : p.fromEmail}
+                      </span>
+                    )}
+                    {p.replyTo && (
+                      <span className="rounded-lg bg-slate-900 border border-slate-800 px-2 py-0.5 text-[11px] text-slate-400 font-mono">
+                        Reply-To: {p.replyTo}
+                      </span>
+                    )}
+                  </div>
 
-                  <button
-                    onClick={() => handleEditProvider(p)}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
-                    title="Edit provider configuration"
-                  >
-                    <Edit2 className="size-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {supported && (
+                      <>
+                        <button
+                          onClick={() => handleVerifyProvider(p.id)}
+                          disabled={verifyingId === p.id}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-medium text-slate-300 hover:bg-slate-800 hover:text-white disabled:opacity-50 transition-colors"
+                          title="Test and verify provider credentials and From domain"
+                        >
+                          {verifyingId === p.id ? (
+                            <Loader2 className="size-3 animate-spin text-purple-400" />
+                          ) : (
+                            <CheckCircle className="size-3 text-emerald-400" />
+                          )}
+                          <span>{verifyingId === p.id ? 'Verifying...' : 'Verify'}</span>
+                        </button>
 
-                  <button
-                    onClick={() => handleDeleteProvider(p.id)}
-                    className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/10 hover:text-rose-400 transition-colors"
-                    title="Delete provider"
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
+                        <button
+                          onClick={() => handleEditProvider(p)}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
+                          title="Edit provider configuration"
+                        >
+                          <Edit2 className="size-3.5" />
+                        </button>
+                      </>
+                    )}
+
+                    <button
+                      onClick={() => handleDeleteProvider(p.id)}
+                      disabled={deletingId === p.id}
+                      className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/10 hover:text-rose-400 disabled:opacity-50 transition-colors"
+                      title="Delete provider"
+                    >
+                      {deletingId === p.id ? (
+                        <Loader2 className="size-3.5 animate-spin text-rose-400" />
+                      ) : (
+                        <Trash2 className="size-3.5" />
+                      )}
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
 
@@ -246,12 +320,14 @@ export function SettingsView() {
               </label>
               <select
                 value={selectedDriver}
-                onChange={(e) => setSelectedDriver(e.target.value as any)}
+                onChange={(e) => setSelectedDriver(e.target.value as UserEmailProvider)}
                 className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
               >
-                <option value="resend">Resend API (Recommended)</option>
-                <option value="cloudflare_email">Cloudflare Email Sending (Worker Binding)</option>
-                <option value="mailchimp">Mailchimp / Mandrill API</option>
+                {PROVIDER_DRIVER_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -326,15 +402,12 @@ export function SettingsView() {
                   </a>{' '}
                   with SPF & DKIM records. For testing, you can use <code>onboarding@resend.dev</code>.
                 </span>
-              ) : selectedDriver === 'cloudflare_email' ? (
-                <span>
-                  💡 <strong>Cloudflare Email Tip:</strong> The From Email domain must have Email Routing / Email Sending enabled in your Cloudflare dashboard.
-                </span>
               ) : (
                 <span>
                   💡 <strong>Mandrill Tip:</strong> Ensure SPF/DKIM authentication is configured in your Mandrill sending domains.
                 </span>
-              )}
+              )}{' '}
+              New keys start unverified — click <strong>Verify</strong> after saving.
             </p>
           </div>
 
@@ -422,10 +495,13 @@ export function SettingsView() {
           setIsEditModalOpen(false);
           setEditingProvider(null);
         }}
-        onSaved={() => {
+        onSaved={(updated) => {
           setStatusMessage({
             type: 'success',
-            text: 'Email provider configuration updated successfully.',
+            text:
+              updated && !updated.verified
+                ? 'Provider updated and marked unverified. Click "Verify" before using it for campaigns, test sends, or subscribe confirmations.'
+                : 'Email provider configuration updated successfully.',
           });
           loadProviders();
         }}

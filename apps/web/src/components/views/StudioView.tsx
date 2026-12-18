@@ -398,6 +398,7 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [fetchStatusMessage, setFetchStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [synthesisStatusMessage, setSynthesisStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [testSendStatusMessage, setTestSendStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Draft picker & deletion state
   const [recentDrafts, setRecentDrafts] = useState<NewsletterItem[]>([]);
@@ -928,15 +929,21 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
     e.preventDefault();
     if (!newsletter || !testRecipient.trim()) return;
     setIsTestSending(true);
+    setTestSendStatusMessage(null);
+    setStatusMessage(null);
     try {
       const res = await client.testSendNewsletter(newsletter.id, testRecipient.trim());
       if (res.success) {
-        setStatusMessage({ type: 'success', text: `Test email sent to ${testRecipient.trim()}!` });
+        const msg = { type: 'success' as const, text: `Test email sent to ${testRecipient.trim()}!` };
+        setTestSendStatusMessage(msg);
+        setStatusMessage(msg);
       } else {
         throw new Error(res.error || 'Test send failed');
       }
     } catch (err) {
-      setStatusMessage({ type: 'error', text: (err as Error).message });
+      const msg = { type: 'error' as const, text: (err as Error).message };
+      setTestSendStatusMessage(msg);
+      setStatusMessage(msg);
     } finally {
       setIsTestSending(false);
     }
@@ -1568,7 +1575,7 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
 
           {/* Test Email Dispatcher */}
           {newsletter && (
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-2.5">
               <form onSubmit={handleTestSend} className="flex gap-2">
                 <input
                   type="email"
@@ -1587,6 +1594,28 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
                   <span>{isTestSending ? 'Sending...' : 'Send Test'}</span>
                 </button>
               </form>
+
+              <p className="text-[11px] text-slate-400">
+                Uses your verified Resend or Mailchimp key (or built-in platform delivery if no custom key is connected). Changing a provider&apos;s From Email resets verification until re-verified in Settings.
+              </p>
+
+              {testSendStatusMessage && (
+                <div
+                  role="alert"
+                  className={`flex items-center gap-2 rounded-xl p-2.5 text-xs ${
+                    testSendStatusMessage.type === 'success'
+                      ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                      : 'border border-rose-500/30 bg-rose-500/10 text-rose-300'
+                  }`}
+                >
+                  {testSendStatusMessage.type === 'success' ? (
+                    <Check className="size-3.5 shrink-0" />
+                  ) : (
+                    <AlertCircle className="size-3.5 shrink-0" />
+                  )}
+                  <span>{testSendStatusMessage.text}</span>
+                </div>
+              )}
             </div>
           )}
         </div>
