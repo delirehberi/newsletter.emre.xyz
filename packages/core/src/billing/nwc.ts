@@ -24,6 +24,21 @@ export interface NwcMakeInvoiceResult {
   amountSats: number;
 }
 
+export interface NwcLookupInvoiceResult {
+  /** True only when the wallet reports the invoice settled and returned its preimage. */
+  settled: boolean;
+  preimage?: string;
+}
+
+/**
+ * The request was published to the relay, but no wallet reply arrived (timeout, or the relay
+ * connection dropped). The wallet may still have acted on it, so for `pay_invoice` the payment
+ * outcome is unknown and must be reconciled (e.g. with `lookup_invoice`) before treating it as failed.
+ */
+export class NwcNoReplyError extends Error {
+  override readonly name = 'NwcNoReplyError';
+}
+
 export interface NwcGetBalanceResult {
   balanceSats: number;
   currency: string;
@@ -172,7 +187,8 @@ function defaultWebSocketFactory(relayUrl: string): NwcWebSocketLike {
 /**
  * Sends a NIP-47 request to the wallet over its relay and resolves with the decrypted response.
  * Subscribes for the wallet's kind 23195 reply (tagged with the request id) before publishing.
- * Rejects on timeout, relay rejection, connection failure, or a wallet error response.
+ * Rejects on timeout, relay rejection, connection failure, or a wallet error response. A timeout or
+ * a connection lost after publishing rejects with `NwcNoReplyError`.
  */
 export async function sendNwcRequest(
   config: NwcConnectionConfig,
@@ -193,6 +209,7 @@ export async function sendNwcRequest(
   return new Promise<NwcResponseEnvelope>((resolve, reject) => {
     let ws: NwcWebSocketLike | null = null;
     let finished = false;
+    let published = false;
 
     const finish = (error: Error | null, response?: NwcResponseEnvelope) => {
       if (finished) return;
@@ -214,9 +231,13 @@ export async function sendNwcRequest(
     };
 
     const timer = setTimeout(
-      () => finish(new Error(`NWC wallet did not respond within ${timeoutMs}ms`)),
+      () => finish(new NwcNoReplyError(`NWC wallet did not respond within ${timeoutMs}ms`)),
       timeoutMs
     );
+    // Once the request is published the wallet may act on it, so a lost connection no longer
+    // means the request failed.
+    const connectionLost = (message: string) =>
+      finish(published ? new NwcNoReplyError(message) : new Error(message));
 
     try {
       ws = factory(validatedRelayUrl);
@@ -233,6 +254,7 @@ export async function sendNwcRequest(
           { kinds: [23195], authors: [config.walletPubkey], '#e': [requestEvent.id] },
         ])
       );
+      published = true;
       ws!.send(JSON.stringify(['EVENT', requestEvent]));
     });
 
@@ -268,10 +290,8 @@ export async function sendNwcRequest(
       );
     });
 
-    ws.addEventListener('error', () => finish(new Error('NWC relay connection error')));
-    ws.addEventListener('close', () =>
-      finish(new Error('NWC relay connection closed before the wallet responded'))
-    );
+    ws.addEventListener('error', () => connectionLost('NWC relay connection error'));
+    ws.addEventListener('close', () => connectionLost('NWC relay connection closed before the wallet responded'));
   });
 }
 
@@ -290,4 +310,31 @@ export async function payInvoiceViaNwc(
     throw new Error('NWC wallet response did not include a payment preimage');
   }
   return { preimage: preimage.toLowerCase() };
+}
+
+/**
+ * Asks the wallet (NIP-47 `lookup_invoice`) whether the invoice with this payment hash was settled.
+ * Used to reconcile a `pay_invoice` whose reply never arrived. The caller must still check the
+ * returned preimage against the payment hash before trusting it.
+ */
+export async function lookupInvoiceViaNwc(
+  config: NwcConnectionConfig,
+  paymentHash: string,
+  options: NwcRequestOptions = {}
+): Promise<NwcLookupInvoiceResult> {
+  const response = await sendNwcRequest(
+    config,
+    { method: 'lookup_invoice', params: { payment_hash: paymentHash } },
+    options
+  );
+  if (response.result_type !== 'lookup_invoice') {
+    throw new Error(`NWC wallet answered lookup_invoice with result_type "${response.result_type}"`);
+  }
+  // NIP-47 marks settlement with `settled_at`; some wallets also report `state: "settled"`.
+  const settled = typeof response.result?.settled_at === 'number' || response.result?.state === 'settled';
+  const preimage = response.result?.preimage;
+  if (!settled || typeof preimage !== 'string' || !preimage) {
+    return { settled: false };
+  }
+  return { settled: true, preimage: preimage.toLowerCase() };
 }

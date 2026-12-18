@@ -55,6 +55,10 @@ export const nwcConfigs = sqliteTable(
     authTag: text('auth_tag').notNull(),
     balanceSats: integer('balance_sats').default(0).notNull(),
     maxBudgetSats: integer('max_budget_sats').default(0).notNull(),
+    /** Unix seconds when the current budget window opened; 0 until the first top-up. */
+    budgetWindowStart: integer('budget_window_start').default(0).notNull(),
+    /** Sats reserved for top-ups in the current window, capped by `maxBudgetSats`. */
+    budgetSpentSats: integer('budget_spent_sats').default(0).notNull(),
     status: text('status', { enum: ['active', 'revoked', 'error'] })
       .default('active')
       .notNull(),
