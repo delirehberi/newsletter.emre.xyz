@@ -198,8 +198,8 @@ describe('Security: provider keys cannot borrow the platform sender (NOS-24)', (
     };
     expect(json.data.isCustomProvider).toBe(true);
     expect(json.data.costBreakdown.emailDeliveryCredits).toBe(0);
-    expect(rows(h.d1, 'SELECT from_email, provider_key_id FROM campaigns')).toEqual([
-      { from_email: 'news@creator.example', provider_key_id: 'key_1' },
+    expect(rows(h.d1, 'SELECT from_email, provider_key_id, delivery_mode FROM campaigns')).toEqual([
+      { from_email: 'news@creator.example', provider_key_id: 'key_1', delivery_mode: 'custom' },
     ]);
   });
 
@@ -295,6 +295,67 @@ describe('Security: provider keys cannot borrow the platform sender (NOS-24)', (
     const allowed = await worker.fetch(signedJsonRequest('/api/providers/key_1', 'DELETE', h.secretKey), h.env, ctx);
     expect(allowed.status).toBe(200);
     expect(providerRows(h.d1)).toEqual([]);
+  });
+
+  it('Security: test-send for a finished custom campaign whose key was deleted never uses the platform binding', async () => {
+    const h = harness();
+    await seedProviderKey(h.d1, h.userId, { provider: 'resend', verified: true });
+    seedCampaign(h.d1, h.userId, { status: 'completed', providerKeyId: 'key_1' });
+
+    const deleted = await worker.fetch(signedJsonRequest('/api/providers/key_1', 'DELETE', h.secretKey), h.env, ctx);
+    expect(deleted.status).toBe(200);
+    expect(rows(h.d1, 'SELECT provider_key_id, delivery_mode FROM campaigns')).toEqual([
+      { provider_key_id: null, delivery_mode: 'custom' },
+    ]);
+
+    const res = await worker.fetch(
+      signedJsonRequest('/api/campaigns/camp_1/test-send', 'POST', h.secretKey, { testEmail: 'victim@example.com' }),
+      h.env,
+      ctx
+    );
+
+    expect(res.status).toBe(404);
+    expect(h.env.EMAIL.send).not.toHaveBeenCalled();
+    expect(balanceOf(h.d1, h.userId)).toBe(STARTING_BALANCE);
+  });
+
+  it('Security: the email consumer fails recipients of a custom campaign whose key was deleted', async () => {
+    const { d1, db } = createSqliteTestDb();
+    const { id: userId } = seedUser(d1);
+    await seedProviderKey(d1, userId, { provider: 'resend', verified: true });
+    seedNewsletter(d1, userId);
+    seedTemplate(d1);
+    const campaignId = seedCampaign(d1, userId, { status: 'processing', providerKeyId: 'key_1' });
+    const batchId = seedBatch(d1, campaignId, { status: 'queued' });
+    const contact = seedContact(d1, userId, { email: 'reader@example.com' });
+    const recipientId = seedRecipient(d1, campaignId, batchId, contact, { status: 'queued' });
+    // Bypass the route guard: ON DELETE SET NULL nulls the campaign's key, as a raw delete would.
+    d1.prepare("DELETE FROM provider_keys WHERE id = 'key_1'").run();
+    const job: EmailJobMessage = {
+      campaignId,
+      batchId,
+      userId,
+      newsletterId: 'nl_1',
+      templateId: 'tpl_1',
+      providerKeyId: null,
+      fromEmail: 'news@creator.example',
+      fromName: 'Creator',
+      subject: 'Issue #1',
+      recipients: [{ recipientId, contactId: contact.id, email: contact.email, timezone: 'UTC' }],
+    };
+    const send = vi.fn();
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const batch = fakeQueueBatch(EMAIL_QUEUE, [job]);
+    await processEmailQueueBatch(batch, db, createTestEnv(db, { EMAIL: { send } }));
+
+    expect(send).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(rows(d1, 'SELECT status, error_message FROM campaign_recipients')).toEqual([
+      { status: 'failed', error_message: 'Provider key unavailable' },
+    ]);
+    expect(batch.messages[0]!.ack).toHaveBeenCalled();
   });
 
   it('Security: the email consumer fails recipients of a campaign whose key lost verification', async () => {

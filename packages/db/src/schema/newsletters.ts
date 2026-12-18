@@ -74,6 +74,12 @@ export const campaigns = sqliteTable(
     providerKeyId: text('provider_key_id').references(() => providerKeys.id, {
       onDelete: 'set null',
     }),
+    // How the campaign was billed at creation: 'custom' paid no delivery credits and must only ever
+    // send through the creator's provider key. Stored separately because provider_key_id can be
+    // nulled by ON DELETE SET NULL, which must never turn into a free platform send.
+    deliveryMode: text('delivery_mode', { enum: ['platform', 'custom'] })
+      .default('platform')
+      .notNull(),
     name: text('name').notNull(),
     subject: text('subject').notNull(),
     fromEmail: text('from_email').notNull(),

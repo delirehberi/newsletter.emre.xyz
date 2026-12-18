@@ -839,6 +839,7 @@ campaignsRouter.post('/', async (c) => {
       newsletterId: body.newsletterId,
       templateId,
       providerKeyId: providerKey?.id ?? null,
+      deliveryMode: isCustomProvider ? 'custom' : 'platform',
       name: body.name,
       subject,
       fromEmail: senderVal.normalizedFromEmail!,
@@ -951,9 +952,13 @@ campaignsRouter.post('/:id/schedule', async (c) => {
     );
   }
 
-  // A campaign with a provider key is billed without delivery credits, so that key must still be
-  // one that sends through the creator's own provider.
-  if (campaign.providerKeyId) {
+  // A custom-delivery campaign is billed without delivery credits, so its key must still exist and
+  // send through the creator's own provider.
+  const isCustomDelivery = campaign.deliveryMode === 'custom';
+  if (isCustomDelivery) {
+    if (!campaign.providerKeyId) {
+      return providerKeyNotFound(c);
+    }
     const pKey = await db.query.providerKeys.findFirst({
       where: and(eq(providerKeys.id, campaign.providerKeyId), eq(providerKeys.userId, user.id)),
     });
@@ -967,7 +972,7 @@ campaignsRouter.post('/:id/schedule', async (c) => {
 
   const costBreakdown = calculateCampaignTotalCost({
     recipientCount: campaign.totalRecipients,
-    isCustomProvider: !!campaign.providerKeyId,
+    isCustomProvider: isCustomDelivery,
   });
   const requiredCredits = costBreakdown.totalCredits;
 
@@ -1104,7 +1109,7 @@ campaignsRouter.post('/:id/cancel', async (c) => {
   }
 
   // Only the request that performed the transition reaches this point, so the refund runs once.
-  const refundCredits = await computeCancellationRefund(db, user.id, id, !!campaign.providerKeyId);
+  const refundCredits = await computeCancellationRefund(db, user.id, id, campaign.deliveryMode === 'custom');
   let remainingCredits: number | undefined;
   if (refundCredits > 0) {
     try {
@@ -1186,7 +1191,13 @@ campaignsRouter.post('/:id/test-send', async (c) => {
   let provider: 'cloudflare_email' | 'resend' | 'mailchimp' = 'cloudflare_email';
   let credentials: Record<string, string> = {};
 
-  if (campaign.providerKeyId) {
+  // A custom-delivery campaign whose key was deleted must not fall back to the platform sender:
+  // its From address was never validated for env.EMAIL.
+  const isCustomDelivery = campaign.deliveryMode === 'custom';
+  if (isCustomDelivery) {
+    if (!campaign.providerKeyId) {
+      return providerKeyNotFound(c);
+    }
     const pKey = await db.query.providerKeys.findFirst({
       where: and(eq(providerKeys.id, campaign.providerKeyId), eq(providerKeys.userId, user.id)),
     });
@@ -1214,7 +1225,7 @@ campaignsRouter.post('/:id/test-send', async (c) => {
   }
 
   // Daily cap for every test send; platform-sender test sends are charged
-  const reservation = await reserveTestSend(db, user.id, !campaign.providerKeyId, campaign.id);
+  const reservation = await reserveTestSend(db, user.id, !isCustomDelivery, campaign.id);
   if (!reservation.ok) {
     return testSendRejected(c, reservation);
   }
