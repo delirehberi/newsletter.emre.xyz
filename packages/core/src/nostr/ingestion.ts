@@ -9,7 +9,7 @@ import { parseProfileEvent, type ParsedProfile } from './parsers/profile';
 import { parseNoteEvent, type ParsedNote } from './parsers/note';
 import { parseArticleEvent, type ParsedArticle } from './parsers/article';
 import { parseVideoEvent, isValidMediaHighlight, type ParsedVideo } from './parsers/video';
-import { parseZapEvent, aggregateZapLeaderboard, type ParsedZap, type ZapLeaderboardEntry } from './parsers/zaps';
+import { verifyZapReceipt, aggregateZapLeaderboard, type ParsedZap, type ZapLeaderboardEntry } from './parsers/zaps';
 import { parseHighlightEvent, type ParsedHighlight } from './parsers/highlight';
 import { parseCalendarEvent, type ParsedCalendarEvent } from './parsers/calendar';
 import { parseLiveStreamEvent, type ParsedLiveStream } from './parsers/livestream';
@@ -64,6 +64,11 @@ export interface IngestionFilterOptions {
   includeAudio?: boolean;
   includePolls?: boolean;
   includeGit?: boolean;
+  /**
+   * LNURL `nostrPubkey` of the author's Lightning address. Zap receipts are only counted when signed
+   * by this key; without it no zap is counted (see `resolveAuthorZapReceiptSigner`).
+   */
+  zapReceiptSignerPubkey?: string;
 }
 
 export function resolveFilterFlags(filter?: IngestionFilterOptions): {
@@ -237,8 +242,11 @@ export function processNostrAuthorEvents(
           break;
         case 9735: {
           if (flags.includeZaps) {
-            const zap = parseZapEvent(event);
-            if (zap.recipientPubkey === authorPubkey) {
+            const zap = verifyZapReceipt(event, {
+              authorPubkey,
+              receiptSignerPubkey: filter?.zapReceiptSignerPubkey,
+            });
+            if (zap) {
               zaps.push(zap);
             }
           }
