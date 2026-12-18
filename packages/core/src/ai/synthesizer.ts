@@ -8,6 +8,7 @@ import type { NostrAuthorActivity } from '../nostr/ingestion';
 import { getModelConfig, type GeminiModelName } from './models';
 import { NewsletterContentSchema, type NewsletterContent } from './schemas';
 import { buildSystemPrompt, buildSynthesisPrompt, type PromptOptions } from './prompts';
+import { filterSourceUrls } from './source-urls';
 
 export interface SynthesisOptions extends PromptOptions {
   modelName?: GeminiModelName;
@@ -111,7 +112,7 @@ export async function synthesizeNewsletter(
   }
 
   return {
-    content: parseResult.data,
+    content: filterSourceUrls(parseResult.data, activity, options.linkProvider),
     modelUsed: modelName,
     tokensUsed: response.usageMetadata?.totalTokenCount,
     generatedAt: Math.floor(Date.now() / 1000),
