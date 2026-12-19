@@ -5,6 +5,7 @@ export interface Bindings {
   DB: D1Database;
   EMAIL_QUEUE: Queue<EmailJobMessage>;
   WEBHOOK_QUEUE: Queue<WebhookJobMessage>;
+  DM_QUEUE: Queue<DmJobMessage>;
   EMAIL?: CloudflareEmailBinding;
   GEMINI_API_KEY?: string;
   APP_SECRET?: string;
@@ -50,6 +51,12 @@ export interface EmailJobMessage {
     name?: string | null;
     timezone: string;
   }>;
+}
+
+/** Publish one prepared DM (a `dm_deliveries` row) to one inbox relay. */
+export interface DmJobMessage {
+  deliveryId: string;
+  relay: string;
 }
 
 export interface WebhookJobMessage {

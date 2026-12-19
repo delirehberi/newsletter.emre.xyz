@@ -1,6 +1,6 @@
 /**
  * Publishes a signed event to Nostr relays over WebSocket (browser or Node 22).
- * Never import from a Cloudflare Worker request path: publishing is done by the creator's client.
+ * Request paths of a Cloudflare Worker must not call this; only the DM queue consumer publishes from the Worker.
  */
 
 import type { SignedNostrEvent } from '../ai/schemas';

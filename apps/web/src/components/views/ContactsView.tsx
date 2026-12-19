@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import type { ContactItem } from '../../lib/api';
+import { DmOptInControl } from '../DmOptInControl';
 import { SubscriptionEmbedModal } from './SubscriptionEmbedModal';
 
 const TIMEZONES = [
@@ -275,6 +276,7 @@ export function ContactsView() {
                           {contact.name || [contact.firstName, contact.lastName].filter(Boolean).join(' ')}
                         </div>
                       )}
+                      <DmOptInControl contact={contact} onChanged={loadContacts} />
                     </td>
                     <td className="px-4 py-3">
                       <div className="inline-flex items-center gap-1 rounded-full bg-slate-950 border border-slate-800 px-2 py-0.5 text-[11px] text-slate-300">

@@ -1,13 +1,14 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { createDb } from '@nostr-newsletter/db';
-import type { Bindings, Variables, ApiResponse, EmailJobMessage, WebhookJobMessage } from './types';
+import type { Bindings, Variables, ApiResponse, EmailJobMessage, WebhookJobMessage, DmJobMessage } from './types';
 
 // Routers
 import { authRouter } from './routes/auth';
 import { nostrRouter } from './routes/nostr';
 import { newslettersRouter } from './routes/newsletters';
 import { templatesRouter } from './routes/templates';
+import { dmRouter } from './routes/dm';
 import { contactsRouter } from './routes/contacts';
 import { campaignsRouter } from './routes/campaigns';
 import { billingRouter } from './routes/billing';
@@ -19,11 +20,13 @@ import { publicRouter } from './routes/public';
 import { runHourlyCampaignDispatcher } from './cron/dispatcher';
 import { processEmailQueueBatch } from './queue/email-consumer';
 import { processWebhookQueueBatch } from './queue/webhook-consumer';
+import { processDmQueueBatch } from './queue/dm-consumer';
 import { sweepExpiredSecurityRows } from './cron/maintenance';
 import { requestIdMiddleware, REQUEST_ID_HEADER } from './middleware/request-id';
 
 const EMAIL_QUEUE_NAME = 'nostr-newsletter-email-queue';
 const WEBHOOK_QUEUE_NAME = 'nostr-newsletter-webhook-queue';
+const DM_QUEUE_NAME = 'nostr-newsletter-dm-queue';
 
 export * from './types';
 
@@ -86,6 +89,7 @@ app.route('/api/nostr', nostrRouter);
 app.route('/api/newsletters', newslettersRouter);
 app.route('/api/templates', templatesRouter);
 app.route('/api/contacts', contactsRouter);
+app.route('/api/dm', dmRouter);
 app.route('/api/campaigns', campaignsRouter);
 app.route('/api/billing', billingRouter);
 app.route('/api/providers', providersRouter);
@@ -151,6 +155,8 @@ export default {
       await processEmailQueueBatch(batch as MessageBatch<EmailJobMessage>, db, env);
     } else if (batch.queue === WEBHOOK_QUEUE_NAME) {
       await processWebhookQueueBatch(batch as MessageBatch<WebhookJobMessage>, db, env);
+    } else if (batch.queue === DM_QUEUE_NAME) {
+      await processDmQueueBatch(batch as MessageBatch<DmJobMessage>, db, env);
     } else {
       console.error(`[Queue] Unknown queue received: ${batch.queue}`);
       batch.retryAll();
