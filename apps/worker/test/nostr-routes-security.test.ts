@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fetchEventsFromRelays } from '@nostr-newsletter/core';
+import {
+  fetchEventsFromRelays,
+  finalizeEvent,
+  generateSecretKey,
+  getPublicKey,
+  MAX_SYNTHESIS_EVENTS,
+  MAX_SYNTHESIS_CONTENT_CHARS,
+} from '@nostr-newsletter/core';
 import worker from '../src/index';
 import {
   MAX_RELAYS_PER_REQUEST,
@@ -36,6 +43,16 @@ function pubkeyHex(i: number): string {
   return i.toString(16).padStart(64, '0');
 }
 
+function signEvent(
+  secretKey: Uint8Array,
+  kind: number,
+  content: string,
+  tags: string[][] = [],
+  createdAt = Math.floor(Date.now() / 1000) - 60
+) {
+  return finalizeEvent({ kind, content, tags, created_at: createdAt }, secretKey);
+}
+
 describe('Security: SSRF relay validation on /api/nostr routes (T32)', () => {
   beforeEach(() => {
     mockedFetch.mockReset();
@@ -64,20 +81,13 @@ describe('Security: SSRF relay validation on /api/nostr routes (T32)', () => {
     const h = createRouteHarness();
     const publicRelays = Array.from({ length: MAX_DISCOVERED_RELAYS + 5 }, (_, i) => `wss://outbox${i}.example.com`);
     mockedFetch.mockResolvedValueOnce([
-      {
-        id: 'a'.repeat(64),
-        pubkey: h.pubkey,
-        sig: 'b'.repeat(128),
-        kind: 10002,
-        created_at: 1_760_000_000,
-        content: '',
-        tags: [
-          ['r', 'wss://127.0.0.1:4848', 'write'],
-          ['r', 'ws://insecure.example.com', 'write'],
-          ['r', 'wss://metadata.internal', 'write'],
-          ...publicRelays.map((url) => ['r', url, 'write']),
-        ],
-      },
+      signEvent(h.secretKey, 10002, '', [
+        ['r', 'wss://127.0.0.1:4848', 'write'],
+        ['r', 'ws://insecure.example.com', 'write'],
+        ['r', 'wss://metadata.internal', 'write'],
+        ['r', 'ftp://unsupported.example.com', 'write'],
+        ...publicRelays.map((url) => ['r', url, 'write']),
+      ]),
     ]);
 
     const res = await post(h, '/api/nostr/fetch-activity', { contentTypes: ['notes'] });
@@ -89,22 +99,49 @@ describe('Security: SSRF relay validation on /api/nostr routes (T32)', () => {
 
   it('SSRF: ignores kind 10002 lists published by pubkeys that were not requested', async () => {
     const h = createRouteHarness();
+    const strangerKey = generateSecretKey();
     mockedFetch.mockResolvedValueOnce([
-      {
-        id: 'c'.repeat(64),
-        pubkey: pubkeyHex(7),
-        sig: 'd'.repeat(128),
-        kind: 10002,
-        created_at: 1_760_000_000,
-        content: '',
-        tags: [['r', 'wss://attacker-chosen.example.com', 'write']],
-      },
+      signEvent(strangerKey, 10002, '', [['r', 'wss://attacker-chosen.example.com', 'write']]),
     ]);
 
     const res = await post(h, '/api/nostr/fetch-activity', { contentTypes: ['notes'] });
 
     expect(res.status).toBe(200);
     expect(mockedFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('SSRF: ignores forged kind 10002 lists and uses only the newest verified author relay list', async () => {
+    const h = createRouteHarness();
+    const now = Math.floor(Date.now() / 1000);
+    const olderValid = signEvent(h.secretKey, 10002, '', [['r', 'wss://old.example.com', 'write']], now - 200);
+    const newerValid = signEvent(h.secretKey, 10002, '', [['r', 'wss://new.example.com', 'write']], now - 100);
+    const forgedNewest = {
+      ...signEvent(h.secretKey, 10002, '', [['r', 'wss://forged.example.com', 'write']], now - 10),
+      sig: '0'.repeat(128),
+    };
+    mockedFetch.mockResolvedValueOnce([olderValid, forgedNewest, newerValid]);
+
+    const res = await post(h, '/api/nostr/fetch-activity', { contentTypes: ['notes'] });
+
+    expect(res.status).toBe(200);
+    expect(mockedFetch).toHaveBeenCalledTimes(2);
+    expect(mockedFetch.mock.calls[1]?.[0]).toEqual(['wss://new.example.com']);
+  });
+
+  it('Security: /resolve-relays ignores forged and third-party kind 10002 events and uses newest verified list', async () => {
+    const h = createRouteHarness();
+    const strangerKey = generateSecretKey();
+    const now = Math.floor(Date.now() / 1000);
+    const olderValid = signEvent(h.secretKey, 10002, '', [['r', 'wss://old.example.com', 'write']], now - 200);
+    const newerValid = signEvent(h.secretKey, 10002, '', [['r', 'wss://fresh.example.com', 'write']], now - 100);
+    const strangerValid = signEvent(strangerKey, 10002, '', [['r', 'wss://stranger.example.com', 'write']], now - 50);
+    const forged = { ...newerValid, created_at: now - 10, tags: [['r', 'wss://evil.example.com', 'write']] };
+    mockedFetch.mockResolvedValueOnce([forged, strangerValid, olderValid, newerValid]);
+
+    const res = await post(h, '/api/nostr/resolve-relays', { pubkey: h.pubkey });
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { data: { writeRelays: string[] } };
+    expect(json.data.writeRelays).toEqual(['wss://fresh.example.com']);
   });
 });
 
@@ -145,15 +182,87 @@ describe('Security: request bounds on /api/nostr/fetch-activity (T32)', () => {
     await expect400(await post(h, '/api/nostr/fetch-activity', { since: 'yesterday' }), /since must be/);
   });
 
-  it('Security: applies the maximum window as the default since', async () => {
+  it('Security: applies the maximum window as the default since and sets per-filter limits', async () => {
     const h = createRouteHarness();
     const until = Math.floor(Date.now() / 1000) - 60;
 
-    const res = await post(h, '/api/nostr/fetch-activity', { until, contentTypes: ['notes'] });
+    const res = await post(h, '/api/nostr/fetch-activity', { until, contentTypes: ['notes', 'zaps'] });
 
     expect(res.status).toBe(200);
-    const filters = mockedFetch.mock.calls[0]?.[1] as Array<{ since?: number; until?: number }>;
-    expect(filters[0]).toMatchObject({ since: until - MAX_FETCH_WINDOW_DAYS * DAY, until });
+    const filters = mockedFetch.mock.calls[0]?.[1] as Array<{ since?: number; until?: number; limit?: number }>;
+    expect(filters).toHaveLength(3);
+    expect(filters[0]).toMatchObject({
+      since: until - MAX_FETCH_WINDOW_DAYS * DAY,
+      until,
+      limit: MAX_SYNTHESIS_EVENTS,
+    });
+    expect(filters[1]).toMatchObject({ kinds: [0, 10002], limit: MAX_SYNTHESIS_EVENTS });
+    expect(filters[2]).toMatchObject({
+      kinds: [9735],
+      since: until - MAX_FETCH_WINDOW_DAYS * DAY,
+      until,
+      limit: MAX_SYNTHESIS_EVENTS,
+    });
+  });
+
+  it('Security: /fetch-activity drops forged, unrelated, and oversized relay events and enforces char budget', async () => {
+    const h = createRouteHarness();
+    const strangerKey = generateSecretKey();
+    const zapSignerKey = generateSecretKey();
+    const now = Math.floor(Date.now() / 1000) - 60;
+
+    const validNote = signEvent(h.secretKey, 1, 'Legitimate note', [], now);
+    const tamperedNote = { ...signEvent(h.secretKey, 1, 'Original', [], now + 1), content: 'Tampered' };
+    const strangerNote = signEvent(strangerKey, 1, 'Unrelated author note', [], now + 2);
+    const wrongRecipientZap = signEvent(zapSignerKey, 9735, '', [['p', getPublicKey(strangerKey)]], now + 3);
+    const oversizedNote = signEvent(h.secretKey, 1, 'x'.repeat(MAX_SYNTHESIS_CONTENT_CHARS + 1), [], now + 4);
+
+    mockedFetch.mockResolvedValueOnce([tamperedNote, strangerNote, wrongRecipientZap, oversizedNote, validNote]);
+
+    const res = await post(h, '/api/nostr/fetch-activity', { contentTypes: ['notes', 'zaps'] });
+
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { data: { events: Array<{ id: string }>; totalEvents: number } };
+    expect(json.data.totalEvents).toBe(1);
+    expect(json.data.events.map((e) => e.id)).toEqual([validNote.id]);
+  });
+
+  it('Security: /fetch-activity caps high-volume relay batches to MAX_SYNTHESIS_EVENTS newest first', async () => {
+    const h = createRouteHarness();
+    const baseTime = Math.floor(Date.now() / 1000) - 2_000;
+    const total = MAX_SYNTHESIS_EVENTS + 25;
+    const allNotes = Array.from({ length: total }, (_, i) =>
+      signEvent(h.secretKey, 1, `note-${i}`, [], baseTime + i)
+    );
+    mockedFetch.mockResolvedValueOnce(allNotes);
+
+    const res = await post(h, '/api/nostr/fetch-activity', { contentTypes: ['notes'] });
+
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { data: { events: Array<{ id: string; created_at: number }>; totalEvents: number } };
+    expect(json.data.totalEvents).toBe(MAX_SYNTHESIS_EVENTS);
+    expect(json.data.events[0]?.id).toBe(allNotes[total - 1]?.id);
+    expect(json.data.events[MAX_SYNTHESIS_EVENTS - 1]?.id).toBe(allNotes[25]?.id);
+  }, 30_000);
+
+  it('Security: /fetch-activity verifies client-supplied events without clipping all-time batches by default window', async () => {
+    const h = createRouteHarness();
+    const strangerKey = generateSecretKey();
+    const olderVerified = signEvent(h.secretKey, 1, 'Archive note from 2023', [], 1_700_000_000);
+    const forgedClient = { ...signEvent(h.secretKey, 1, 'Fake', [], 1_700_000_001), content: 'Edited' };
+    const strangerClient = signEvent(strangerKey, 1, 'Stranger note', [], 1_700_000_002);
+
+    const res = await post(h, '/api/nostr/fetch-activity', {
+      pubkey: h.pubkey,
+      events: [olderVerified, forgedClient, strangerClient],
+      contentTypes: ['notes'],
+    });
+
+    expect(res.status).toBe(200);
+    expect(mockedFetch).not.toHaveBeenCalled();
+    const json = (await res.json()) as { data: { events: Array<{ id: string }>; stats: { totalNotes: number } } };
+    expect(json.data.events.map((e) => e.id)).toEqual([olderVerified.id]);
+    expect(json.data.stats.totalNotes).toBe(1);
   });
 });
 
