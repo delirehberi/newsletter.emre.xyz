@@ -115,6 +115,7 @@ describe('Security: public subscribe input handling (T17)', () => {
         iv: 'x',
         auth_tag: 'x',
         is_default: isDefault,
+        verified: 1,
         created_at: createdAt,
         updated_at: createdAt,
       });

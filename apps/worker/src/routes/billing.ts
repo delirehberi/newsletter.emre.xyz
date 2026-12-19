@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { getDomain } from 'tldts';
 import { nip98AuthMiddleware } from '../middleware/auth';
 import {
   creditLedger,
@@ -7,6 +8,7 @@ import {
   nwcConfigs,
   nostrProfiles,
   starterCreditGrants,
+  users,
   eq,
   and,
   or,
@@ -14,6 +16,7 @@ import {
   gte,
   like,
   count,
+  sql,
 } from '@nostr-newsletter/db';
 import type { LightningInvoice } from '@nostr-newsletter/db';
 import {
@@ -22,15 +25,15 @@ import {
   resolveCreditPurchase,
   verifyPreimage,
   checkLud21Settlement,
-  payInvoiceViaNwc,
   parseNip05Identifier,
   verifyNip05,
   STARTER_CREDITS,
   validateRelayUrl,
 } from '@nostr-newsletter/core';
-import { encryptWithAppSecret, decryptWithAppSecret } from '../middleware/encryption';
+import { encryptWithAppSecret } from '../middleware/encryption';
 import { createCreditInvoice, settleInvoice } from '../billing/invoices';
 import { creditCredits } from '../billing/ledger';
+import { runNwcTopup } from '../billing/nwc-topup';
 import {
   consumeRateLimit,
   rateLimitedResponse,
@@ -43,9 +46,16 @@ export const billingRouter = new Hono<{ Bindings: Bindings; Variables: Variables
 billingRouter.use('*', nip98AuthMiddleware);
 
 const DEFAULT_NWC_MAX_BUDGET_SATS = 100_000;
-/** Successful starter credit claims allowed per NIP-05 domain per day (one domain can mint many names). */
-const STARTER_CLAIMS_PER_DOMAIN_PER_DAY = 20;
+/** Successful starter credit claims allowed per registrable NIP-05 domain (eTLD+1, subdomains included) per day. */
+export const STARTER_CLAIMS_PER_DOMAIN_PER_DAY = 20;
+const SECONDS_PER_DAY = 86_400;
 const MAX_NWC_BUDGET_SATS = 10_000_000;
+const NWC_TOPUP_FAILURES = {
+  over_budget: { httpStatus: 400, error: 'Top-up exceeds the remaining NWC wallet budget for the current 30-day window' },
+  invoice_failed: { httpStatus: 502, error: 'Invoice generation failed. Please try again later.' },
+  payment_failed: { httpStatus: 402, error: 'Wallet payment was not completed. No credits were added.' },
+  invalid_proof: { httpStatus: 402, error: 'Wallet payment proof is invalid. No credits were added.' },
+} as const;
 
 function lightningTopUpDescription(invoice: Pick<LightningInvoice, 'amountSats' | 'creditsAwarded'>): string {
   return `Lightning Top-Up (${invoice.amountSats} sats -> ${invoice.creditsAwarded} credits)`;
@@ -453,20 +463,32 @@ billingRouter.post('/starter-credits/claim', async (c) => {
     return rateLimitedResponse(c, attempts, 'Too many claim attempts. Please try again later.');
   }
 
-  const now = Math.floor(Date.now() / 1000);
-  const [domainGrants] = await db
-    .select({ total: count() })
-    .from(starterCreditGrants)
-    .where(and(like(starterCreditGrants.nip05, `%@${identifier.domain}`), gte(starterCreditGrants.grantedAt, now - 86_400)));
-  if ((domainGrants?.total ?? 0) >= STARTER_CLAIMS_PER_DOMAIN_PER_DAY) {
-    return c.json<ApiResponse>(
+  // The cap counts the registrable domain and every subdomain under it, so wildcard DNS
+  // (x1.evil.com, x2.evil.com, ...) shares evil.com's cap. Only ICANN suffixes count as public
+  // (tldts' default): private suffixes such as github.io or duckdns.org hand out subdomains for
+  // free, so they share one cap too. A host that is itself a public suffix caps on its own.
+  const capDomain = getDomain(identifier.domain) ?? identifier.domain;
+  const domainCapReached = () =>
+    c.json<ApiResponse>(
       {
         success: false,
-        error: `Starter credits for ${identifier.domain} identifiers are temporarily unavailable. Please try again tomorrow.`,
+        error: `Starter credits for ${capDomain} identifiers are temporarily unavailable. Please try again tomorrow.`,
         timestamp: Date.now(),
       },
       429
     );
+
+  const now = Math.floor(Date.now() / 1000);
+  // nip05 is "name@host" and hosts only hold [a-z0-9.-], so these suffix patterns need no LIKE escaping.
+  const domainGrantsToday = and(
+    or(like(starterCreditGrants.nip05, `%@${capDomain}`), like(starterCreditGrants.nip05, `%.${capDomain}`)),
+    gte(starterCreditGrants.grantedAt, now - SECONDS_PER_DAY)
+  );
+
+  // Fail fast before the outbound NIP-05 lookup; the conditional insert below is what enforces the cap.
+  const [domainGrants] = await db.select({ total: count() }).from(starterCreditGrants).where(domainGrantsToday);
+  if ((domainGrants?.total ?? 0) >= STARTER_CLAIMS_PER_DOMAIN_PER_DAY) {
+    return domainCapReached();
   }
 
   const verification = await verifyNip05(identifier.normalized, user.pubkey);
@@ -474,22 +496,40 @@ billingRouter.post('/starter-credits/claim', async (c) => {
     return c.json<ApiResponse>({ success: false, error: verification.error, timestamp: Date.now() }, 400);
   }
 
-  // The unique indexes on user_id and nip05 make the grant row the single source of truth:
-  // concurrent or repeated claims for the same account or identifier fail here.
+  // One INSERT ... SELECT counts the domain's grants and writes the new one, so concurrent claims
+  // cannot all pass the cap: SQLite runs the statement atomically and D1 serializes writes.
+  // The unique indexes on user_id and nip05 reject repeated claims for the same account or identifier.
   const grantId = crypto.randomUUID();
+  let granted: Array<{ id: string }>;
   try {
-    await db.insert(starterCreditGrants).values({
-      id: grantId,
-      userId: user.id,
-      nip05: identifier.normalized,
-      credits: STARTER_CREDITS,
-      grantedAt: now,
-    });
+    granted = await db
+      .insert(starterCreditGrants)
+      .select((qb) =>
+        qb
+          .select({
+            id: sql<string>`${grantId}`.as('id'),
+            userId: users.id,
+            nip05: sql<string>`${identifier.normalized}`.as('nip05'),
+            credits: sql<number>`${STARTER_CREDITS}`.as('credits'),
+            grantedAt: sql<number>`${now}`.as('granted_at'),
+          })
+          .from(users)
+          .where(
+            and(
+              eq(users.id, user.id),
+              sql`(select count(*) from ${starterCreditGrants} where ${domainGrantsToday}) < ${STARTER_CLAIMS_PER_DOMAIN_PER_DAY}`
+            )
+          )
+      )
+      .returning({ id: starterCreditGrants.id });
   } catch (error) {
     if (/UNIQUE constraint failed/i.test((error as Error).message)) {
       return alreadyClaimed();
     }
     throw error;
+  }
+  if (granted.length === 0) {
+    return domainCapReached();
   }
 
   let newBalance: number;
@@ -614,6 +654,7 @@ billingRouter.post('/nwc/connect', async (c) => {
  * POST /api/billing/nwc/topup
  * Buys credits by paying a platform invoice from the creator's connected NWC wallet.
  * Credits are awarded only after the wallet returns a preimage matching the invoice payment hash.
+ * Each top-up first reserves its sats against the wallet's 30-day budget (`runNwcTopup`).
  */
 billingRouter.post('/nwc/topup', async (c) => {
   const user = c.get('user')!;
@@ -668,83 +709,43 @@ billingRouter.post('/nwc/topup', async (c) => {
     );
   }
 
-  if (purchase.priceSats > nwcConfig.maxBudgetSats) {
-    return c.json<ApiResponse>(
-      {
-        success: false,
-        error: `Top-up of ${purchase.priceSats} sats exceeds the wallet budget of ${nwcConfig.maxBudgetSats} sats`,
-        timestamp: Date.now(),
-      },
-      400
-    );
-  }
-
-  let invoice;
-  try {
-    invoice = await createCreditInvoice(db, user.id, purchase.credits, purchase.priceSats);
-  } catch (error) {
-    console.error('[Billing] NWC top-up invoice generation failed:', (error as Error).message);
-    return c.json<ApiResponse>(
-      {
-        success: false,
-        error: 'Invoice generation failed. Please try again later.',
-        timestamp: Date.now(),
-      },
-      502
-    );
-  }
-
-  let preimage: string;
-  try {
-    const secret = await decryptWithAppSecret(nwcConfig.encryptedSecret, c.env.APP_SECRET, c.env.ENVIRONMENT);
-    const payment = await payInvoiceViaNwc(
-      { walletPubkey: nwcConfig.walletPubkey, relayUrl: relayCheck.url, secret },
-      invoice.paymentRequest,
-      { allowInsecureRelay }
-    );
-    preimage = payment.preimage;
-  } catch (error) {
-    console.error('[Billing] NWC payment failed:', (error as Error).message);
-    return c.json<ApiResponse>(
-      {
-        success: false,
-        error: 'Wallet payment was not completed. No credits were added.',
-        data: { invoiceId: invoice.invoiceId },
-        timestamp: Date.now(),
-      },
-      402
-    );
-  }
-
-  if (!(await verifyPreimage(preimage, invoice.paymentHash))) {
-    console.error(`[Billing] NWC wallet returned a preimage that does not match invoice ${invoice.invoiceId}`);
-    return c.json<ApiResponse>(
-      {
-        success: false,
-        error: 'Wallet payment proof is invalid. No credits were added.',
-        data: { invoiceId: invoice.invoiceId },
-        timestamp: Date.now(),
-      },
-      402
-    );
-  }
-
-  const result = await settleInvoice(
-    db,
-    { id: invoice.invoiceId, userId: user.id, amountSats: invoice.amountSats, creditsAwarded: invoice.credits },
-    preimage,
-    `NWC Top-Up (${invoice.amountSats} sats -> ${invoice.credits} credits)`
-  );
-
-  return c.json<ApiResponse<{ success: boolean; newBalance: number; creditsAwarded: number }>>({
-    success: true,
-    data: {
-      success: true,
-      newBalance: result.newBalance,
-      creditsAwarded: result.settled ? invoice.credits : 0,
-    },
-    timestamp: Date.now(),
+  const result = await runNwcTopup(db, {
+    userId: user.id,
+    config: nwcConfig,
+    relayUrl: relayCheck.url,
+    purchase,
+    appSecret: c.env.APP_SECRET,
+    environment: c.env.ENVIRONMENT,
   });
+
+  if (result.status === 'settled') {
+    return c.json<ApiResponse<{ success: boolean; newBalance: number; creditsAwarded: number }>>({
+      success: true,
+      data: { success: true, newBalance: result.newBalance, creditsAwarded: result.creditsAwarded },
+      timestamp: Date.now(),
+    });
+  }
+  if (result.status === 'unconfirmed') {
+    return c.json<ApiResponse>(
+      {
+        success: true,
+        message: 'Your wallet did not confirm the payment in time. Check the invoice status shortly.',
+        data: { status: 'pending', invoiceId: result.invoiceId },
+        timestamp: Date.now(),
+      },
+      202
+    );
+  }
+  const failure = NWC_TOPUP_FAILURES[result.status];
+  return c.json<ApiResponse>(
+    {
+      success: false,
+      error: failure.error,
+      data: 'invoiceId' in result ? { invoiceId: result.invoiceId } : undefined,
+      timestamp: Date.now(),
+    },
+    failure.httpStatus
+  );
 });
 
 /**

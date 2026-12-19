@@ -1,5 +1,5 @@
 import { creditLedger, creditTransactions, eq, and, gte, sql } from '@nostr-newsletter/db';
-import type { Database, CreditTransaction } from '@nostr-newsletter/db';
+import type { Database, CreditTransaction, SQL } from '@nostr-newsletter/db';
 
 export type CreditTransactionType = CreditTransaction['type'];
 
@@ -94,23 +94,27 @@ export async function debitCredits(
 }
 
 /**
- * Atomically adds credits to a creator's balance and records the transaction.
- *
- * Creates the ledger row when missing, increments the balance in SQL (never from a value read
- * earlier), and logs the resulting balance, all in one D1 batch.
+ * Builds the statements that add credits to a creator's balance and record the transaction:
+ * create the ledger row when missing, increment the balance in SQL (never from a value read
+ * earlier), and log the resulting balance.
  * - `purchase` also increases `totalPurchased`.
  * - `refund` reverses an earlier debit, so it decreases `totalConsumed`.
  * - `bonus` changes only the balance.
+ *
+ * The balance update and the log row also require `guard`, so a caller can batch them after its
+ * own writes and make the credit conditional on those writes having happened.
  */
-export async function creditCredits(
+export function creditStatements(
   db: Database,
   userId: string,
   entry: LedgerEntry,
   kind: CreditKind,
-  now: number = Math.floor(Date.now() / 1000)
-): Promise<number> {
+  now: number,
+  guard?: SQL
+) {
   assertPositiveCredits(entry.amount);
   const amount = entry.amount;
+  const target = and(eq(creditLedger.userId, userId), guard);
 
   const ensureLedger = db
     .insert(creditLedger)
@@ -136,7 +140,7 @@ export async function creditCredits(
           : sql`${creditLedger.totalConsumed}`,
       updatedAt: now,
     })
-    .where(eq(creditLedger.userId, userId))
+    .where(target)
     .returning({ balanceCredits: creditLedger.balanceCredits });
 
   const logRow = db.insert(creditTransactions).select((qb) =>
@@ -152,11 +156,25 @@ export async function creditCredits(
         createdAt: sql<number>`${now}`.as('created_at'),
       })
       .from(creditLedger)
-      .where(eq(creditLedger.userId, userId))
+      .where(target)
   );
 
-  const results = await db.batch([ensureLedger, credit, logRow]);
-  const updated = results[1] as Array<{ balanceCredits: number }>;
+  return [ensureLedger, credit, logRow] as const;
+}
+
+/**
+ * Atomically adds credits to a creator's balance and records the transaction, all in one D1
+ * batch. See `creditStatements` for how each kind counts toward the lifetime totals.
+ */
+export async function creditCredits(
+  db: Database,
+  userId: string,
+  entry: LedgerEntry,
+  kind: CreditKind,
+  now: number = Math.floor(Date.now() / 1000)
+): Promise<number> {
+  const results = await db.batch(creditStatements(db, userId, entry, kind, now));
+  const updated = results[1];
   if (!updated[0]) {
     throw new Error(`Credit ledger for user ${userId} could not be updated`);
   }

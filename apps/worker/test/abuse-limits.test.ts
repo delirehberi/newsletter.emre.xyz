@@ -3,9 +3,10 @@ import { STARTER_CREDITS, TURNSTILE_SITEVERIFY_URL } from '@nostr-newsletter/cor
 import worker from '../src/index';
 import { TEST_SEND_LIMIT_PER_CREATOR, SUBSCRIBE_LIMIT_PER_IP } from '../src/middleware/rate-limit';
 import { SUBSCRIBE_LIMIT_PER_IP_PER_CREATOR } from '../src/routes/public';
+import { STARTER_CLAIMS_PER_DOMAIN_PER_DAY } from '../src/routes/billing';
 import { signedJsonRequest, createTestIdentity } from './helpers/mock-env';
 import { createRouteHarness } from './helpers/route-harness';
-import { balanceOf, rows, insertRow, seedNewsletter, seedContact, seedUnsubscribe } from './helpers/sqlite-d1';
+import { balanceOf, rows, insertRow, seedNewsletter, seedContact, seedUnsubscribe, seedUser } from './helpers/sqlite-d1';
 
 function subscribeRequest(body: Record<string, unknown>, ip = '203.0.113.7') {
   return new Request('http://localhost/api/public/subscribe', {
@@ -293,6 +294,95 @@ describe('Security: starter credits require a verified NIP-05 (T12)', () => {
     const res = await claim(h.secretKey, h.env, 'alice@metadata.google.internal');
     expect(res.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  /** Records one grant made today to another account for each host, e.g. `user3@hosts[3]`. */
+  function seedGrantsToday(h: ReturnType<typeof createRouteHarness>, hosts: string[]) {
+    const now = Math.floor(Date.now() / 1000);
+    hosts.forEach((host, i) => {
+      const { id } = seedUser(h.d1, { id: `farm_${i}_${host}`, pubkey: `${i}:${host}` });
+      insertRow(h.d1, 'starter_credit_grants', {
+        id: `grant_${i}_${host}`,
+        user_id: id,
+        nip05: `user${i}@${host}`,
+        credits: STARTER_CREDITS,
+        granted_at: now,
+      });
+    });
+  }
+
+  /** `total` distinct hosts built by `host(i)`. */
+  function hostsOf(total: number, host: (i: number) => string): string[] {
+    return Array.from({ length: total }, (_, i) => host(i));
+  }
+
+  it('Security: concurrent claims cannot push a domain past its daily cap', async () => {
+    const h = createRouteHarness();
+    seedGrantsToday(h, hostsOf(STARTER_CLAIMS_PER_DOMAIN_PER_DAY - 1, () => 'example.com'));
+    const racers = [createTestIdentity('racer_a'), createTestIdentity('racer_b')];
+    const pubkeys: Record<string, string> = { racer0: racers[0]!.pubkey, racer1: racers[1]!.pubkey };
+
+    // Hold every NIP-05 lookup until both claims have passed the cap pre-check, so they race on the insert.
+    let releaseLookups!: () => void;
+    const allClaimsPending = new Promise<void>((resolve) => (releaseLookups = resolve));
+    let lookups = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const name = new URL(String(input)).searchParams.get('name')!;
+        lookups += 1;
+        if (lookups === racers.length) releaseLookups();
+        await allClaimsPending;
+        return new Response(JSON.stringify({ names: { [name]: pubkeys[name] } }), { status: 200 });
+      })
+    );
+
+    const responses = await Promise.all(
+      racers.map((racer, i) => claim(racer.secretKey, h.env, `racer${i}@node${i}.example.com`))
+    );
+
+    expect(responses.map((res) => res.status).sort()).toEqual([200, 429]);
+    expect(rows(h.d1, 'SELECT id FROM starter_credit_grants')).toHaveLength(STARTER_CLAIMS_PER_DOMAIN_PER_DAY);
+  });
+
+  it('Security: rotating subdomains cannot exceed the registrable domain daily cap', async () => {
+    const h = createRouteHarness();
+    seedGrantsToday(
+      h,
+      hostsOf(STARTER_CLAIMS_PER_DOMAIN_PER_DAY, (i) => (i % 2 === 0 ? `x${i}.evil.com` : `a.b${i}.evil.com`))
+    );
+    const fetchMock = stubNip05({ alice: h.pubkey, _: h.pubkey });
+
+    for (const nip05 of ['alice@x999.evil.com', 'alice@deep.x999.evil.com', 'evil.com']) {
+      const res = await claim(h.secretKey, h.env, nip05);
+      expect(res.status).toBe(429);
+      expect(((await res.json()) as any).error).toContain('evil.com');
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(balanceOf(h.d1, h.userId)).toBe(0);
+    expect(rows(h.d1, 'SELECT id FROM starter_credit_grants WHERE user_id = ?', h.userId)).toHaveLength(0);
+  });
+
+  it('Security: a full domain cap does not block other registrable domains', async () => {
+    const h = createRouteHarness();
+    seedGrantsToday(h, [
+      ...hostsOf(STARTER_CLAIMS_PER_DOMAIN_PER_DAY, (i) => `x${i}.evil.com`),
+      // Distinct registrable domains under one multi-label public suffix do not share a cap.
+      ...hostsOf(STARTER_CLAIMS_PER_DOMAIN_PER_DAY, (i) => `shop${i}.co.uk`),
+    ]);
+    stubNip05({ alice: h.pubkey });
+    expect((await claim(h.secretKey, h.env, 'alice@notevil.com')).status).toBe(200);
+
+    const second = createTestIdentity('second');
+    stubNip05({ alice: second.pubkey });
+    expect((await claim(second.secretKey, h.env, 'alice@bakery.co.uk')).status).toBe(200);
+  });
+
+  it('Security: free-subdomain hosts under a private suffix (github.io) share one cap', async () => {
+    const h = createRouteHarness();
+    seedGrantsToday(h, hostsOf(STARTER_CLAIMS_PER_DOMAIN_PER_DAY, (i) => `user${i}.github.io`));
+    stubNip05({ alice: h.pubkey });
+    expect((await claim(h.secretKey, h.env, 'alice@mine.github.io')).status).toBe(429);
   });
 
   it('uses the NIP-05 from the synced profile when none is given', async () => {

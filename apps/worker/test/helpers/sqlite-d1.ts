@@ -275,7 +275,14 @@ export function seedTemplate(d1: SqliteD1, id = 'tpl_1') {
 export function seedCampaign(
   d1: SqliteD1,
   userId: string,
-  overrides: Partial<{ id: string; status: string; providerKeyId: string | null; newsletterId: string; templateId: string }> = {}
+  overrides: Partial<{
+    id: string;
+    status: string;
+    providerKeyId: string | null;
+    deliveryMode: 'platform' | 'custom';
+    newsletterId: string;
+    templateId: string;
+  }> = {}
 ) {
   const id = overrides.id ?? 'camp_1';
   insertRow(d1, 'campaigns', {
@@ -284,6 +291,8 @@ export function seedCampaign(
     newsletter_id: overrides.newsletterId ?? 'nl_1',
     template_id: overrides.templateId ?? 'tpl_1',
     provider_key_id: overrides.providerKeyId ?? null,
+    // Campaign creation stores 'custom' exactly when it resolved a provider key.
+    delivery_mode: overrides.deliveryMode ?? (overrides.providerKeyId ? 'custom' : 'platform'),
     name: 'Campaign',
     subject: 'Issue #1',
     from_email: 'creator@mail.example.com',

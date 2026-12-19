@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `credit_transactions_purchase_reference_unique_idx` ON `credit_transactions` (`reference_id`,`type`) WHERE "credit_transactions"."type" = 'purchase';

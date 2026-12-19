@@ -28,6 +28,7 @@ import {
   calculateCampaignTotalCost,
   calculateEmailDeliveryCost,
   createEmailDriver,
+  isSendableProviderKey,
   validateSenderIdentity,
   resolveBuiltinSenderAddress,
   evaluatePlatformSender,
@@ -72,6 +73,21 @@ function providerKeyNotFound(c: Context<{ Bindings: Bindings; Variables: Variabl
       timestamp: Date.now(),
     },
     404
+  );
+}
+
+/**
+ * A provider key that is not an allow-listed, verified external provider must never send: legacy
+ * `cloudflare_email` rows would use the platform binding while billed as custom.
+ */
+function providerKeyNotSendable(c: Context<{ Bindings: Bindings; Variables: Variables }>) {
+  return c.json<ApiResponse>(
+    {
+      success: false,
+      error: 'Your email provider is not verified. Verify it (or reconnect it) before sending with it.',
+      timestamp: Date.now(),
+    },
+    400
   );
 }
 
@@ -306,6 +322,11 @@ export function computeBatchDispatchTimeUtc(schedule: ScheduleInput, timezone: s
  * (credit transactions referencing the campaign) minus what the recipients already attempted cost.
  * The platform fee is kept once any recipient was attempted; earlier refunds are subtracted, so a
  * repeated calculation never refunds twice.
+ *
+ * Attempts come from the campaign's send-time counters, because deleting a contact cascades to its
+ * `campaign_recipients` rows and would otherwise make mail that was already sent look unsent. The
+ * live row count still acts as a floor: the email consumer writes recipient outcomes and the
+ * counters in separate statements, so a worker that dies between them leaves the counters short.
  */
 async function computeCancellationRefund(
   db: Database,
@@ -333,7 +354,12 @@ async function computeCancellationRefund(
     .where(
       and(eq(campaignRecipients.campaignId, campaignId), inArray(campaignRecipients.status, ATTEMPTED_RECIPIENT_STATUSES))
     );
-  const attempted = attemptedRow?.attempted ?? 0;
+  const [counters] = await db
+    .select({ sent: campaigns.sentCount, failed: campaigns.failedCount, bounced: campaigns.bouncedCount })
+    .from(campaigns)
+    .where(eq(campaigns.id, campaignId));
+  const recordedAttempts = counters ? counters.sent + counters.failed + counters.bounced : 0;
+  const attempted = Math.max(attemptedRow?.attempted ?? 0, recordedAttempts);
 
   const retainedPlatform = attempted > 0 ? chargedPlatform : 0;
   const retainedDelivery = Math.min(chargedDelivery, calculateEmailDeliveryCost(attempted, isCustomProvider));
@@ -426,6 +452,9 @@ campaignsRouter.post('/estimate', async (c) => {
     return providerKeyNotFound(c);
   }
   const providerKey = providerResolution.providerKey;
+  if (providerKey && !isSendableProviderKey(providerKey)) {
+    return providerKeyNotSendable(c);
+  }
   const isCustomProvider = !!providerKey;
 
   const builtinFromEmail = resolveBuiltinSenderAddress({
@@ -611,6 +640,9 @@ campaignsRouter.post('/', async (c) => {
     return providerKeyNotFound(c);
   }
   const providerKey = providerResolution.providerKey;
+  if (providerKey && !isSendableProviderKey(providerKey)) {
+    return providerKeyNotSendable(c);
+  }
 
   const profile = await db.query.nostrProfiles.findFirst({
     where: eq(nostrProfiles.userId, user.id),
@@ -817,6 +849,7 @@ campaignsRouter.post('/', async (c) => {
       newsletterId: body.newsletterId,
       templateId,
       providerKeyId: providerKey?.id ?? null,
+      deliveryMode: isCustomProvider ? 'custom' : 'platform',
       name: body.name,
       subject,
       fromEmail: senderVal.normalizedFromEmail!,
@@ -929,9 +962,27 @@ campaignsRouter.post('/:id/schedule', async (c) => {
     );
   }
 
+  // A custom-delivery campaign is billed without delivery credits, so its key must still exist and
+  // send through the creator's own provider.
+  const isCustomDelivery = campaign.deliveryMode === 'custom';
+  if (isCustomDelivery) {
+    if (!campaign.providerKeyId) {
+      return providerKeyNotFound(c);
+    }
+    const pKey = await db.query.providerKeys.findFirst({
+      where: and(eq(providerKeys.id, campaign.providerKeyId), eq(providerKeys.userId, user.id)),
+    });
+    if (!pKey) {
+      return providerKeyNotFound(c);
+    }
+    if (!isSendableProviderKey(pKey)) {
+      return providerKeyNotSendable(c);
+    }
+  }
+
   const costBreakdown = calculateCampaignTotalCost({
     recipientCount: campaign.totalRecipients,
-    isCustomProvider: !!campaign.providerKeyId,
+    isCustomProvider: isCustomDelivery,
   });
   const requiredCredits = costBreakdown.totalCredits;
 
@@ -1068,7 +1119,7 @@ campaignsRouter.post('/:id/cancel', async (c) => {
   }
 
   // Only the request that performed the transition reaches this point, so the refund runs once.
-  const refundCredits = await computeCancellationRefund(db, user.id, id, !!campaign.providerKeyId);
+  const refundCredits = await computeCancellationRefund(db, user.id, id, campaign.deliveryMode === 'custom');
   let remainingCredits: number | undefined;
   if (refundCredits > 0) {
     try {
@@ -1147,20 +1198,29 @@ campaignsRouter.post('/:id/test-send', async (c) => {
     );
   }
 
-  let provider: 'cloudflare_email' | 'resend' | 'mailchimp' | 'custom' = 'cloudflare_email';
+  let provider: 'cloudflare_email' | 'resend' | 'mailchimp' = 'cloudflare_email';
   let credentials: Record<string, string> = {};
 
-  if (campaign.providerKeyId) {
+  // A custom-delivery campaign whose key was deleted must not fall back to the platform sender:
+  // its From address was never validated for env.EMAIL.
+  const isCustomDelivery = campaign.deliveryMode === 'custom';
+  if (isCustomDelivery) {
+    if (!campaign.providerKeyId) {
+      return providerKeyNotFound(c);
+    }
     const pKey = await db.query.providerKeys.findFirst({
       where: and(eq(providerKeys.id, campaign.providerKeyId), eq(providerKeys.userId, user.id)),
     });
     if (!pKey) {
       return providerKeyNotFound(c);
     }
+    if (!isSendableProviderKey(pKey)) {
+      return providerKeyNotSendable(c);
+    }
     try {
       const decryptedJson = await decryptWithAppSecret(pKey.encryptedConfig, c.env.APP_SECRET, c.env.ENVIRONMENT);
       credentials = JSON.parse(decryptedJson);
-      provider = pKey.provider as any;
+      provider = pKey.provider;
     } catch (error) {
       console.error(`[Campaigns] Failed to decrypt provider credentials: ${(error as Error).message}`);
       return c.json<ApiResponse>(
@@ -1175,7 +1235,7 @@ campaignsRouter.post('/:id/test-send', async (c) => {
   }
 
   // Daily cap for every test send; platform-sender test sends are charged
-  const reservation = await reserveTestSend(db, user.id, !campaign.providerKeyId, campaign.id);
+  const reservation = await reserveTestSend(db, user.id, !isCustomDelivery, campaign.id);
   if (!reservation.ok) {
     return testSendRejected(c, reservation);
   }

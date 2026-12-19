@@ -1,6 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { generateSecretKey, getPublicKey, finalizeEvent, nip04, type NostrEvent } from 'nostr-tools';
-import { parseNwcUri, sendNwcRequest, payInvoiceViaNwc, type NwcWebSocketLike } from '../src/billing/nwc';
+import {
+  parseNwcUri,
+  sendNwcRequest,
+  payInvoiceViaNwc,
+  lookupInvoiceViaNwc,
+  NwcNoReplyError,
+  type NwcWebSocketLike,
+} from '../src/billing/nwc';
 import {
   resolveCreditPurchase,
   CREDIT_PACKAGES,
@@ -116,6 +123,55 @@ describe('NIP-47 relay client', () => {
         webSocketFactory: () => new FakeRelaySocket(() => {}),
       })
     ).rejects.toThrow(/did not respond within 50ms/);
+  });
+
+  it('reports a timeout or a connection lost after publishing as NwcNoReplyError (outcome unknown)', async () => {
+    const payRequest = { method: 'pay_invoice' as const, params: { invoice: 'lnbc1invoice' } };
+    await expect(
+      sendNwcRequest(config, payRequest, { timeoutMs: 50, webSocketFactory: () => new FakeRelaySocket(() => {}) })
+    ).rejects.toBeInstanceOf(NwcNoReplyError);
+
+    await expect(
+      sendNwcRequest(config, payRequest, {
+        timeoutMs: 1000,
+        webSocketFactory: () => new FakeRelaySocket((_request, s) => s.emit('close', {})),
+      })
+    ).rejects.toBeInstanceOf(NwcNoReplyError);
+
+    // A relay that refuses the event never delivered it to the wallet: a definitive failure.
+    const refused = sendNwcRequest(config, payRequest, {
+      timeoutMs: 1000,
+      webSocketFactory: () =>
+        new FakeRelaySocket((request, s) => {
+          s.emit('message', { data: JSON.stringify(['OK', request.id, false, 'blocked']) });
+        }),
+    });
+    await expect(refused).rejects.toThrow(/Relay rejected/);
+    await expect(refused).rejects.not.toBeInstanceOf(NwcNoReplyError);
+  });
+
+  it('looks up an invoice by payment hash and returns the preimage only when settled', async () => {
+    const paymentHash = 'cd'.repeat(32);
+    const lookup = (result: Record<string, unknown>) => {
+      const params: unknown[] = [];
+      const promise = lookupInvoiceViaNwc(config, paymentHash, {
+        timeoutMs: 1000,
+        webSocketFactory: () =>
+          new FakeRelaySocket(async (request, s) => {
+            const decrypted = await nip04.decrypt(toHex(walletSecret), clientPubkey, request.content);
+            params.push(JSON.parse(decrypted));
+            s.deliver(await walletResponse(request, { result_type: 'lookup_invoice', result }));
+          }),
+      });
+      return { promise, params };
+    };
+
+    const settled = lookup({ payment_hash: paymentHash, preimage: 'EF'.repeat(32), settled_at: 1700000000 });
+    expect(await settled.promise).toEqual({ settled: true, preimage: 'ef'.repeat(32) });
+    expect(settled.params).toEqual([{ method: 'lookup_invoice', params: { payment_hash: paymentHash } }]);
+
+    expect(await lookup({ payment_hash: paymentHash, state: 'pending' }).promise).toEqual({ settled: false });
+    expect(await lookup({ payment_hash: paymentHash, settled_at: 1700000000 }).promise).toEqual({ settled: false });
   });
 
   it('rejects when the relay refuses the request event', async () => {
