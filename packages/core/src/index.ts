@@ -10,6 +10,8 @@ export * from './nostr/nip65';
 export * from './nostr/nip98';
 export * from './nostr/nip05';
 export * from './nostr/nip46';
+export * from './nostr/nip23';
+export * from './nostr/publisher';
 export * from './nostr/parsers/profile';
 export * from './nostr/parsers/note';
 export * from './nostr/parsers/article';
