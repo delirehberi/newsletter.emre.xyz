@@ -9,10 +9,38 @@ import {
   Loader2,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import type { CampaignItem, NewsletterItem, ProviderItem } from '../../lib/api';
+import {
+  isSendableProviderKey,
+  isUserEmailProvider,
+  type CampaignItem,
+  type NewsletterItem,
+  type ProviderItem,
+} from '../../lib/api';
 
 interface CampaignsViewProps {
   initialNewsletterId?: string | null;
+}
+
+export function selectInitialCampaignProviderKey(providers: ProviderItem[]): ProviderItem | null {
+  return (
+    providers.find((p) => p.isDefault && isSendableProviderKey(p)) ||
+    providers.find((p) => isSendableProviderKey(p)) ||
+    providers.find((p) => p.isDefault) ||
+    providers[0] ||
+    null
+  );
+}
+
+export function formatCampaignProviderOptionLabel(p: ProviderItem): string {
+  const name = p.provider.replace('_', ' ').toUpperCase();
+  const email = p.fromEmail ? ` (${p.fromEmail})` : '';
+  const def = p.isDefault ? ' • Default' : '';
+  const verification = !isUserEmailProvider(p.provider)
+    ? ' • Unsupported'
+    : p.verified
+      ? ' • Verified'
+      : ' • Unverified';
+  return `${name}${email}${def}${verification}`;
 }
 
 export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) {
@@ -35,10 +63,10 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
   const [providerKeyId, setProviderKeyId] = useState<string>('');
   const [dispatchMode, setDispatchMode] = useState<'immediate' | 'timezone_window' | 'scheduled_utc'>('timezone_window');
   const [targetLocalHour] = useState<number>(8);
-  const [provider, setProvider] = useState<string>('cloudflare_email');
   const [estimation, setEstimation] = useState<{
     totalEligibleSubscribers: number;
     estimatedCreditCost: number;
+    effectiveFromEmail?: string;
     balanceCredits: number;
     hasSufficientCredits: boolean;
     timezoneBuckets: { timezone: string; count: number; hourOffset: number }[];
@@ -47,6 +75,12 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
   const [isEstimating, setIsEstimating] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const selectedProviderKey = providers.find((p) => p.id === providerKeyId) || null;
+  const selectedProvider =
+    selectedProviderKey && isUserEmailProvider(selectedProviderKey.provider)
+      ? selectedProviderKey.provider
+      : undefined;
 
   const loadData = async () => {
     setIsLoading(true);
@@ -65,13 +99,15 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
       }
       if (provRes.success && provRes.data) {
         setProviders(provRes.data);
-        const defaultProv = provRes.data.find((p) => p.isDefault) || provRes.data[0];
-        if (defaultProv) {
-          setProviderKeyId(defaultProv.id);
-          setProvider(defaultProv.provider);
-          if (defaultProv.fromName) setFromName(defaultProv.fromName);
-          if (defaultProv.fromEmail) setFromEmail(defaultProv.fromEmail);
-          if (defaultProv.replyTo) setReplyTo(defaultProv.replyTo);
+        const initialProv = selectInitialCampaignProviderKey(provRes.data);
+        if (initialProv) {
+          setProviderKeyId(initialProv.id);
+          setFromName(initialProv.fromName || '');
+          setFromEmail(initialProv.fromEmail || '');
+          setReplyTo(initialProv.replyTo || '');
+        } else {
+          setProviderKeyId('');
+          setFromEmail('');
         }
       }
     } catch (err) {
@@ -87,15 +123,18 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
 
   const handleEstimate = async () => {
     if (!selectedNewsletterId) return;
-    if (!fromEmail.trim()) {
+    if (providers.length > 0 && !fromEmail.trim()) {
       setStatusMessage({ type: 'error', text: 'Please enter a valid From Email address.' });
       return;
     }
     setIsEstimating(true);
+    setStatusMessage(null);
     try {
       const res = await client.estimateCampaign({
         newsletterId: selectedNewsletterId,
-        provider,
+        providerKeyId: providerKeyId || undefined,
+        provider: selectedProvider,
+        fromEmail: providerKeyId ? fromEmail.trim() || undefined : undefined,
       });
 
       if (res.success && res.data) {
@@ -114,14 +153,15 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
   const handleScheduleCampaign = async () => {
     if (!campaignName.trim() || !selectedNewsletterId) return;
     setIsSubmitting(true);
+    setStatusMessage(null);
     try {
       const res = await client.createCampaign({
         name: campaignName.trim(),
         newsletterId: selectedNewsletterId,
         providerKeyId: providerKeyId || undefined,
-        provider,
+        provider: selectedProvider,
         fromName: fromName.trim() || undefined,
-        fromEmail: fromEmail.trim() || undefined,
+        fromEmail: providerKeyId ? fromEmail.trim() || undefined : undefined,
         replyTo: replyTo.trim() || undefined,
         subject: subject.trim() || campaignName.trim(),
         dispatchMode,
@@ -159,6 +199,9 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
     }
   };
 
+  const resolvedReviewFrom =
+    fromEmail.trim() || estimation?.effectiveFromEmail || 'Built-in platform sender';
+
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
@@ -172,6 +215,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
 
         <button
           onClick={() => {
+            setStatusMessage(null);
             setIsWizardOpen(true);
             setWizardStep(1);
           }}
@@ -182,8 +226,9 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
         </button>
       </div>
 
-      {statusMessage && (
+      {statusMessage && !isWizardOpen && (
         <div
+          role="alert"
           className={`flex items-center gap-2 rounded-xl p-3 text-xs ${
             statusMessage.type === 'success'
               ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
@@ -278,7 +323,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
         )}
       </div>
 
-      {/* 5-Step Campaign Wizard Modal */}
+      {/* Campaign Wizard Modal */}
       {isWizardOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
           <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
@@ -302,6 +347,16 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                 <X className="size-4" />
               </button>
             </div>
+
+            {statusMessage && statusMessage.type === 'error' && (
+              <div
+                role="alert"
+                className="mt-4 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300"
+              >
+                <AlertCircle className="size-4 shrink-0 mt-0.5" />
+                <span>{statusMessage.text}</span>
+              </div>
+            )}
 
             {/* Step 1: Select Edition */}
             {wizardStep === 1 && (
@@ -354,7 +409,10 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                 </div>
 
                 <button
-                  onClick={() => setWizardStep(2)}
+                  onClick={() => {
+                    setStatusMessage(null);
+                    setWizardStep(2);
+                  }}
                   disabled={!campaignName.trim() || !selectedNewsletterId}
                   className="w-full rounded-xl bg-purple-600 py-2.5 text-xs font-semibold text-white hover:bg-purple-500 disabled:opacity-50"
                 >
@@ -371,43 +429,51 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                     Delivery Driver & Configuration
                   </label>
                   {providers.length > 0 ? (
-                    <select
-                      value={providerKeyId || provider}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        const matched = providers.find((p) => p.id === val);
-                        if (matched) {
-                          setProviderKeyId(matched.id);
-                          setProvider(matched.provider);
-                          if (matched.fromName) setFromName(matched.fromName);
-                          if (matched.fromEmail) setFromEmail(matched.fromEmail);
-                          if (matched.replyTo) setReplyTo(matched.replyTo);
-                        } else {
-                          setProviderKeyId('');
-                          setProvider(val);
-                        }
-                      }}
-                      className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
-                    >
-                      {providers.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.provider.replace('_', ' ').toUpperCase()} {p.fromEmail ? `(${p.fromEmail})` : ''} {p.isDefault ? '• Default' : ''}
-                        </option>
-                      ))}
-                      <option value="cloudflare_email">Cloudflare Native Email (send_email)</option>
-                      <option value="resend">Resend API</option>
-                      <option value="mailchimp">Mailchimp / Mandrill</option>
-                    </select>
+                    <div className="space-y-2">
+                      <select
+                        value={providerKeyId}
+                        onChange={(e) => {
+                          setStatusMessage(null);
+                          const val = e.target.value;
+                          const matched = providers.find((p) => p.id === val);
+                          if (matched) {
+                            setProviderKeyId(matched.id);
+                            setFromName(matched.fromName || '');
+                            setFromEmail(matched.fromEmail || '');
+                            setReplyTo(matched.replyTo || '');
+                          }
+                        }}
+                        className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                      >
+                        {providers.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {formatCampaignProviderOptionLabel(p)}
+                          </option>
+                        ))}
+                      </select>
+
+                      {selectedProviderKey && !isSendableProviderKey(selectedProviderKey) ? (
+                        <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200 leading-relaxed">
+                          <AlertCircle className="size-3.5 shrink-0 text-amber-400 mt-0.5" />
+                          <span>
+                            {!isUserEmailProvider(selectedProviderKey.provider)
+                              ? 'This legacy provider key is no longer supported. Connect and verify a Resend or Mailchimp key in Settings before sending.'
+                              : 'This provider key is not verified. Verify it in Settings (keys are also un-verified whenever their From Email address changes) before campaigns, test sends, or subscribe confirmations can use it.'}
+                          </span>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-slate-400">
+                          Only verified Resend or Mailchimp keys can send. Changing a key&apos;s From Email address in Settings resets verification until you verify it again.
+                        </p>
+                      )}
+                    </div>
                   ) : (
-                    <select
-                      value={provider}
-                      onChange={(e) => setProvider(e.target.value)}
-                      className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
-                    >
-                      <option value="cloudflare_email">Cloudflare Native Email Sending (send_email)</option>
-                      <option value="resend">Resend API</option>
-                      <option value="mailchimp">Mailchimp / Mandrill</option>
-                    </select>
+                    <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] text-slate-300 leading-relaxed">
+                      <div className="font-semibold text-white">Built-in Platform Delivery</div>
+                      <p className="mt-1 text-slate-400">
+                        No Resend or Mailchimp provider key is connected, so this campaign will use your built-in platform sender address (charged email delivery credits). To send from your own domain, connect and <strong>verify</strong> a Resend or Mailchimp key in <strong>Settings</strong>.
+                      </p>
+                    </div>
                   )}
                 </div>
 
@@ -447,15 +513,20 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
 
                     <div>
                       <label className="block text-[11px] font-medium text-slate-400 mb-1">
-                        From Email Address *
+                        {providers.length > 0 ? 'From Email Address *' : 'From Email Address'}
                       </label>
                       <input
                         type="email"
                         value={fromEmail}
                         onChange={(e) => setFromEmail(e.target.value)}
-                        placeholder="newsletter@yourdomain.com"
-                        className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-white placeholder-slate-600 focus:border-purple-500 focus:outline-none"
-                        required
+                        placeholder={
+                          providers.length > 0
+                            ? 'newsletter@yourdomain.com'
+                            : 'Managed by built-in platform sender'
+                        }
+                        disabled={providers.length === 0}
+                        className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-white placeholder-slate-600 focus:border-purple-500 focus:outline-none disabled:opacity-60"
+                        required={providers.length > 0}
                       />
                     </div>
                   </div>
@@ -517,7 +588,10 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
 
                 <div className="flex gap-2">
                   <button
-                    onClick={() => setWizardStep(1)}
+                    onClick={() => {
+                      setStatusMessage(null);
+                      setWizardStep(1);
+                    }}
                     className="flex-1 rounded-xl border border-slate-800 bg-slate-950 py-2.5 text-xs font-semibold text-slate-300 hover:bg-slate-800"
                   >
                     Back
@@ -540,7 +614,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                   <div className="flex justify-between">
                     <span className="text-slate-400">From / Sender:</span>
                     <span className="font-semibold text-white font-mono">
-                      {fromName ? `${fromName} <${fromEmail}>` : fromEmail}
+                      {fromName ? `${fromName} <${resolvedReviewFrom}>` : resolvedReviewFrom}
                     </span>
                   </div>
                   <div className="flex justify-between">
@@ -571,7 +645,10 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
 
                 <div className="flex gap-2">
                   <button
-                    onClick={() => setWizardStep(2)}
+                    onClick={() => {
+                      setStatusMessage(null);
+                      setWizardStep(2);
+                    }}
                     className="flex-1 rounded-xl border border-slate-800 bg-slate-950 py-2.5 text-xs font-semibold text-slate-300 hover:bg-slate-800"
                   >
                     Back

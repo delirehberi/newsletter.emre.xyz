@@ -13,7 +13,29 @@ interface EditProviderModalProps {
   provider: ProviderItem | null;
   isOpen: boolean;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (updated?: ProviderItem) => void;
+}
+
+export function getProviderTitle(p: string): string {
+  switch (p) {
+    case 'resend':
+      return 'Resend API';
+    case 'mailchimp':
+      return 'Mailchimp / Mandrill API';
+    default:
+      return p.replace('_', ' ').toUpperCase();
+  }
+}
+
+export function willProviderUpdateResetVerification(
+  provider: Pick<ProviderItem, 'verified' | 'fromEmail'>,
+  nextFromEmail: string,
+  nextApiKey: string
+): boolean {
+  if (!provider.verified) return false;
+  const normalizedNextFrom = nextFromEmail.trim().toLowerCase();
+  const normalizedCurrentFrom = (provider.fromEmail || '').trim().toLowerCase();
+  return normalizedNextFrom !== normalizedCurrentFrom || Boolean(nextApiKey.trim());
 }
 
 export function EditProviderModal({
@@ -44,6 +66,8 @@ export function EditProviderModal({
   }, [provider, isOpen]);
 
   if (!isOpen || !provider) return null;
+
+  const resetsVerification = willProviderUpdateResetVerification(provider, fromEmail, apiKey);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,7 +100,7 @@ export function EditProviderModal({
       const res = await client.updateProvider(provider.id, payload);
 
       if (res.success) {
-        onSaved();
+        onSaved(res.data);
         onClose();
       } else {
         throw new Error(res.error || 'Failed to update provider configuration');
@@ -85,19 +109,6 @@ export function EditProviderModal({
       setError((err as Error).message);
     } finally {
       setIsSaving(false);
-    }
-  };
-
-  const getProviderTitle = (p: string) => {
-    switch (p) {
-      case 'resend':
-        return 'Resend API';
-      case 'cloudflare_email':
-        return 'Cloudflare Email Sending';
-      case 'mailchimp':
-        return 'Mailchimp / Mandrill API';
-      default:
-        return p.replace('_', ' ').toUpperCase();
     }
   };
 
@@ -164,6 +175,9 @@ export function EditProviderModal({
                 className="w-full rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-600 focus:border-purple-500 focus:outline-none"
                 required
               />
+              <p className="mt-1.5 text-[11px] text-slate-400">
+                Changing the From Email address marks this key unverified until you verify it again.
+              </p>
             </div>
 
             <div>
@@ -187,7 +201,7 @@ export function EditProviderModal({
               <span>Rotate API Key / Secret (Optional)</span>
             </div>
             <p className="text-[11px] text-slate-400">
-              Leave this blank to keep your existing encrypted credentials stored in the vault.
+              Leave this blank to keep your existing encrypted credentials. Rotating the API key also requires re-verifying the key before sending.
             </p>
             <input
               type="password"
@@ -197,6 +211,15 @@ export function EditProviderModal({
               className="w-full rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs font-mono text-white placeholder-slate-600 focus:border-purple-500 focus:outline-none"
             />
           </div>
+
+          {resetsVerification && (
+            <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+              <ShieldAlert className="size-4 shrink-0 text-amber-400 mt-0.5" />
+              <span>
+                Saving these changes will un-verify this key. Click <strong>Verify</strong> afterwards before using it for campaigns, test sends, or subscribe confirmations.
+              </span>
+            </div>
+          )}
 
           {/* Default Driver Checkbox */}
           <div className="flex items-center justify-between pt-1">

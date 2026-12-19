@@ -589,7 +589,7 @@ function AppContent() {
                       url: '/images/previews/provider-settings-preview.png',
                       title: 'Gateway & Provider Management',
                       category: 'Zero Lock-in Infrastructure',
-                      description: 'Configure Cloudflare Native Email, Resend, Mailchimp credentials, NWC Lightning Wallets, and custom Nostr relays.',
+                      description: 'Configure verified Resend or Mailchimp credentials, NWC Lightning Wallets, and custom Nostr relays.',
                     });
                   }
                 }}
@@ -623,7 +623,7 @@ function AppContent() {
                     url: '/images/previews/provider-settings-preview.png',
                     title: 'Gateway & Provider Management',
                     category: 'Zero Lock-in Infrastructure',
-                    description: 'Configure Cloudflare Native Email, Resend, Mailchimp credentials, NWC Lightning Wallets, and custom Nostr relays.',
+                    description: 'Configure verified Resend or Mailchimp credentials, NWC Lightning Wallets, and custom Nostr relays.',
                   });
                 }
               }}

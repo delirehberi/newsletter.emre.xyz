@@ -14,10 +14,47 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import {
+  isSendableProviderKey,
+  isUserEmailProvider,
+  type ProviderItem,
+} from '../../lib/api';
 
 interface SubscriptionEmbedModalProps {
   isOpen: boolean;
   onClose: () => void;
+}
+
+export function getSubscribeProviderReadiness(providers: ProviderItem[]): {
+  blocked: boolean;
+  message: string;
+} {
+  const activeKey = providers.find((p) => p.isDefault) || providers[0] || null;
+  if (!activeKey) {
+    return {
+      blocked: false,
+      message:
+        'Double opt-in confirmation emails use built-in platform delivery unless you connect and verify a Resend or Mailchimp key in Settings.',
+    };
+  }
+  if (!isUserEmailProvider(activeKey.provider)) {
+    return {
+      blocked: true,
+      message:
+        'Your connected email provider is no longer supported. Connect and verify a Resend or Mailchimp key in Settings so subscribe confirmation emails can be sent.',
+    };
+  }
+  if (!isSendableProviderKey(activeKey)) {
+    return {
+      blocked: true,
+      message:
+        'Your email provider key is unverified — new subscriber confirmations will fail until you verify it in Settings. Changing a key’s From Email address also requires re-verification.',
+    };
+  }
+  return {
+    blocked: false,
+    message: `Double opt-in confirmations send via your verified ${activeKey.provider.toUpperCase()} key${activeKey.fromEmail ? ` (${activeKey.fromEmail})` : ''}. Changing its From Email in Settings un-verifies the key until re-verified.`,
+  };
 }
 
 type TabType = 'web-component' | 'html-form' | 'rest-api';
@@ -97,6 +134,7 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
   const [allowedOriginsInput, setAllowedOriginsInput] = useState<string>('');
   const [isSavingOrigins, setIsSavingOrigins] = useState<boolean>(false);
   const [saveMessage, setSaveMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [providers, setProviders] = useState<ProviderItem[]>([]);
 
   // Form customizer states
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
@@ -121,6 +159,12 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
         if (isMounted && res.success && res.data) setTurnstileSiteKey(res.data.turnstileSiteKey);
       })
       .catch((err) => console.warn('Failed to load public config:', err));
+    client
+      .listProviders()
+      .then((res) => {
+        if (isMounted && res.success && res.data) setProviders(res.data);
+      })
+      .catch((err) => console.warn('Failed to load providers:', err));
     return () => {
       isMounted = false;
     };
@@ -217,6 +261,8 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
 
   if (!isOpen) return null;
 
+  const providerReadiness = getSubscribeProviderReadiness(providers);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-black/75 backdrop-blur-sm animate-fade-in">
       <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-4xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
@@ -242,6 +288,25 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
           >
             <X className="w-5 h-5" />
           </button>
+        </div>
+
+        {/* Confirmation Delivery Readiness Notice */}
+        <div className="px-6 pt-4">
+          <div
+            role={providerReadiness.blocked ? 'alert' : 'status'}
+            className={`flex items-start gap-2.5 rounded-xl p-3 text-xs leading-relaxed ${
+              providerReadiness.blocked
+                ? 'border border-amber-500/30 bg-amber-500/10 text-amber-200'
+                : 'border border-slate-800 bg-slate-950/70 text-slate-300'
+            }`}
+          >
+            <AlertCircle
+              className={`w-4 h-4 shrink-0 mt-0.5 ${
+                providerReadiness.blocked ? 'text-amber-400' : 'text-indigo-400'
+              }`}
+            />
+            <span>{providerReadiness.message}</span>
+          </div>
         </div>
 
         {/* Modal Body */}
