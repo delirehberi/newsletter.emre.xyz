@@ -45,7 +45,7 @@ export function DmOptInControl({ contact, onChanged }: { contact: ContactItem; o
         className={`mt-1 inline-flex items-center gap-1 text-[11px] ${optedIn ? 'text-purple-400' : 'text-slate-500 hover:text-slate-300'}`}
       >
         {optedIn ? <Check className="size-3" /> : <MessageSquareLock className="size-3" />}
-        <span>{optedIn ? 'Nostr DM on' : 'Nostr DM off'}</span>
+        <span>{contact.nostrPubkey ? (optedIn ? 'Nostr DM on' : 'Nostr DM off') : 'Link Nostr pubkey'}</span>
       </button>
     );
   }
@@ -63,6 +63,11 @@ export function DmOptInControl({ contact, onChanged }: { contact: ContactItem; o
         <button type="button" disabled={isSaving} onClick={() => save(true)} className="text-purple-400 hover:text-purple-300 disabled:opacity-50">
           Opt in
         </button>
+        {!optedIn && identity.trim() && (
+          <button type="button" disabled={isSaving} onClick={() => save(false)} className="text-slate-300 hover:text-white disabled:opacity-50">
+            Save pubkey
+          </button>
+        )}
         {optedIn && (
           <button type="button" disabled={isSaving} onClick={() => save(false)} className="text-rose-400 hover:text-rose-300 disabled:opacity-50">
             Opt out

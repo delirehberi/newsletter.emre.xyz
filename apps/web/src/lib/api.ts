@@ -17,6 +17,8 @@ import {
   type SignedNostrEvent,
 } from '@nostr-newsletter/core';
 import type { TemplateSlug } from '@nostr-newsletter/templates';
+import type { CampaignItem, CreateCampaignInput, EstimateCampaignInput } from './campaign-models';
+export type { CampaignItem } from './campaign-models';
 
 export interface NostrEventTemplate {
   kind: number;
@@ -147,25 +149,6 @@ export interface TagItem {
   subscriberCount?: number;
 }
 
-export interface CampaignItem {
-  id: string;
-  userId: string;
-  name: string;
-  newsletterId: string;
-  status: 'draft' | 'scheduled' | 'dispatching' | 'completed' | 'paused' | 'failed';
-  dispatchMode: 'immediate' | 'timezone_window' | 'scheduled_utc';
-  targetLocalHour?: number;
-  targetTimestamp?: number;
-  recipientCount: number;
-  sentCount: number;
-  deliveredCount: number;
-  bouncedCount: number;
-  creditCost: number;
-  createdAt: number;
-  updatedAt: number;
-  newsletter?: NewsletterItem;
-}
-
 export const USER_EMAIL_PROVIDERS = ['resend', 'mailchimp'] as const;
 export type UserEmailProvider = (typeof USER_EMAIL_PROVIDERS)[number];
 
@@ -268,6 +251,7 @@ export class NostrNewsletterClient {
       body?: any;
       headers?: Record<string, string>;
       auth?: boolean;
+      signal?: AbortSignal;
     } = {}
   ): Promise<ApiResponse<T>> {
     const method = options.method || 'GET';
@@ -336,6 +320,7 @@ export class NostrNewsletterClient {
       method,
       headers,
       body: bodyStr,
+      signal: options.signal,
     });
 
     const data = (await response.json().catch(() => ({
@@ -708,14 +693,7 @@ export class NostrNewsletterClient {
     );
   }
 
-  async estimateCampaign(body: {
-    newsletterId: string;
-    includedTagIds?: string[];
-    excludedTagIds?: string[];
-    providerKeyId?: string;
-    provider?: UserEmailProvider;
-    fromEmail?: string;
-  }) {
+  async estimateCampaign(body: EstimateCampaignInput) {
     return this.request<{
       totalEligibleSubscribers: number;
       estimatedCreditCost: number;
@@ -733,23 +711,7 @@ export class NostrNewsletterClient {
     });
   }
 
-  async createCampaign(body: {
-    name: string;
-    newsletterId: string;
-    templateId?: string;
-    provider?: UserEmailProvider;
-    providerKeyId?: string;
-    fromEmail?: string;
-    fromName?: string;
-    replyTo?: string;
-    subject?: string;
-    scheduledDate?: string;
-    dispatchMode: 'immediate' | 'timezone_window' | 'scheduled_utc';
-    targetLocalHour?: number;
-    targetTimestamp?: number;
-    includedTagIds?: string[];
-    excludedTagIds?: string[];
-  }) {
+  async createCampaign(body: CreateCampaignInput) {
     return this.request<CampaignItem>('/api/campaigns', {
       method: 'POST',
       body,

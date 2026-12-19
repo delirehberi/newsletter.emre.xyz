@@ -15,6 +15,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import type { ContactItem } from '../../lib/api';
 import { DmOptInControl } from '../DmOptInControl';
+import { PaidSubscriptionsPanel } from '../PaidSubscriptionsPanel';
 import { SubscriptionEmbedModal } from './SubscriptionEmbedModal';
 
 const TIMEZONES = [
@@ -164,9 +165,6 @@ export function ContactsView() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Audience & Subscribers</h1>
-          <p className="text-xs text-slate-400">
-            Manage your subscribers, tags, and local timezones for hourly dispatch windows.
-          </p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -211,6 +209,8 @@ export function ContactsView() {
           <span>{statusMessage.text}</span>
         </div>
       )}
+
+      <PaidSubscriptionsPanel contacts={contacts} />
 
       {/* Filter Toolbar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center justify-between rounded-2xl border border-slate-800 bg-slate-900/60 p-3">

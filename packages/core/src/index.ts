@@ -43,6 +43,7 @@ export * from './ai/synthesis-input';
 export * from './billing/lightning';
 export * from './billing/nwc';
 export * from './billing/ledger';
+export * from './billing/subscriptions';
 
 // Email Provider Drivers
 export * from './email/types';
