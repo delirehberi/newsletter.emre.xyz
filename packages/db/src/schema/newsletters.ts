@@ -49,6 +49,11 @@ export const newsletters = sqliteTable(
     })
       .default('draft')
       .notNull(),
+    // NIP-23 cross-publish record: the signed kind-30023 event id, its naddr and the relays that accepted it.
+    nostrEventId: text('nostr_event_id'),
+    nostrNaddr: text('nostr_naddr'),
+    nostrPublishedAt: integer('nostr_published_at'),
+    nostrRelays: text('nostr_relays'), // JSON array of relay URLs that acknowledged the event
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },

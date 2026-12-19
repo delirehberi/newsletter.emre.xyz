@@ -4,6 +4,7 @@
 
 import {
   createNip98Header,
+  finalizeEvent,
   computePayloadHash,
   normalizeNip98Url,
   type GeminiModelName,
@@ -66,6 +67,11 @@ export interface NewsletterItem {
   sourceDateRangeStart?: number | null;
   sourceDateRangeEnd?: number | null;
   extractedItemsCount?: number | null;
+  nostrEventId?: string | null;
+  nostrNaddr?: string | null;
+  nostrPublishedAt?: number | null;
+  /** JSON array of relay URLs that acknowledged the published article. */
+  nostrRelays?: string | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -210,6 +216,18 @@ export class NostrNewsletterClient {
   }) {
     if (options.getSecretKey) this.getSecretKey = options.getSecretKey;
     if (options.signEvent !== undefined) this.signEvent = options.signEvent;
+  }
+
+  /** Signs an event with whichever signer is active (in-memory key, NIP-07 extension or NIP-46 bunker). */
+  async signNostrEvent(template: NostrEventTemplate): Promise<SignedNostrEvent> {
+    const secretKey = this.getSecretKey();
+    if (secretKey) return finalizeEvent(template, secretKey);
+    if (!this.signEvent) throw new Error('No signer is available in this session');
+    const signed = await this.signEvent(template);
+    if (!signed || typeof signed !== 'object' || !signed.sig) {
+      throw new Error('Nostr signer did not return a valid signed event');
+    }
+    return signed as SignedNostrEvent;
   }
 
   async request<T = any>(
@@ -441,6 +459,19 @@ export class NostrNewsletterClient {
     return this.request<NewsletterItem>(`/api/newsletters/${id}`, {
       method: 'PUT',
       body,
+      auth: true,
+    });
+  }
+
+  async recordNostrPublish(id: string, event: SignedNostrEvent, relays: string[]) {
+    return this.request<{
+      nostrEventId: string;
+      nostrNaddr: string;
+      nostrPublishedAt: number;
+      nostrRelays: string[];
+    }>(`/api/newsletters/${id}/nostr-publish`, {
+      method: 'POST',
+      body: { event, relays },
       auth: true,
     });
   }

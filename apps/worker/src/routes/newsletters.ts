@@ -41,6 +41,7 @@ import {
   TEMPLATES,
   type TemplateSlug,
 } from '@nostr-newsletter/templates';
+import { handleNostrPublish } from './newsletters-nostr';
 import { decryptWithAppSecret, getAppSecret } from '../middleware/encryption';
 import { debitCredits, creditCredits } from '../billing/ledger';
 import { reserveTestSend, testSendRejected } from '../billing/test-send';
@@ -622,6 +623,7 @@ const handleNewsletterRender = async (c: Context<{ Bindings: Bindings; Variables
 
 newslettersRouter.post('/:id/render', handleNewsletterRender);
 newslettersRouter.post('/:id/compile', handleNewsletterRender);
+newslettersRouter.post('/:id/nostr-publish', handleNostrPublish);
 
 /**
  * POST /api/newsletters/:id/test-send

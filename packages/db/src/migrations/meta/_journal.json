@@ -57,6 +57,13 @@
       "when": 1797597576134,
       "tag": "0007_short_namorita",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797703002191,
+      "tag": "0008_young_daredevil",
+      "breakpoints": true
     }
   ]
 }
