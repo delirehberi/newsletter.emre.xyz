@@ -6,4 +6,5 @@ export * from './webhooks';
 export * from './security';
 export * from './dm';
 export * from './subscriptions';
+export * from './relay-cache';
 export * from './relations';
