@@ -3,8 +3,18 @@
  * Extracts zap amounts in satoshis, zap sender, message, and aggregates top weekly supporters.
  */
 
-import type { NostrEvent } from 'nostr-tools';
+import { verifyEvent, type NostrEvent } from 'nostr-tools';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { hex, utf8 } from '@scure/base';
+import { decodeBolt11, fetchLnurlPayParams, type DecodedBolt11Invoice } from '../../billing/lightning';
 import { pubkeyToNpub } from '../nip19';
+import { parseProfileEvent } from './profile';
+
+const PROFILE_KIND = 0;
+const ZAP_REQUEST_KIND = 9734;
+const ZAP_RECEIPT_KIND = 9735;
+const LNURL_LOOKUP_TIMEOUT_MS = 5_000;
+const HEX_PUBKEY_PATTERN = /^[0-9a-f]{64}$/;
 
 export interface ParsedZap {
   id: string;
@@ -70,8 +80,13 @@ export function extractSatsFromBolt11(bolt11: string): number {
   return Math.round(btc * 100_000_000);
 }
 
+/**
+ * Structural parse of a kind 9735 receipt without any trust checks. Only use it where the receipt is
+ * not counted as a supporter (e.g. prefetching zapper profiles). Use `verifyZapReceipt` before
+ * attributing an amount, a sender or a comment to an author.
+ */
 export function parseZapEvent(event: NostrEvent): ParsedZap {
-  if (event.kind !== 9735) {
+  if (event.kind !== ZAP_RECEIPT_KIND) {
     throw new Error(`Expected Kind 9735 event, got Kind ${event.kind}`);
   }
 
@@ -97,7 +112,6 @@ export function parseZapEvent(event: NostrEvent): ParsedZap {
 
   let senderPubkey: string | undefined;
   let comment: string | undefined;
-  let amountMillisats = 0;
 
   if (descriptionJson) {
     try {
@@ -108,25 +122,14 @@ export function parseZapEvent(event: NostrEvent): ParsedZap {
       if (zapRequest && zapRequest.content) {
         comment = zapRequest.content.trim();
       }
-
-      // Check for amount tag in zap request (in millisats)
-      const amountTag = zapRequest?.tags?.find((t) => t[0] === 'amount')?.[1];
-      if (amountTag) {
-        const parsedMsats = parseInt(amountTag, 10);
-        if (!isNaN(parsedMsats)) {
-          amountMillisats = parsedMsats;
-        }
-      }
     } catch {
       // Ignore JSON parse error on malformed description tag
     }
   }
 
-  let amountSats = Math.floor(amountMillisats / 1000);
-  if (amountSats === 0 && bolt11) {
-    amountSats = extractSatsFromBolt11(bolt11);
-    amountMillisats = amountSats * 1000;
-  }
+  // The amount comes from the invoice only: the zap request's `amount` tag is written by the sender.
+  const amountSats = bolt11 ? extractSatsFromBolt11(bolt11) : 0;
+  const amountMillisats = amountSats * 1000;
 
   const senderNpub = senderPubkey ? pubkeyToNpub(senderPubkey) : undefined;
 
@@ -142,6 +145,122 @@ export function parseZapEvent(event: NostrEvent): ParsedZap {
     bolt11,
     createdAt: event.created_at,
   };
+}
+
+/**
+ * Checks the id and Schnorr signature of a fresh copy of the event. nostr-tools marks objects it has
+ * already verified with a symbol, and a spread copy carries that mark over, so the check runs on a
+ * field-by-field rebuild to make sure the signature is really checked.
+ */
+function hasValidSignature(event: NostrEvent): boolean {
+  return verifyEvent({
+    id: event.id,
+    pubkey: event.pubkey,
+    sig: event.sig,
+    kind: event.kind,
+    created_at: event.created_at,
+    content: event.content,
+    tags: event.tags.map((tag) => [...tag]),
+  });
+}
+
+function parseZapRequest(descriptionJson: string): NostrEvent | undefined {
+  let candidate: unknown;
+  try {
+    candidate = JSON.parse(descriptionJson);
+  } catch {
+    return undefined;
+  }
+  if (!candidate || typeof candidate !== 'object') return undefined;
+  const { id, pubkey, sig, kind, created_at, content, tags } = candidate as Record<string, unknown>;
+  const isShaped =
+    typeof id === 'string' &&
+    typeof pubkey === 'string' &&
+    typeof sig === 'string' &&
+    typeof kind === 'number' &&
+    typeof created_at === 'number' &&
+    typeof content === 'string' &&
+    Array.isArray(tags);
+  return isShaped ? (candidate as NostrEvent) : undefined;
+}
+
+function decodeInvoiceOrUndefined(bolt11: string): DecodedBolt11Invoice | undefined {
+  try {
+    return decodeBolt11(bolt11);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Keeps a kind 9735 receipt only when it proves a payment to `authorPubkey` from the sender it names.
+ * Returns undefined when any check fails:
+ * - the receipt is signed by `receiptSignerPubkey` (the LNURL `nostrPubkey` of the author's Lightning
+ *   address) and its signature is valid;
+ * - it tags the author and carries exactly one description and a bolt11 invoice;
+ * - the description is a validly signed kind 9734 zap request that tags the author;
+ * - the invoice's description hash is the SHA-256 of that exact description, which binds the zap
+ *   request to the invoice;
+ * - the invoice encodes an amount above zero, and that amount is the one reported.
+ * The invoice's node signature is not checked: the receipt signer is the trust anchor for the payment.
+ */
+export function verifyZapReceipt(
+  event: NostrEvent,
+  expected: { authorPubkey: string; receiptSignerPubkey: string | undefined }
+): ParsedZap | undefined {
+  if (event.kind !== ZAP_RECEIPT_KIND) return undefined;
+  if (!expected.receiptSignerPubkey || event.pubkey !== expected.receiptSignerPubkey) return undefined;
+  if (!hasValidSignature(event)) return undefined;
+
+  const parsed = parseZapEvent(event);
+  if (parsed.recipientPubkey !== expected.authorPubkey || !parsed.bolt11) return undefined;
+
+  const descriptionTags = event.tags.filter((tag) => tag[0] === 'description');
+  const descriptionJson = descriptionTags.length === 1 ? descriptionTags[0]?.[1] : undefined;
+  if (!descriptionJson) return undefined;
+
+  const zapRequest = parseZapRequest(descriptionJson);
+  if (!zapRequest || zapRequest.kind !== ZAP_REQUEST_KIND || !hasValidSignature(zapRequest)) return undefined;
+  const zapRequestRecipient = zapRequest.tags.find((tag) => tag[0] === 'p')?.[1];
+  if (zapRequestRecipient !== expected.authorPubkey) return undefined;
+
+  const invoice = decodeInvoiceOrUndefined(parsed.bolt11);
+  if (!invoice || invoice.amountSats <= 0) return undefined;
+  if (invoice.descriptionHash !== hex.encode(sha256(utf8.decode(descriptionJson)))) return undefined;
+
+  return { ...parsed, amountSats: invoice.amountSats, amountMillisats: invoice.amountMillisats };
+}
+
+/**
+ * Resolves the NIP-57 receipt signer for `authorPubkey`: the `nostrPubkey` advertised by the LNURL
+ * server of the author's Lightning address (kind 0 `lud16`). Returns undefined when the author has no
+ * Lightning address, the LNURL server is unreachable or it advertises no valid key. The caller then
+ * counts no zaps, so an unreachable LNURL server never lets unverified receipts through.
+ */
+export async function resolveAuthorZapReceiptSigner(
+  authorPubkey: string,
+  events: NostrEvent[],
+  fetchFn: typeof fetch = fetch
+): Promise<string | undefined> {
+  const latestProfile = events
+    .filter((event) => event.kind === PROFILE_KIND && event.pubkey === authorPubkey)
+    .reduce<NostrEvent | undefined>(
+      (latest, event) => (!latest || event.created_at > latest.created_at ? event : latest),
+      undefined
+    );
+  const lightningAddress = latestProfile ? parseProfileEvent(latestProfile).lud16 : undefined;
+  if (!lightningAddress) return undefined;
+
+  const boundedFetch = (input: RequestInfo | URL, init?: RequestInit) =>
+    fetchFn(input, { ...init, signal: AbortSignal.timeout(LNURL_LOOKUP_TIMEOUT_MS) });
+
+  try {
+    const params = await fetchLnurlPayParams(lightningAddress, boundedFetch);
+    const signer = params.nostrPubkey?.toLowerCase();
+    return signer && HEX_PUBKEY_PATTERN.test(signer) ? signer : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**

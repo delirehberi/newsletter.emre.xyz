@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createNip98Header } from '@nostr-newsletter/core';
+import { createNip98Header, finalizeEvent } from '@nostr-newsletter/core';
 import worker from '../src/index';
 import { payloadHash } from './helpers/mock-env';
 import { createRouteHarness } from './helpers/route-harness';
@@ -164,24 +164,24 @@ describe('Worker REST Endpoints', () => {
     const { secretKey, pubkey } = h;
     const ctx = {} as ExecutionContext;
     const rawEvents = [
-      {
-        id: 'note-1',
-        pubkey,
-        kind: 1,
-        content: 'Kind 1 test note',
-        tags: [],
-        created_at: 1700000000,
-        sig: 'sig1',
-      },
-      {
-        id: 'article-1',
-        pubkey,
-        kind: 30023,
-        content: '# Test Article\n\nNIP-23 article content.',
-        tags: [['d', 'test-article'], ['title', 'Test Article']],
-        created_at: 1700000001,
-        sig: 'sig2',
-      },
+      finalizeEvent(
+        {
+          kind: 1,
+          content: 'Kind 1 test note',
+          tags: [],
+          created_at: 1700000000,
+        },
+        secretKey
+      ),
+      finalizeEvent(
+        {
+          kind: 30023,
+          content: '# Test Article\n\nNIP-23 article content.',
+          tags: [['d', 'test-article'], ['title', 'Test Article']],
+          created_at: 1700000001,
+        },
+        secretKey
+      ),
     ];
 
     const fetchActivityUrl = 'http://localhost/api/nostr/fetch-activity';

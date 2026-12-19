@@ -1,19 +1,31 @@
 import { describe, it, expect } from 'vitest';
-import { finalizeEvent, generateSecretKey, getPublicKey, type NostrEvent } from 'nostr-tools';
+import { finalizeEvent, generateSecretKey, getPublicKey, verifyEvent, type NostrEvent } from 'nostr-tools';
 import {
   SynthesizeRequestSchema,
   MAX_SYNTHESIS_EVENTS,
   MAX_CUSTOM_INSTRUCTIONS_CHARS,
 } from '../src/ai/schemas';
-import { prepareSynthesisEvents, MAX_SYNTHESIS_CONTENT_CHARS } from '../src/ai/synthesis-input';
+import {
+  createSynthesisFetchFilters,
+  prepareSynthesisEvents,
+  selectFetchedEvents,
+  MAX_SYNTHESIS_CONTENT_CHARS,
+} from '../src/ai/synthesis-input';
+import { resolveFilterFlags } from '../src/nostr/ingestion';
 
 const authorKey = generateSecretKey();
 const authorPubkey = getPublicKey(authorKey);
 const strangerKey = generateSecretKey();
 const zapServerKey = generateSecretKey();
 
-function signed(secretKey: Uint8Array, kind: number, content = 'hello', tags: string[][] = []): NostrEvent {
-  return finalizeEvent({ kind, content, tags, created_at: 1_760_000_000 }, secretKey);
+function signed(
+  secretKey: Uint8Array,
+  kind: number,
+  content = 'hello',
+  tags: string[][] = [],
+  createdAt = 1_760_000_000
+): NostrEvent {
+  return finalizeEvent({ kind, content, tags, created_at: createdAt }, secretKey);
 }
 
 describe('Security: synthesis request schema', () => {
@@ -105,5 +117,109 @@ describe('Security: synthesis event guard', () => {
     const bigTag = [['t', 'x'.repeat(MAX_SYNTHESIS_CONTENT_CHARS)]];
     expect(prepareSynthesisEvents(authorPubkey, [signed(authorKey, 1, 'hi', bigTag)]).ok).toBe(false);
   });
+});
+
+describe('Security: bounded and verified relay event selection', () => {
+  it('adds per-filter MAX_SYNTHESIS_EVENTS limits across author, metadata, and zap filters', () => {
+    const filters = createSynthesisFetchFilters({
+      pubkeys: [authorPubkey],
+      flags: resolveFilterFlags({ contentTypes: ['notes', 'zaps'] }),
+      since: 1_750_000_000,
+      until: 1_760_000_000,
+    });
+
+    expect(filters).toEqual([
+      {
+        authors: [authorPubkey],
+        kinds: [1, 6, 16],
+        since: 1_750_000_000,
+        until: 1_760_000_000,
+        limit: MAX_SYNTHESIS_EVENTS,
+      },
+      {
+        authors: [authorPubkey],
+        kinds: [0, 10002],
+        limit: MAX_SYNTHESIS_EVENTS,
+      },
+      {
+        kinds: [9735],
+        '#p': [authorPubkey],
+        since: 1_750_000_000,
+        until: 1_760_000_000,
+        limit: MAX_SYNTHESIS_EVENTS,
+      },
+    ]);
+  });
+
+  it('drops forged, cached-verified tampered, malformed, and filter-mismatched events', () => {
+    const filters = createSynthesisFetchFilters({
+      pubkeys: [authorPubkey],
+      flags: resolveFilterFlags({ contentTypes: ['notes', 'zaps'] }),
+      since: 1_760_000_000,
+      until: 1_760_000_500,
+    });
+
+    const validNote = signed(authorKey, 1, 'real note', [], 1_760_000_100);
+    const validZap = signed(zapServerKey, 9735, '', [['p', authorPubkey]], 1_760_000_200);
+
+    // Populate nostr-tools cached verification symbol on a valid event, then mutate its content.
+    const verifiedThenMutated = signed(authorKey, 1, 'before', [], 1_760_000_300);
+    expect(verifyEvent(verifiedThenMutated)).toBe(true);
+    verifiedThenMutated.content = 'tampered after verify';
+
+    const strangerNote = signed(strangerKey, 1, 'wrong author', [], 1_760_000_150);
+    const zapForStranger = signed(zapServerKey, 9735, '', [['p', getPublicKey(strangerKey)]], 1_760_000_160);
+    const outOfWindowNote = signed(authorKey, 1, 'too old', [], 1_750_000_000);
+    const forgedId = { ...signed(authorKey, 1, 'bad sig', [], 1_760_000_400), sig: '0'.repeat(128) };
+
+    const selected = selectFetchedEvents(
+      [
+        null,
+        { bogus: true },
+        verifiedThenMutated,
+        strangerNote,
+        zapForStranger,
+        outOfWindowNote,
+        forgedId,
+        validNote,
+        validZap,
+        validNote, // duplicate should be deduped
+      ],
+      filters
+    );
+
+    expect(selected.map((e) => e.id)).toEqual([validZap.id, validNote.id]);
+    expect(prepareSynthesisEvents(authorPubkey, selected).ok).toBe(true);
+  });
+
+  it('caps high-volume batches to MAX_SYNTHESIS_EVENTS newest-first and respects character budget', () => {
+    const filters = createSynthesisFetchFilters({
+      pubkeys: [authorPubkey],
+      flags: resolveFilterFlags({ contentTypes: ['notes'] }),
+      since: 1_760_000_000,
+      until: 1_760_010_000,
+    });
+
+    const events = Array.from({ length: MAX_SYNTHESIS_EVENTS + 30 }, (_, i) =>
+      signed(authorKey, 1, `note-${i}`, [], 1_760_000_000 + i)
+    );
+    const selected = selectFetchedEvents(events, filters);
+
+    expect(selected).toHaveLength(MAX_SYNTHESIS_EVENTS);
+    expect(selected[0]?.id).toBe(events[events.length - 1]?.id);
+    expect(selected[selected.length - 1]?.id).toBe(events[30]?.id);
+    expect(prepareSynthesisEvents(authorPubkey, selected).ok).toBe(true);
+
+    // Character budget: newest huge event fits, second huge event exceeds budget and is skipped,
+    // while a smaller older event still fits within MAX_SYNTHESIS_CONTENT_CHARS.
+    const hugeNewest = signed(authorKey, 1, 'a'.repeat(300_000), [], 1_760_005_000);
+    const hugeMiddle = signed(authorKey, 1, 'b'.repeat(300_000), [], 1_760_004_000);
+    const smallOlder = signed(authorKey, 1, 'fits fine', [], 1_760_003_000);
+    const oversizedSingle = signed(authorKey, 1, 'z'.repeat(MAX_SYNTHESIS_CONTENT_CHARS + 1), [], 1_760_006_000);
+
+    const budgeted = selectFetchedEvents([smallOlder, hugeMiddle, hugeNewest, oversizedSingle], filters);
+    expect(budgeted.map((e) => e.id)).toEqual([hugeNewest.id, smallOlder.id]);
+    expect(prepareSynthesisEvents(authorPubkey, budgeted).ok).toBe(true);
+  }, 30_000);
 });
 

@@ -9,7 +9,7 @@ import { parseProfileEvent, type ParsedProfile } from './parsers/profile';
 import { parseNoteEvent, type ParsedNote } from './parsers/note';
 import { parseArticleEvent, type ParsedArticle } from './parsers/article';
 import { parseVideoEvent, isValidMediaHighlight, type ParsedVideo } from './parsers/video';
-import { parseZapEvent, aggregateZapLeaderboard, type ParsedZap, type ZapLeaderboardEntry } from './parsers/zaps';
+import { verifyZapReceipt, aggregateZapLeaderboard, type ParsedZap, type ZapLeaderboardEntry } from './parsers/zaps';
 import { parseHighlightEvent, type ParsedHighlight } from './parsers/highlight';
 import { parseCalendarEvent, type ParsedCalendarEvent } from './parsers/calendar';
 import { parseLiveStreamEvent, type ParsedLiveStream } from './parsers/livestream';
@@ -64,6 +64,11 @@ export interface IngestionFilterOptions {
   includeAudio?: boolean;
   includePolls?: boolean;
   includeGit?: boolean;
+  /**
+   * LNURL `nostrPubkey` of the author's Lightning address. Zap receipts are only counted when signed
+   * by this key; without it no zap is counted (see `resolveAuthorZapReceiptSigner`).
+   */
+  zapReceiptSignerPubkey?: string;
 }
 
 export function resolveFilterFlags(filter?: IngestionFilterOptions): {
@@ -166,6 +171,50 @@ export interface NostrAuthorActivity {
   };
 }
 
+const REPLACEABLE_KIND_MIN = 10000;
+const REPLACEABLE_KIND_MAX = 20000;
+const ADDRESSABLE_KIND_MIN = 30000;
+const ADDRESSABLE_KIND_MAX = 40000;
+
+function isReplaceableKind(kind: number): boolean {
+  return (
+    kind === 0 ||
+    kind === 3 ||
+    (kind >= REPLACEABLE_KIND_MIN && kind < REPLACEABLE_KIND_MAX) ||
+    (kind >= ADDRESSABLE_KIND_MIN && kind < ADDRESSABLE_KIND_MAX)
+  );
+}
+
+/**
+ * Replaceable and addressable events are versioned by (kind, pubkey, d). Only the newest version of each
+ * key is kept; ties on `created_at` go to the lowest event id, as NIP-01 specifies.
+ */
+function replaceableKey(event: NostrEvent): string {
+  const isAddressable = event.kind >= ADDRESSABLE_KIND_MIN && event.kind < ADDRESSABLE_KIND_MAX;
+  const dTagValue = isAddressable ? (event.tags.find((tag) => tag[0] === 'd')?.[1] ?? '') : '';
+  return `${event.kind}:${event.pubkey}:${dTagValue}`;
+}
+
+function isNewerVersion(candidate: NostrEvent, current: NostrEvent): boolean {
+  if (candidate.created_at !== current.created_at) {
+    return candidate.created_at > current.created_at;
+  }
+  return candidate.id < current.id;
+}
+
+function dropSupersededReplaceableEvents(events: NostrEvent[]): NostrEvent[] {
+  const latestByKey = new Map<string, NostrEvent>();
+  for (const event of events) {
+    if (!isReplaceableKind(event.kind)) continue;
+    const key = replaceableKey(event);
+    const current = latestByKey.get(key);
+    if (!current || isNewerVersion(event, current)) {
+      latestByKey.set(key, event);
+    }
+  }
+  return events.filter((event) => !isReplaceableKind(event.kind) || latestByKey.get(replaceableKey(event)) === event);
+}
+
 /**
  * Normalizes and categorizes a collection of Nostr events for an author.
  */
@@ -196,7 +245,7 @@ export function processNostrAuthorEvents(
 
   const seenEventIds = new Set<string>();
 
-  for (const event of events) {
+  for (const event of dropSupersededReplaceableEvents(events)) {
     if (seenEventIds.has(event.id)) continue;
     seenEventIds.add(event.id);
 
@@ -237,8 +286,11 @@ export function processNostrAuthorEvents(
           break;
         case 9735: {
           if (flags.includeZaps) {
-            const zap = parseZapEvent(event);
-            if (zap.recipientPubkey === authorPubkey) {
+            const zap = verifyZapReceipt(event, {
+              authorPubkey,
+              receiptSignerPubkey: filter?.zapReceiptSignerPubkey,
+            });
+            if (zap) {
               zaps.push(zap);
             }
           }

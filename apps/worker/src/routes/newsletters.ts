@@ -25,6 +25,7 @@ import {
   type GeminiModelName,
   type NostrWebClientProvider,
   resolveFilterFlags,
+  resolveAuthorZapReceiptSigner,
   SynthesizeRequestSchema,
   prepareSynthesisEvents,
   UNSUBSCRIBE_URL_PLACEHOLDER,
@@ -240,7 +241,11 @@ newslettersRouter.post('/synthesize', async (c) => {
   try {
     // 2. Build author activity from the verified events with content filters
     const filterFlags = resolveFilterFlags(body);
-    const activity = processNostrAuthorEvents(user.pubkey, preparedEvents.events, filterFlags);
+    const zapReceiptSignerPubkey = await resolveAuthorZapReceiptSigner(user.pubkey, preparedEvents.events);
+    const activity = processNostrAuthorEvents(user.pubkey, preparedEvents.events, {
+      ...filterFlags,
+      zapReceiptSignerPubkey,
+    });
 
     // 3. Synthesize structured newsletter JSON with Gemini
     const synthesis = await synthesizeNewsletter(activity, {

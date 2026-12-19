@@ -6,15 +6,17 @@ import {
   processNostrAuthorEvents,
   DEFAULT_BOOTSTRAP_RELAYS,
   fetchEventsFromRelays,
-  parseZapEvent,
+  resolveAuthorZapReceiptSigner,
   type NostrContentType,
-  NOSTR_CONTENT_KINDS,
   resolveFilterFlags,
   validateRelayUrl,
+  selectFetchedEvents,
   MAX_SYNTHESIS_EVENTS,
 } from '@nostr-newsletter/core';
-import type { NostrEvent } from 'nostr-tools';
+import type { Filter, NostrEvent } from 'nostr-tools';
 import type { Bindings, Variables, ApiResponse } from '../types';
+import { fetchActivityEvents } from './nostr-fetch-activity';
+export { filterDiscoveredRelays, MAX_DISCOVERED_RELAYS } from './nostr-fetch-activity';
 
 export const nostrRouter = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
@@ -24,8 +26,6 @@ nostrRouter.use('*', nip98AuthMiddleware);
 export const MAX_RELAYS_PER_REQUEST = 10;
 /** Author pubkeys accepted per activity request. */
 export const MAX_PUBKEYS_PER_REQUEST = 10;
-/** Additional NIP-65 outbox relays the worker will connect to per request. */
-export const MAX_DISCOVERED_RELAYS = 10;
 /** Client-supplied events accepted by /fetch-activity (same budget as synthesis). */
 export const MAX_ACTIVITY_EVENTS = MAX_SYNTHESIS_EVENTS;
 /** Longest `since`..`until` window a relay query may cover. */
@@ -60,19 +60,6 @@ function parseClientRelays(input: unknown, env: Bindings): Parsed<string[]> {
     relays.add(check.url);
   }
   return { ok: true, value: Array.from(relays) };
-}
-
-/** Keeps only discovered (attacker-controllable NIP-65) relays that pass SSRF validation. */
-export function filterDiscoveredRelays(candidates: string[], known: string[], env: Bindings): string[] {
-  const accepted: string[] = [];
-  for (const candidate of candidates) {
-    if (accepted.length >= MAX_DISCOVERED_RELAYS) break;
-    const check = validateRelayUrl(candidate, { allowInsecure: allowsInsecureRelays(env) });
-    if (!check.allowed || !check.url) continue;
-    if (known.includes(check.url) || accepted.includes(check.url)) continue;
-    accepted.push(check.url);
-  }
-  return accepted;
 }
 
 function parsePubkeys(body: { pubkey?: unknown; pubkeys?: unknown }, fallback: string): Parsed<string[]> {
@@ -186,14 +173,16 @@ nostrRouter.post('/resolve-relays', async (c) => {
       allRelays: queryRelays,
     };
 
+    const nip65Filter: Filter = { kinds: [10002], authors: [hexPubkey], limit: 5 };
     const nip65Events = await fetchEventsFromRelays(
       queryRelays,
-      [{ kinds: [10002], authors: [hexPubkey], limit: 1 }],
+      [nip65Filter],
       { timeoutMs: 3500 }
     );
 
-    if (nip65Events.length > 0 && nip65Events[0]) {
-      relaySet = extractAuthorRelays(hexPubkey, nip65Events[0].tags);
+    const latestNip65 = selectFetchedEvents(nip65Events, [nip65Filter])[0];
+    if (latestNip65) {
+      relaySet = extractAuthorRelays(hexPubkey, latestNip65.tags);
     }
 
     return c.json<ApiResponse>({
@@ -260,138 +249,24 @@ nostrRouter.post('/fetch-activity', async (c) => {
 
   try {
     const normalizedPubkeys = pubkeys.value;
-    let rawEvents: NostrEvent[] = clientEvents;
-    let effectiveRelays: string[] = [];
-
     const flags = resolveFilterFlags(body);
+    const applyWindowToClientEvents =
+      body.since !== undefined || body.sinceDays !== undefined || body.until !== undefined;
+    const { rawEvents, effectiveRelays } = await fetchActivityEvents({
+      pubkeys: normalizedPubkeys,
+      clientEvents,
+      relays: clientRelays.value,
+      flags,
+      window: window.value,
+      applyWindowToClientEvents,
+      env: c.env,
+    });
 
-    if (rawEvents.length === 0) {
-      effectiveRelays = Array.from(new Set([...DEFAULT_BOOTSTRAP_RELAYS, ...clientRelays.value]));
-      console.log(`[Worker /fetch-activity] Effective relays to query:`, effectiveRelays);
-
-      const { since, until } = window.value;
-      console.log(`[Worker /fetch-activity] Time range: since=${since} (${new Date(since * 1000).toISOString()}), until=${until} (${new Date(until * 1000).toISOString()})`);
-
-      // Construct targeted multi-filter query for single REQ
-      const kindsToQuery: number[] = [];
-      if (flags.includeNotes) kindsToQuery.push(...NOSTR_CONTENT_KINDS.notes);
-      if (flags.includeArticles) kindsToQuery.push(...NOSTR_CONTENT_KINDS.articles);
-      if (flags.includeVideos) kindsToQuery.push(...NOSTR_CONTENT_KINDS.videos);
-      if (flags.includeHighlights) kindsToQuery.push(...NOSTR_CONTENT_KINDS.highlights);
-      if (flags.includeReading) kindsToQuery.push(...NOSTR_CONTENT_KINDS.reading);
-      if (flags.includeWatching) kindsToQuery.push(...NOSTR_CONTENT_KINDS.watching);
-      if (flags.includeBookmarks) kindsToQuery.push(...NOSTR_CONTENT_KINDS.bookmarks);
-      if (flags.includeEvents) kindsToQuery.push(...NOSTR_CONTENT_KINDS.events);
-      if (flags.includeLiveStreams) kindsToQuery.push(...NOSTR_CONTENT_KINDS.livestreams);
-      if (flags.includeAudio) kindsToQuery.push(...NOSTR_CONTENT_KINDS.audio);
-      if (flags.includePolls) kindsToQuery.push(...NOSTR_CONTENT_KINDS.polls);
-      if (flags.includeGit) kindsToQuery.push(...NOSTR_CONTENT_KINDS.git);
-
-      const filters: any[] = [];
-
-      if (kindsToQuery.length > 0) {
-        const authorFilter: any = {
-          kinds: Array.from(new Set(kindsToQuery)),
-          authors: normalizedPubkeys,
-          until,
-        };
-        if (since && since > 0) {
-          authorFilter.since = since;
-        }
-        filters.push(authorFilter);
-      }
-
-      const profileFilter: any = {
-        kinds: [0, 10002],
-        authors: normalizedPubkeys,
-      };
-      filters.push(profileFilter);
-
-      if (flags.includeZaps) {
-        const zapFilter: any = {
-          kinds: [9735],
-          '#p': normalizedPubkeys,
-          until,
-        };
-        if (since && since > 0) {
-          zapFilter.since = since;
-        }
-        filters.push(zapFilter);
-      }
-
-      console.log(`[Worker /fetch-activity] Sending filters:`, JSON.stringify(filters));
-
-      // Fetch from bootstrap and custom relays
-      rawEvents = await fetchEventsFromRelays(effectiveRelays, filters, { timeoutMs: 5000 });
-      console.log(`[Worker /fetch-activity] Raw events fetched: ${rawEvents.length}`);
-
-      // Check if NIP-65 discovered new write relays not yet queried. Anyone can publish a kind 10002
-      // list naming arbitrary hosts, so candidates go through SSRF validation and a hard cap.
-      const discoveredCandidates: string[] = [];
-      for (const ev of rawEvents) {
-        if (ev.kind === 10002 && normalizedPubkeys.includes(ev.pubkey)) {
-          const authorRelays = extractAuthorRelays(ev.pubkey, ev.tags);
-          discoveredCandidates.push(...authorRelays.writeRelays);
-        }
-      }
-      const discoveredRelays = filterDiscoveredRelays(discoveredCandidates, effectiveRelays, c.env);
-
-      // If additional author outbox relays were discovered, query them in parallel
-      if (discoveredRelays.length > 0) {
-        console.log(`[Worker /fetch-activity] Discovered additional outbox relays:`, discoveredRelays);
-        const outboxEvents = await fetchEventsFromRelays(discoveredRelays, filters, {
-          timeoutMs: 4000,
-        });
-        const eventMap = new Map<string, NostrEvent>();
-        for (const ev of [...rawEvents, ...outboxEvents]) {
-          if (ev && ev.id && !eventMap.has(ev.id)) {
-            eventMap.set(ev.id, ev);
-          }
-        }
-        rawEvents = Array.from(eventMap.values());
-        effectiveRelays.push(...discoveredRelays);
-      }
-
-      // Discover zapper pubkeys and fetch their Kind 0 profiles if missing
-      const zapperPubkeys = new Set<string>();
-      for (const ev of rawEvents) {
-        if (ev.kind === 9735) {
-          try {
-            const parsedZap = parseZapEvent(ev);
-            if (parsedZap.senderPubkey) {
-              zapperPubkeys.add(parsedZap.senderPubkey);
-            }
-          } catch {
-            // ignore malformed zap
-          }
-        }
-      }
-
-      if (zapperPubkeys.size > 0) {
-        const existingProfiles = new Set(
-          rawEvents.filter((ev) => ev.kind === 0).map((ev) => ev.pubkey)
-        );
-        const missing = Array.from(zapperPubkeys).filter((pk) => !existingProfiles.has(pk));
-        if (missing.length > 0) {
-          console.log(`[Worker /fetch-activity] Fetching profiles for ${missing.length} zappers`);
-          const zapperProfiles = await fetchEventsFromRelays(
-            effectiveRelays,
-            [{ kinds: [0], authors: missing.slice(0, 15) }],
-            { timeoutMs: 3500 }
-          );
-          const eventMap = new Map<string, NostrEvent>();
-          for (const ev of [...rawEvents, ...zapperProfiles]) {
-            if (ev && ev.id && !eventMap.has(ev.id)) {
-              eventMap.set(ev.id, ev);
-            }
-          }
-          rawEvents = Array.from(eventMap.values());
-        }
-      }
-    }
-
-    const activities = normalizedPubkeys.map((pubkey: string) =>
-      processNostrAuthorEvents(pubkey, rawEvents, flags)
+    const activities = await Promise.all(
+      normalizedPubkeys.map(async (pubkey: string) => {
+        const zapReceiptSignerPubkey = await resolveAuthorZapReceiptSigner(pubkey, rawEvents);
+        return processNostrAuthorEvents(pubkey, rawEvents, { ...flags, zapReceiptSignerPubkey });
+      })
     );
 
     const primaryActivity = activities[0];

@@ -3,14 +3,47 @@
  * Bounds and authenticates client-supplied Nostr events before they reach the AI prompt.
  */
 
-import { verifyEvent, type NostrEvent } from 'nostr-tools';
-import { MAX_SYNTHESIS_EVENTS, type SignedNostrEvent } from './schemas';
+import { matchFilters, verifyEvent, type Filter, type NostrEvent } from 'nostr-tools';
+import { MAX_SYNTHESIS_EVENTS, SignedNostrEventSchema, type SignedNostrEvent } from './schemas';
+import { NOSTR_CONTENT_KINDS, type NostrContentType, type resolveFilterFlags } from '../nostr/ingestion';
 
 /** Maximum combined characters of event content and tag values forwarded to synthesis. */
 export const MAX_SYNTHESIS_CONTENT_CHARS = 500_000;
 
 const PROFILE_KIND = 0;
 const ZAP_RECEIPT_KIND = 9735;
+const RELAY_LIST_KIND = 10002;
+type FetchFlags = ReturnType<typeof resolveFilterFlags>;
+const CONTENT_FLAGS: [keyof FetchFlags, NostrContentType][] = [
+  ['includeNotes', 'notes'], ['includeArticles', 'articles'], ['includeVideos', 'videos'],
+  ['includeHighlights', 'highlights'], ['includeReading', 'reading'], ['includeWatching', 'watching'],
+  ['includeBookmarks', 'bookmarks'], ['includeEvents', 'events'], ['includeLiveStreams', 'livestreams'],
+  ['includeAudio', 'audio'], ['includePolls', 'polls'], ['includeGit', 'git'],
+];
+
+/** The same bounded query contract is enforced on relay responses by both fetch paths. */
+export function createSynthesisFetchFilters(options: {
+  pubkeys: string[];
+  flags: FetchFlags;
+  since?: number;
+  until?: number;
+}): Filter[] {
+  const { pubkeys, flags, since, until } = options;
+  const kinds = CONTENT_FLAGS.flatMap(([flag, type]) => flags[flag] ? NOSTR_CONTENT_KINDS[type] : []);
+  const window = {
+    ...(since !== undefined && since > 0 ? { since } : {}),
+    ...(until !== undefined ? { until } : {}),
+  };
+  const filters: Filter[] = [];
+  if (kinds.length > 0) {
+    filters.push({ authors: pubkeys, kinds: [...new Set(kinds)], ...window, limit: MAX_SYNTHESIS_EVENTS });
+  }
+  filters.push({ authors: pubkeys, kinds: [PROFILE_KIND, RELAY_LIST_KIND], limit: MAX_SYNTHESIS_EVENTS });
+  if (flags.includeZaps) {
+    filters.push({ kinds: [ZAP_RECEIPT_KIND], '#p': pubkeys, ...window, limit: MAX_SYNTHESIS_EVENTS });
+  }
+  return filters;
+}
 
 export type SynthesisEventsResult =
   | { ok: true; events: NostrEvent[]; droppedCount: number }
@@ -22,6 +55,32 @@ function eventSize(event: SignedNostrEvent): number {
     for (const value of tag) size += value.length;
   }
   return size;
+}
+
+/**
+ * Selects relay results for synthesis without trusting relay filters or cached verification flags.
+ * Oversized, malformed, forged and unrelated events are dropped before they can poison a request.
+ */
+export function selectFetchedEvents(events: readonly unknown[], filters: Filter[]): NostrEvent[] {
+  const candidates: NostrEvent[] = [];
+  for (const event of events) {
+    // Parsing strips both unknown fields and nostr-tools' cached verification symbol.
+    const parsed = SignedNostrEventSchema.safeParse(event);
+    if (!parsed.success || eventSize(parsed.data) > MAX_SYNTHESIS_CONTENT_CHARS) continue;
+    if (matchFilters(filters, parsed.data)) candidates.push(parsed.data);
+  }
+  candidates.sort((a, b) => b.created_at - a.created_at || a.id.localeCompare(b.id));
+  const accepted = new Map<string, NostrEvent>();
+  let totalChars = 0;
+  for (const candidate of candidates) {
+    if (accepted.size >= MAX_SYNTHESIS_EVENTS) break;
+    const size = eventSize(candidate);
+    if (accepted.has(candidate.id) || totalChars + size > MAX_SYNTHESIS_CONTENT_CHARS) continue;
+    if (!verifyEvent(candidate)) continue;
+    accepted.set(candidate.id, candidate);
+    totalChars += size;
+  }
+  return [...accepted.values()];
 }
 
 /**
