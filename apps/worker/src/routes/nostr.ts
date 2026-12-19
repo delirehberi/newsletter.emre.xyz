@@ -10,9 +10,10 @@ import {
   type NostrContentType,
   resolveFilterFlags,
   validateRelayUrl,
+  selectFetchedEvents,
   MAX_SYNTHESIS_EVENTS,
 } from '@nostr-newsletter/core';
-import type { NostrEvent } from 'nostr-tools';
+import type { Filter, NostrEvent } from 'nostr-tools';
 import type { Bindings, Variables, ApiResponse } from '../types';
 import { fetchActivityEvents } from './nostr-fetch-activity';
 export { filterDiscoveredRelays, MAX_DISCOVERED_RELAYS } from './nostr-fetch-activity';
@@ -172,14 +173,16 @@ nostrRouter.post('/resolve-relays', async (c) => {
       allRelays: queryRelays,
     };
 
+    const nip65Filter: Filter = { kinds: [10002], authors: [hexPubkey], limit: 5 };
     const nip65Events = await fetchEventsFromRelays(
       queryRelays,
-      [{ kinds: [10002], authors: [hexPubkey], limit: 1 }],
+      [nip65Filter],
       { timeoutMs: 3500 }
     );
 
-    if (nip65Events.length > 0 && nip65Events[0]) {
-      relaySet = extractAuthorRelays(hexPubkey, nip65Events[0].tags);
+    const latestNip65 = selectFetchedEvents(nip65Events, [nip65Filter])[0];
+    if (latestNip65) {
+      relaySet = extractAuthorRelays(hexPubkey, latestNip65.tags);
     }
 
     return c.json<ApiResponse>({
@@ -247,9 +250,16 @@ nostrRouter.post('/fetch-activity', async (c) => {
   try {
     const normalizedPubkeys = pubkeys.value;
     const flags = resolveFilterFlags(body);
+    const applyWindowToClientEvents =
+      body.since !== undefined || body.sinceDays !== undefined || body.until !== undefined;
     const { rawEvents, effectiveRelays } = await fetchActivityEvents({
-      pubkeys: normalizedPubkeys, clientEvents, relays: clientRelays.value,
-      flags, window: window.value, env: c.env,
+      pubkeys: normalizedPubkeys,
+      clientEvents,
+      relays: clientRelays.value,
+      flags,
+      window: window.value,
+      applyWindowToClientEvents,
+      env: c.env,
     });
 
     const activities = await Promise.all(

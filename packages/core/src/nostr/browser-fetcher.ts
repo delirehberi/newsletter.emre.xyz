@@ -7,15 +7,15 @@
  * Never import from a Cloudflare Worker.
  */
 
-import type { NostrEvent } from 'nostr-tools';
+import type { Filter, NostrEvent } from 'nostr-tools';
 import { fetchEventsFromRelays } from './fetcher';
 import { extractAuthorRelays, normalizeRelayUrl, DEFAULT_BOOTSTRAP_RELAYS } from './nip65';
 import { parseZapEvent } from './parsers/zaps';
 import {
   type NostrContentType,
-  NOSTR_CONTENT_KINDS,
   resolveFilterFlags,
 } from './ingestion';
+import { createSynthesisFetchFilters, selectFetchedEvents } from '../ai/synthesis-input';
 
 export interface BrowserFetchOptions {
   /** Lookback window in seconds from now. Omit for all-time. */
@@ -42,212 +42,112 @@ export interface BrowserFetchResult {
   relaysQueried: string[];
 }
 
-/**
- * Resolves the NIP-65 outbox write relays for a pubkey by querying bootstrap relays.
- * Returns discovered write-relay URLs, falling back to bootstrap if none found.
- */
-async function resolveOutboxRelays(
-  pubkey: string,
-  timeoutMs: number,
-  bootstrapRelays: string[] = DEFAULT_BOOTSTRAP_RELAYS
-): Promise<string[]> {
-  try {
-    const nip65Events = await fetchEventsFromRelays(
-      bootstrapRelays,
-      [{ kinds: [10002, 3], authors: [pubkey], limit: 5 }],
-      { timeoutMs }
-    );
+const DEFAULT_TIMEOUT_MS = 8_000;
+const DISCOVERY_TIMEOUT_MS = 4_000;
+const MAX_CONCURRENT_RELAYS = 8;
+const MAX_PROFILE_RELAYS = 4;
+const MAX_ZAPPER_PROFILES = 15;
+const RELAY_LIST_LIMIT = 5;
+const PROFILE_KIND = 0;
+const CONTACT_LIST_KIND = 3;
+const RELAY_LIST_KIND = 10002;
+const ZAP_RECEIPT_KIND = 9735;
+const HEX_PUBKEY_PATTERN = /^[0-9a-f]{64}$/;
 
-    const discovered = new Set<string>();
-    for (const ev of nip65Events) {
-      if (ev.kind === 10002 && ev.tags) {
-        const relaySet = extractAuthorRelays(pubkey, ev.tags);
-        for (const r of relaySet.writeRelays) {
-          discovered.add(normalizeRelayUrl(r));
-        }
-      } else if (ev.kind === 3 && ev.content) {
-        try {
-          const parsed = JSON.parse(ev.content);
-          if (parsed && typeof parsed === 'object') {
-            for (const [rUrl, info] of Object.entries(parsed)) {
-              if (!info || (info as any).write !== false) {
-                discovered.add(normalizeRelayUrl(rUrl));
-              }
-            }
-          }
-        } catch {
-          // ignore unparseable kind 3 content
-        }
-      }
+function normalizeRelays(relays: string[]): string[] {
+  const normalized: string[] = [];
+  for (const relay of relays) {
+    try {
+      normalized.push(normalizeRelayUrl(relay));
+    } catch (error) {
+      console.warn('[BrowserFetcher] Skipping invalid relay URL:', relay, error);
     }
-
-    if (discovered.size > 0) {
-      return Array.from(discovered);
-    }
-  } catch (err) {
-    console.warn('[BrowserFetcher] Failed to resolve outbox relays:', err);
   }
-
-  return [...bootstrapRelays];
+  return normalized;
 }
 
-/**
- * Fetches Nostr events for a single pubkey directly from the author's own relays
- * and bootstrap relays via native WebSockets.
- *
- * Flow:
- * 1. Gather author's own relays (passed by caller, discovered via NIP-65, or bootstrap)
- * 2. Connect concurrently to the target relays
- * 3. Deduplicate events and return
- *
- * @param pubkey   Hex pubkey of the author to fetch events for
- * @param options  Fetch configuration (time window, user relays, extra relays, timeout)
- */
+function readLegacyWriteRelays(content: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(content);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return [];
+    return Object.entries(parsed).filter(([, info]: [string, unknown]) =>
+      !info || typeof info !== 'object' || !('write' in info) || info.write !== false
+    ).map(([url]) => url);
+  } catch (error) {
+    console.warn('[BrowserFetcher] Invalid legacy relay list:', error);
+    return [];
+  }
+}
+
+/** Uses only the newest authenticated relay list from the requested author (NIP-65 before legacy kind 3). */
+async function resolveOutboxRelays(pubkey: string, timeoutMs: number): Promise<string[]> {
+  const nip65Filter: Filter = { kinds: [RELAY_LIST_KIND], authors: [pubkey], limit: RELAY_LIST_LIMIT };
+  const contactFilter: Filter = { kinds: [CONTACT_LIST_KIND], authors: [pubkey], limit: RELAY_LIST_LIMIT };
+  try {
+    const batch = await fetchEventsFromRelays(DEFAULT_BOOTSTRAP_RELAYS, [nip65Filter, contactFilter], { timeoutMs });
+    const latestNip65 = selectFetchedEvents(batch, [nip65Filter])[0];
+    if (latestNip65) {
+      const relays = normalizeRelays(extractAuthorRelays(pubkey, latestNip65.tags).writeRelays);
+      if (relays.length > 0) return relays;
+    }
+    const latestContact = selectFetchedEvents(batch, [contactFilter])[0];
+    if (latestContact) {
+      const relays = normalizeRelays(readLegacyWriteRelays(latestContact.content));
+      if (relays.length > 0) return relays;
+    }
+  } catch (error) {
+    console.warn('[BrowserFetcher] Failed to resolve outbox relays:', error);
+  }
+  return [...DEFAULT_BOOTSTRAP_RELAYS];
+}
+
+async function fetchZapperProfiles(
+  events: NostrEvent[], relays: string[], filters: Filter[], timeoutMs: number
+): Promise<NostrEvent[]> {
+  const existingProfiles = new Set(events.filter((event) => event.kind === PROFILE_KIND).map((event) => event.pubkey));
+  const zappers = new Set<string>();
+  for (const event of events) {
+    if (event.kind !== ZAP_RECEIPT_KIND) continue;
+    try {
+      const sender = parseZapEvent(event).senderPubkey?.toLowerCase();
+      if (sender && HEX_PUBKEY_PATTERN.test(sender) && !existingProfiles.has(sender)) zappers.add(sender);
+    } catch (error) {
+      console.warn('[BrowserFetcher] Skipping malformed zap:', error);
+    }
+  }
+  const missing = [...zappers].slice(0, MAX_ZAPPER_PROFILES);
+  if (missing.length === 0) return events;
+  const profileFilter: Filter = { kinds: [PROFILE_KIND], authors: missing, limit: MAX_ZAPPER_PROFILES };
+  const batch = await fetchEventsFromRelays(relays.slice(0, MAX_PROFILE_RELAYS), [profileFilter], {
+    timeoutMs: Math.min(timeoutMs, DISCOVERY_TIMEOUT_MS),
+  });
+  const verifiedProfiles = selectFetchedEvents(batch, [profileFilter]);
+  return selectFetchedEvents([...events, ...verifiedProfiles], [...filters, profileFilter]);
+}
+
+/** Fetches bounded, authenticated author activity directly over browser WebSockets. */
 export async function fetchAuthorEventsInBrowser(
   pubkey: string,
   options: BrowserFetchOptions = {}
 ): Promise<BrowserFetchResult> {
-  const timeoutMs = options.timeoutMs ?? 8000;
-  const nowSec = Math.floor(Date.now() / 1000);
-  const until = options.until ?? nowSec;
-
-  // Step 1: Collect user's own supplied relays
-  const userRelays = (options.relays ?? [])
-    .map(normalizeRelayUrl)
-    .filter(Boolean);
-
-  const extraRelays = (options.extraRelays ?? [])
-    .map(normalizeRelayUrl)
-    .filter(Boolean);
-
-  // If caller did not provide user relays, discover their NIP-65 outbox relays
-  let discoveredRelays: string[] = [];
-  if (userRelays.length === 0) {
-    discoveredRelays = await resolveOutboxRelays(pubkey, Math.min(timeoutMs, 4000));
-  }
-
-  // Combine relays: user relays first, then discovered outbox relays, extra relays, and bootstrap
-  const combinedRelays = new Set<string>([
-    ...userRelays,
-    ...discoveredRelays,
-    ...extraRelays,
-    ...DEFAULT_BOOTSTRAP_RELAYS.map(normalizeRelayUrl),
-  ]);
-
-  // Limit to 8 concurrent relays to avoid browser socket exhaustion
-  const targetRelays = Array.from(combinedRelays).slice(0, 8);
-
-  console.log(`[BrowserFetcher] Querying ${targetRelays.length} relays for author ${pubkey}:`, targetRelays);
-
-  // Step 2: Build filters based on content type selections
-  const flags = resolveFilterFlags({
-    contentTypes: options.contentTypes,
-  });
-
-  const kindsToQuery: number[] = [];
-  if (flags.includeNotes) kindsToQuery.push(...NOSTR_CONTENT_KINDS.notes);
-  if (flags.includeArticles) kindsToQuery.push(...NOSTR_CONTENT_KINDS.articles);
-  if (flags.includeVideos) kindsToQuery.push(...NOSTR_CONTENT_KINDS.videos);
-  if (flags.includeHighlights) kindsToQuery.push(...NOSTR_CONTENT_KINDS.highlights);
-  if (flags.includeReading) kindsToQuery.push(...NOSTR_CONTENT_KINDS.reading);
-  if (flags.includeWatching) kindsToQuery.push(...NOSTR_CONTENT_KINDS.watching);
-  if (flags.includeBookmarks) kindsToQuery.push(...NOSTR_CONTENT_KINDS.bookmarks);
-  if (flags.includeEvents) kindsToQuery.push(...NOSTR_CONTENT_KINDS.events);
-  if (flags.includeLiveStreams) kindsToQuery.push(...NOSTR_CONTENT_KINDS.livestreams);
-  if (flags.includeAudio) kindsToQuery.push(...NOSTR_CONTENT_KINDS.audio);
-  if (flags.includePolls) kindsToQuery.push(...NOSTR_CONTENT_KINDS.polls);
-  if (flags.includeGit) kindsToQuery.push(...NOSTR_CONTENT_KINDS.git);
-
-  const reqFilters: Record<string, unknown>[] = [];
-
-  if (kindsToQuery.length > 0) {
-    const authorFilter: Record<string, unknown> = {
-      kinds: Array.from(new Set(kindsToQuery)),
-      authors: [pubkey],
-      until,
-    };
-    if (options.since !== undefined && options.since > 0) {
-      authorFilter['since'] = options.since;
-    }
-    reqFilters.push(authorFilter);
-  }
-
-  // Profile filter always included for creator metadata & outbox discovery
-  const profileFilter: Record<string, unknown> = {
-    kinds: [0, 10002],
-    authors: [pubkey],
-  };
-  reqFilters.push(profileFilter);
-
-  if (flags.includeZaps) {
-    const zapFilter: Record<string, unknown> = {
-      kinds: [9735],
-      '#p': [pubkey],
-      until,
-    };
-    if (options.since !== undefined && options.since > 0) {
-      zapFilter['since'] = options.since;
-    }
-    reqFilters.push(zapFilter);
-  }
-
-  // Step 3: Fetch directly from target relays concurrently
-  const eventMap = new Map<string, NostrEvent>();
-
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const until = options.until ?? Math.floor(Date.now() / 1000);
+  const userRelays = normalizeRelays(options.relays ?? []);
+  const discovered = userRelays.length === 0
+    ? await resolveOutboxRelays(pubkey, Math.min(timeoutMs, DISCOVERY_TIMEOUT_MS)) : [];
+  const targetRelays = [...new Set([
+    ...userRelays, ...discovered, ...normalizeRelays(options.extraRelays ?? []),
+    ...normalizeRelays(DEFAULT_BOOTSTRAP_RELAYS),
+  ])].slice(0, MAX_CONCURRENT_RELAYS);
+  const flags = resolveFilterFlags({ contentTypes: options.contentTypes });
+  const filters = createSynthesisFetchFilters({ pubkeys: [pubkey], flags, since: options.since, until });
+  let events: NostrEvent[] = [];
   try {
-    const batch = await fetchEventsFromRelays(targetRelays, reqFilters, {
-      timeoutMs,
-      onProgress: options.onProgress,
-    });
-    for (const ev of batch) {
-      if (ev?.id && !eventMap.has(ev.id)) {
-        eventMap.set(ev.id, ev);
-      }
-    }
-
-    // Step 4: Discover zapper pubkeys and fetch their Kind 0 profiles if missing (only when zaps are included)
-    if (flags.includeZaps) {
-      const zapperPubkeys = new Set<string>();
-      for (const ev of eventMap.values()) {
-        if (ev.kind === 9735) {
-          try {
-            const parsedZap = parseZapEvent(ev);
-            if (parsedZap.senderPubkey) {
-              zapperPubkeys.add(parsedZap.senderPubkey);
-            }
-          } catch {
-            // ignore malformed zap
-          }
-        }
-      }
-
-      if (zapperPubkeys.size > 0) {
-        const existingProfiles = new Set(
-          Array.from(eventMap.values())
-            .filter((ev) => ev.kind === 0)
-            .map((ev) => ev.pubkey)
-        );
-        const missing = Array.from(zapperPubkeys).filter((pk) => !existingProfiles.has(pk));
-        if (missing.length > 0) {
-          const zapperProfiles = await fetchEventsFromRelays(
-            targetRelays.slice(0, 4),
-            [{ kinds: [0], authors: missing.slice(0, 15) }],
-            { timeoutMs: Math.min(timeoutMs, 4000) }
-          );
-          for (const ev of zapperProfiles) {
-            if (ev?.id && !eventMap.has(ev.id)) {
-              eventMap.set(ev.id, ev);
-            }
-          }
-        }
-      }
-    }
-  } catch (err) {
-    console.warn('[BrowserFetcher] Error querying relays:', err);
+    const batch = await fetchEventsFromRelays(targetRelays, filters, { timeoutMs, onProgress: options.onProgress });
+    events = selectFetchedEvents(batch, filters);
+    if (flags.includeZaps) events = await fetchZapperProfiles(events, targetRelays, filters, timeoutMs);
+  } catch (error) {
+    console.warn('[BrowserFetcher] Error querying relays:', error);
   }
-
-  return {
-    events: Array.from(eventMap.values()),
-    relaysQueried: targetRelays,
-  };
+  return { events, relaysQueried: targetRelays };
 }
