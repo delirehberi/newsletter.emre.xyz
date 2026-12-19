@@ -5,4 +5,5 @@ export * from './billing';
 export * from './webhooks';
 export * from './security';
 export * from './dm';
+export * from './subscriptions';
 export * from './relations';

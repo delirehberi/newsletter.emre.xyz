@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { sha256 } from '@noble/hashes/sha2.js';
-import { bech32, utf8 } from '@scure/base';
 import { finalizeEvent, generateSecretKey, getPublicKey, type NostrEvent } from 'nostr-tools';
+import { buildZapInvoice } from './helpers/zap-invoice';
+import { verifySubscriptionZap } from '../../billing/subscriptions';
 import { processNostrAuthorEvents } from '../ingestion';
 import { resolveAuthorZapReceiptSigner, verifyZapReceipt } from '../parsers/zaps';
 
 const CREATED_AT = 1_760_000_000;
-const BOLT11_SIGNATURE_WORDS = 104;
-const BOLT11_PAYMENT_HASH_TAG = 1;
-const BOLT11_DESCRIPTION_HASH_TAG = 23;
 const INVOICE_AMOUNT_PREFIX = '10u';
 const INVOICE_AMOUNT_SATS = 1_000;
 const ATTACKER_AMOUNT_TAG_MSATS = '999999999000';
@@ -20,25 +17,6 @@ const senderPubkey = getPublicKey(senderKey);
 const lnurlSignerKey = generateSecretKey();
 const lnurlSignerPubkey = getPublicKey(lnurlSignerKey);
 const attackerKey = generateSecretKey();
-
-function bolt11TaggedField(tagValue: number, data: Uint8Array): number[] {
-  const words = Array.from(bech32.toWords(data));
-  return [tagValue, Math.floor(words.length / 32), words.length % 32, ...words];
-}
-
-/** Builds a BOLT-11 invoice with a description hash; the node signature is zeroed (the parser does not check it). */
-function buildInvoice(amountPrefix: string, descriptionHash: Uint8Array): string {
-  const paymentHash = sha256(utf8.decode('payment-preimage-for-tests'));
-  const timestampWords = new Array<number>(7).fill(0);
-  const signatureWords = new Array<number>(BOLT11_SIGNATURE_WORDS).fill(0);
-  const words = [
-    ...timestampWords,
-    ...bolt11TaggedField(BOLT11_PAYMENT_HASH_TAG, paymentHash),
-    ...bolt11TaggedField(BOLT11_DESCRIPTION_HASH_TAG, descriptionHash),
-    ...signatureWords,
-  ];
-  return bech32.encode(`lnbc${amountPrefix}`, words, false);
-}
 
 interface ReceiptOptions {
   signerKey?: Uint8Array;
@@ -65,9 +43,9 @@ function buildZapReceipt(options: ReceiptOptions = {}): NostrEvent {
       senderKey
     );
   const descriptionJson = JSON.stringify(zapRequest);
-  const invoice = buildInvoice(
+  const invoice = buildZapInvoice(
     options.amountPrefix ?? INVOICE_AMOUNT_PREFIX,
-    sha256(utf8.decode(options.invoiceDescriptionJson ?? descriptionJson))
+    options.invoiceDescriptionJson ?? descriptionJson
   );
   return finalizeEvent(
     {
@@ -85,6 +63,38 @@ function buildZapReceipt(options: ReceiptOptions = {}): NostrEvent {
 }
 
 const expectation = { authorPubkey, receiptSignerPubkey: lnurlSignerPubkey };
+
+describe('Security: paid tier proof', () => {
+  const term = 86_400;
+  const proof = {
+    ...expectation,
+    subscriberPubkey: senderPubkey,
+    tier: { priceSats: INVOICE_AMOUNT_SATS, durationDays: 1 },
+    now: CREATED_AT,
+  };
+
+  it('grants one term from verified settlement at the exact tier price', () => {
+    const receipt = buildZapReceipt();
+    expect(verifySubscriptionZap(receipt, proof)).toEqual({
+      ok: true, receiptId: receipt.id, paymentHash: expect.stringMatching(/^[0-9a-f]{64}$/),
+      paidAt: CREATED_AT, amountSats: INVOICE_AMOUNT_SATS, expiresAt: CREATED_AT + term,
+    });
+  });
+
+  it.each([
+    ['another subscriber', { subscriberPubkey: authorPubkey }],
+    ['under the tier price', { tier: { priceSats: INVOICE_AMOUNT_SATS + 1, durationDays: 1 } }],
+    ['already expired', { now: CREATED_AT + term }],
+    ['dated in the future', { now: CREATED_AT - 1 }],
+  ])('rejects a valid zap when it is %s', (_label, overrides) => {
+    expect(verifySubscriptionZap(buildZapReceipt(), { ...proof, ...overrides })).toMatchObject({ ok: false });
+  });
+
+  it('rejects malformed nested tag data without throwing', () => {
+    const malformed = { ...buildZapReceipt(), tags: [null] };
+    expect(verifySubscriptionZap(malformed, proof)).toMatchObject({ ok: false });
+  });
+});
 
 describe('Security: zap receipt verification', () => {
   it('accepts a receipt signed by the LNURL signer and takes the amount from the invoice', () => {

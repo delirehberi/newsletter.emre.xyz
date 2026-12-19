@@ -4,10 +4,6 @@ import {
   campaigns,
   campaignBatches,
   campaignRecipients,
-  contacts,
-  contactTags,
-  tags,
-  unsubscribes,
   newsletters,
   templates,
   providerKeys,
@@ -19,7 +15,6 @@ import {
   or,
   desc,
   inArray,
-  notInArray,
   count,
 } from '@nostr-newsletter/db';
 import {
@@ -36,6 +31,7 @@ import {
 } from '@nostr-newsletter/core';
 import { decryptWithAppSecret } from '../middleware/encryption';
 import { resolveOwnedProviderKey } from '../email/provider-keys';
+import { resolveCampaignAudience } from '../email/campaign-audience';
 import { debitCredits, creditCredits } from '../billing/ledger';
 import { reserveTestSend, testSendRejected } from '../billing/test-send';
 import { chunk, rowsPerInsert, runAtomicBatch, type D1BatchStatement } from '../db/batch-insert';
@@ -126,101 +122,6 @@ function ownedFromEmail(
     };
   }
   return { ok: true, fromEmail: decision.normalizedFromEmail };
-}
-
-type ContactRecord = NonNullable<Awaited<ReturnType<Database['query']['contacts']['findFirst']>>>;
-
-type AudienceResult =
-  | { ok: true; contacts: ContactRecord[]; total: number; tagFilterApplied: boolean }
-  | { ok: false; error: string };
-
-interface AudienceOptions {
-  /** Count first and return no contacts when the audience is larger than this. */
-  maxContacts?: number;
-}
-
-/**
- * Parses an optional list of tag ids from a request body.
- * Returns null when the value is not an array of non-empty strings.
- */
-function parseTagIds(value: unknown): string[] | null {
-  if (value === undefined || value === null) return [];
-  if (!Array.isArray(value) || !value.every((id) => typeof id === 'string' && id.trim() !== '')) {
-    return null;
-  }
-  return Array.from(new Set(value.map((id: string) => id.trim())));
-}
-
-/**
- * Resolves the subscribed contacts a campaign targets.
- * - Tag ids must belong to the creator.
- * - An included-tag filter that matches no contacts yields an empty audience (never "everyone").
- * - Emails on the creator's unsubscribe list are always excluded, even if the contact row says subscribed.
- * Tag filters are SQL subqueries, so large segments never exceed D1's bound-parameter limit.
- */
-async function resolveCampaignAudience(
-  db: Database,
-  userId: string,
-  rawIncludedTagIds: unknown,
-  rawExcludedTagIds: unknown,
-  options: AudienceOptions = {}
-): Promise<AudienceResult> {
-  const includedTagIds = parseTagIds(rawIncludedTagIds);
-  const excludedTagIds = parseTagIds(rawExcludedTagIds);
-  if (!includedTagIds || !excludedTagIds) {
-    return { ok: false, error: 'Tag filters must be arrays of tag ids' };
-  }
-
-  const requestedTagIds = Array.from(new Set([...includedTagIds, ...excludedTagIds]));
-  if (requestedTagIds.length > 0) {
-    const ownedTags = await db
-      .select({ id: tags.id })
-      .from(tags)
-      .where(and(eq(tags.userId, userId), inArray(tags.id, requestedTagIds)));
-    if (ownedTags.length !== requestedTagIds.length) {
-      return { ok: false, error: 'One or more selected tags were not found' };
-    }
-  }
-
-  const conditions = [
-    eq(contacts.userId, userId),
-    eq(contacts.status, 'subscribed'),
-    notInArray(
-      contacts.email,
-      db.select({ email: unsubscribes.email }).from(unsubscribes).where(eq(unsubscribes.userId, userId))
-    ),
-  ];
-
-  if (includedTagIds.length > 0) {
-    conditions.push(
-      inArray(
-        contacts.id,
-        db.select({ contactId: contactTags.contactId }).from(contactTags).where(inArray(contactTags.tagId, includedTagIds))
-      )
-    );
-  }
-
-  if (excludedTagIds.length > 0) {
-    conditions.push(
-      notInArray(
-        contacts.id,
-        db.select({ contactId: contactTags.contactId }).from(contactTags).where(inArray(contactTags.tagId, excludedTagIds))
-      )
-    );
-  }
-
-  const where = and(...conditions);
-  const tagFilterApplied = includedTagIds.length > 0;
-  if (options.maxContacts !== undefined) {
-    const [counted] = await db.select({ total: count() }).from(contacts).where(where);
-    const total = counted?.total ?? 0;
-    if (total === 0 || total > options.maxContacts) {
-      return { ok: true, contacts: [], total, tagFilterApplied };
-    }
-  }
-
-  const audience = await db.query.contacts.findMany({ where });
-  return { ok: true, contacts: audience, total: audience.length, tagFilterApplied };
 }
 
 function invalidAudience(c: Context<{ Bindings: Bindings; Variables: Variables }>, error: string) {
@@ -423,6 +324,7 @@ campaignsRouter.post('/estimate', async (c) => {
     includedTagIds?: string[];
     tagIds?: string[];
     excludedTagIds?: string[];
+    paidTierIds?: unknown;
     providerKeyId?: string;
     provider?: string;
     fromEmail?: string;
@@ -474,12 +376,11 @@ campaignsRouter.post('/estimate', async (c) => {
   if (!ownedSender.ok) return ownedSender.response;
 
   // 2. Query target subscribed contacts
-  const audience = await resolveCampaignAudience(
-    db,
-    user.id,
-    body.includedTagIds?.length ? body.includedTagIds : body.tagIds,
-    body.excludedTagIds
-  );
+  const audience = await resolveCampaignAudience(db, user.id, {
+    includedTagIds: body.includedTagIds?.length ? body.includedTagIds : body.tagIds,
+    excludedTagIds: body.excludedTagIds,
+    paidTierIds: body.paidTierIds,
+  });
   if (!audience.ok) {
     return invalidAudience(c, audience.error);
   }
@@ -592,6 +493,7 @@ campaignsRouter.post('/', async (c) => {
     tagIds?: string[];
     includedTagIds?: string[];
     excludedTagIds?: string[];
+    paidTierIds?: unknown;
   };
 
   if (!body.newsletterId || !body.name) {
@@ -733,13 +635,12 @@ campaignsRouter.post('/', async (c) => {
 
   // 4. Query target subscribed contacts. The audience is counted first, so an oversized one is
   //    rejected without loading its rows.
-  const audience = await resolveCampaignAudience(
-    db,
-    user.id,
-    body.includedTagIds?.length ? body.includedTagIds : body.tagIds,
-    body.excludedTagIds,
-    { maxContacts: MAX_CAMPAIGN_RECIPIENTS }
-  );
+  const audience = await resolveCampaignAudience(db, user.id, {
+    includedTagIds: body.includedTagIds?.length ? body.includedTagIds : body.tagIds,
+    excludedTagIds: body.excludedTagIds,
+    paidTierIds: body.paidTierIds,
+    maxContacts: MAX_CAMPAIGN_RECIPIENTS,
+  });
   if (!audience.ok) {
     return invalidAudience(c, audience.error);
   }
@@ -749,9 +650,11 @@ campaignsRouter.post('/', async (c) => {
     return c.json<ApiResponse>(
       {
         success: false,
-        error: audience.tagFilterApplied
-          ? 'No contacts match the selected tags'
-          : 'No active subscribed contacts found for this campaign selection',
+        error: audience.paidTierIds
+          ? 'No active paid subscribers match this campaign selection'
+          : audience.tagFilterApplied
+            ? 'No contacts match the selected tags'
+            : 'No active subscribed contacts found for this campaign selection',
         timestamp: Date.now(),
       },
       400
@@ -857,6 +760,7 @@ campaignsRouter.post('/', async (c) => {
       replyTo: senderVal.normalizedReplyTo || null,
       targetSendWindowHour: targetHour,
       scheduledDate,
+      paidTierIds: audience.paidTierIds,
       status: 'scheduled',
       totalRecipients: targetContacts.length,
       sentCount: 0,

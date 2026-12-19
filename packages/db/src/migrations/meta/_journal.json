@@ -71,6 +71,13 @@
       "when": 1797704541318,
       "tag": "0009_chilly_piledriver",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797705405208,
+      "tag": "0010_polite_nightshade",
+      "breakpoints": true
     }
   ]
 }

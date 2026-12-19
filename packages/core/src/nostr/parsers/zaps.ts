@@ -8,6 +8,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { hex, utf8 } from '@scure/base';
 import { decodeBolt11, fetchLnurlPayParams, type DecodedBolt11Invoice } from '../../billing/lightning';
 import { pubkeyToNpub } from '../nip19';
+import { isNostrEventShape } from '../event-shape';
 import { parseProfileEvent } from './profile';
 
 const PROFILE_KIND = 0;
@@ -27,6 +28,11 @@ export interface ParsedZap {
   comment?: string;
   bolt11?: string;
   createdAt: number;
+}
+
+export interface VerifiedZapReceipt extends ParsedZap {
+  senderPubkey: string;
+  paymentHash: string;
 }
 
 export interface ZapLeaderboardEntry {
@@ -165,23 +171,12 @@ function hasValidSignature(event: NostrEvent): boolean {
 }
 
 function parseZapRequest(descriptionJson: string): NostrEvent | undefined {
-  let candidate: unknown;
   try {
-    candidate = JSON.parse(descriptionJson);
+    const candidate: unknown = JSON.parse(descriptionJson);
+    return isNostrEventShape(candidate) ? candidate : undefined;
   } catch {
     return undefined;
   }
-  if (!candidate || typeof candidate !== 'object') return undefined;
-  const { id, pubkey, sig, kind, created_at, content, tags } = candidate as Record<string, unknown>;
-  const isShaped =
-    typeof id === 'string' &&
-    typeof pubkey === 'string' &&
-    typeof sig === 'string' &&
-    typeof kind === 'number' &&
-    typeof created_at === 'number' &&
-    typeof content === 'string' &&
-    Array.isArray(tags);
-  return isShaped ? (candidate as NostrEvent) : undefined;
 }
 
 function decodeInvoiceOrUndefined(bolt11: string): DecodedBolt11Invoice | undefined {
@@ -205,10 +200,10 @@ function decodeInvoiceOrUndefined(bolt11: string): DecodedBolt11Invoice | undefi
  * The invoice's node signature is not checked: the receipt signer is the trust anchor for the payment.
  */
 export function verifyZapReceipt(
-  event: NostrEvent,
+  event: unknown,
   expected: { authorPubkey: string; receiptSignerPubkey: string | undefined }
-): ParsedZap | undefined {
-  if (event.kind !== ZAP_RECEIPT_KIND) return undefined;
+): VerifiedZapReceipt | undefined {
+  if (!isNostrEventShape(event) || event.kind !== ZAP_RECEIPT_KIND) return undefined;
   if (!expected.receiptSignerPubkey || event.pubkey !== expected.receiptSignerPubkey) return undefined;
   if (!hasValidSignature(event)) return undefined;
 
@@ -228,7 +223,13 @@ export function verifyZapReceipt(
   if (!invoice || invoice.amountSats <= 0) return undefined;
   if (invoice.descriptionHash !== hex.encode(sha256(utf8.decode(descriptionJson)))) return undefined;
 
-  return { ...parsed, amountSats: invoice.amountSats, amountMillisats: invoice.amountMillisats };
+  return {
+    ...parsed,
+    senderPubkey: zapRequest.pubkey,
+    paymentHash: invoice.paymentHash,
+    amountSats: invoice.amountSats,
+    amountMillisats: invoice.amountMillisats,
+  };
 }
 
 /**

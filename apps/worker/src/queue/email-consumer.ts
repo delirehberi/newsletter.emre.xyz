@@ -6,7 +6,6 @@ import {
   newsletters,
   providerKeys,
   suppressions,
-  unsubscribes,
   users,
   eq,
   and,
@@ -26,7 +25,8 @@ import {
 } from '@nostr-newsletter/core';
 import { decryptWithAppSecret, getAppSecret } from '../middleware/encryption';
 import { enqueueWebhookEvent } from '../webhooks/dispatcher';
-import { classifyDeliveryFailure, findSuppressedEmails } from '../email/suppressions';
+import { classifyDeliveryFailure } from '../email/suppressions';
+import { partitionCampaignRecipients } from '../email/campaign-delivery-audience';
 import { chunk, type D1BatchStatement } from '../db/batch-insert';
 import type { Database } from '@nostr-newsletter/db';
 import type { Bindings, EmailJobMessage } from '../types';
@@ -34,15 +34,14 @@ import type { Bindings, EmailJobMessage } from '../types';
 /**
  * D1 query budget. Workers Paid allows 1,000 D1 queries per invocation, and one `db.batch()`
  * counts as a single query. For a message of up to 90 recipients the consumer runs at most:
- * - 7 reads on a platform-domain From (campaign, sender owner, newsletter, recipients, unsubscribes,
- *   suppressions, provider key). The owner lookup is skipped for any other domain.
+ * - Up to 9 reads on a platform-domain From, including up to two for paid audience checks.
  * - 3 writes: claim/skip batch, outcome batch, campaign totals
  * - 6 for completion: batch check + update, campaign check + update, final read + webhook lookup
  * - plus 1 webhook lookup per recipient whose send failed (`email.bounced`).
  * With `max_batch_size` 10 (wrangler.jsonc) and EMAIL_JOB_CHUNK_SIZE 25 (cron/dispatcher.ts) the
- * worst case is 10 x (16 + 25) = 410 queries per invocation.
+ * worst case is bounded by 10 x (18 + 25) = 430 queries per invocation.
  */
-export const EMAIL_JOB_FIXED_QUERIES = 16;
+export const EMAIL_JOB_FIXED_QUERIES = 18;
 export const D1_QUERIES_PER_INVOCATION = 1_000;
 
 /** Upper bound on D1 queries for one EMAIL_QUEUE message carrying `recipients` recipients. */
@@ -212,20 +211,6 @@ export async function processEmailJob(
         })
       : [];
 
-  // 4. Addresses that unsubscribed, bounced or complained after the campaign was scheduled
-  const deliverableEmails = Array.from(new Set(deliverable.map((r) => r.email.toLowerCase())));
-  const suppressedEmails = new Set(
-    deliverableEmails.length > 0
-      ? (
-          await db
-            .select({ email: unsubscribes.email })
-            .from(unsubscribes)
-            .where(and(eq(unsubscribes.userId, job.userId), inArray(unsubscribes.email, deliverableEmails)))
-        ).map((row) => row.email.toLowerCase())
-      : []
-  );
-  const bouncedEmails = await findSuppressedEmails(db, job.userId, deliverableEmails);
-
   // 5. Initialize provider driver & credentials (only keys owned by the campaign's creator).
   //    The delivery mode stored at creation decides the route, not the key id: deleting a key nulls
   //    campaigns.provider_key_id, and a campaign billed as custom must then fail, not use env.EMAIL.
@@ -263,13 +248,9 @@ export async function processEmailJob(
 
   // 6. Claim every sendable recipient and skip ineligible ones in one D1 batch. Only rows this
   //    delivery claimed are sent, so a duplicate delivery of the message cannot email anyone twice.
-  const skipGroups = new Map<string, string[]>();
-  const sendable: typeof deliverable = [];
-  for (const recipient of deliverable) {
-    const reason = skipReasonFor(recipient, suppressedEmails, bouncedEmails);
-    if (reason) skipGroups.set(reason, [...(skipGroups.get(reason) ?? []), recipient.id]);
-    else sendable.push(recipient);
-  }
+  const { sendable, skipGroups } = await partitionCampaignRecipients(db, deliverable, {
+    userId: job.userId, paidTierIds: campaign.paidTierIds, now: Math.floor(Date.now() / 1000),
+  });
 
   const inFlight = inArray(campaignRecipients.status, IN_FLIGHT_STATUSES);
   const claimStatements = chunk(sendable.map((r) => r.id), IDS_PER_STATEMENT).map((ids) => {
@@ -431,18 +412,6 @@ interface RecipientOutcome {
   providerMessageId: string | null;
   errorMessage: string | null;
   sentAt: number | null;
-}
-
-function skipReasonFor(
-  recipient: { email: string; contact: { status: string } | null },
-  unsubscribedEmails: Set<string>,
-  bouncedEmails: Set<string>
-): string | null {
-  const contact = recipient.contact;
-  if (!contact || contact.status !== 'subscribed') return `Contact is ${contact?.status ?? 'deleted'}`;
-  if (unsubscribedEmails.has(recipient.email.toLowerCase())) return 'Contact unsubscribed';
-  if (bouncedEmails.has(recipient.email.toLowerCase())) return 'Address is suppressed after a bounce or complaint';
-  return null;
 }
 
 /** One `UPDATE ... WHERE id IN (...)` per distinct outcome; per-row values (message ids) split groups. */
