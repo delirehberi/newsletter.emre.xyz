@@ -15,6 +15,7 @@ import {
 } from '@nostr-newsletter/core';
 import type { Filter, NostrEvent } from 'nostr-tools';
 import type { Bindings, Variables, ApiResponse } from '../types';
+import { createD1EventCacheStore } from '../db/relay-event-cache';
 import { fetchActivityEvents } from './nostr-fetch-activity';
 export { filterDiscoveredRelays, MAX_DISCOVERED_RELAYS } from './nostr-fetch-activity';
 
@@ -221,6 +222,7 @@ nostrRouter.post('/fetch-activity', async (c) => {
     includeVideos?: boolean;
     includeZaps?: boolean;
     events?: unknown;
+    refresh?: unknown;
   };
 
   const user = c.get('user')!;
@@ -237,6 +239,10 @@ nostrRouter.post('/fetch-activity', async (c) => {
   const clientEvents = (body.events ?? []) as NostrEvent[];
   if (clientEvents.length > MAX_ACTIVITY_EVENTS) {
     return c.json<ApiResponse>(badRequest(`At most ${MAX_ACTIVITY_EVENTS} events are accepted`), 400);
+  }
+
+  if (body.refresh !== undefined && typeof body.refresh !== 'boolean') {
+    return c.json<ApiResponse>(badRequest('refresh must be a boolean'), 400);
   }
 
   const nowSec = Math.floor(Date.now() / 1000);
@@ -260,6 +266,7 @@ nostrRouter.post('/fetch-activity', async (c) => {
       window: window.value,
       applyWindowToClientEvents,
       env: c.env,
+      cache: { store: createD1EventCacheStore(c.get('db')), refresh: body.refresh === true },
     });
 
     const activities = await Promise.all(

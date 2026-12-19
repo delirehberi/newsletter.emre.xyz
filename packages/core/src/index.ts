@@ -30,6 +30,7 @@ export * from './nostr/dm-relays';
 export * from './nostr/dm-rate-limit';
 export * from './nostr/ingestion';
 export * from './nostr/fetcher';
+export * from './nostr/event-cache';
 export * from './nostr/browser-fetcher';
 
 // AI Synthesis Engine (Google Gemini)
