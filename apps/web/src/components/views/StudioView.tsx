@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { CrossPublishPanel } from '../CrossPublishPanel';
+import { DmBroadcastPanel } from '../DmBroadcastPanel';
 import {
   Sparkles,
   RefreshCw,
@@ -1580,6 +1581,8 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
               onPublished={(update) => setNewsletter((current) => (current ? { ...current, ...update } : current))}
             />
           )}
+
+          {newsletter && newsletter.id && <DmBroadcastPanel newsletter={newsletter} />}
 
           {/* Test Email Dispatcher */}
           {newsletter && (

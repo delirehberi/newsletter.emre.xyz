@@ -17,6 +17,10 @@ export const contacts = sqliteTable(
       .default('subscribed')
       .notNull(),
     metadata: text('metadata'), // JSON object for arbitrary subscriber metadata
+    /** Hex pubkey of the subscriber's Nostr identity, used for DM delivery. */
+    nostrPubkey: text('nostr_pubkey'),
+    /** Unix seconds when the subscriber opted in to receive issues as Nostr DMs; null means not opted in. */
+    dmOptInAt: integer('dm_opt_in_at'),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },
@@ -24,6 +28,7 @@ export const contacts = sqliteTable(
     userEmailIdx: uniqueIndex('contacts_user_email_unique_idx').on(table.userId, table.email),
     userStatusIdx: index('contacts_user_status_idx').on(table.userId, table.status),
     userTimezoneIdx: index('contacts_user_timezone_idx').on(table.userId, table.timezone),
+    userDmOptInIdx: index('contacts_user_dm_opt_in_idx').on(table.userId, table.dmOptInAt),
   })
 );
 

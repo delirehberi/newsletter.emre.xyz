@@ -109,6 +109,7 @@ export function createTestEnv(db: unknown, overrides: Record<string, unknown> = 
     EMAIL: { send: vi.fn().mockResolvedValue(undefined) },
     EMAIL_QUEUE: { send: vi.fn().mockResolvedValue(undefined), sendBatch: vi.fn().mockResolvedValue(undefined) },
     WEBHOOK_QUEUE: { send: vi.fn().mockResolvedValue(undefined) },
+    DM_QUEUE: { send: vi.fn().mockResolvedValue(undefined), sendBatch: vi.fn().mockResolvedValue(undefined) },
     ...overrides,
   } as any;
 }
