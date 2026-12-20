@@ -10,6 +10,8 @@ export * from './nostr/nip65';
 export * from './nostr/nip98';
 export * from './nostr/nip05';
 export * from './nostr/nip46';
+export * from './nostr/nip23';
+export * from './nostr/publisher';
 export * from './nostr/parsers/profile';
 export * from './nostr/parsers/note';
 export * from './nostr/parsers/article';
@@ -23,8 +25,12 @@ export * from './nostr/parsers/poll';
 export * from './nostr/parsers/git';
 export * from './nostr/parsers/lists';
 export * from './nostr/parsers/formstr';
+export * from './nostr/dm';
+export * from './nostr/dm-relays';
+export * from './nostr/dm-rate-limit';
 export * from './nostr/ingestion';
 export * from './nostr/fetcher';
+export * from './nostr/event-cache';
 export * from './nostr/browser-fetcher';
 
 // AI Synthesis Engine (Google Gemini)
@@ -38,6 +44,7 @@ export * from './ai/synthesis-input';
 export * from './billing/lightning';
 export * from './billing/nwc';
 export * from './billing/ledger';
+export * from './billing/subscriptions';
 
 // Email Provider Drivers
 export * from './email/types';

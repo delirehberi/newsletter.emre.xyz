@@ -49,6 +49,11 @@ export const newsletters = sqliteTable(
     })
       .default('draft')
       .notNull(),
+    // NIP-23 cross-publish record: the signed kind-30023 event id, its naddr and the relays that accepted it.
+    nostrEventId: text('nostr_event_id'),
+    nostrNaddr: text('nostr_naddr'),
+    nostrPublishedAt: integer('nostr_published_at'),
+    nostrRelays: text('nostr_relays'), // JSON array of relay URLs that acknowledged the event
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },
@@ -87,6 +92,8 @@ export const campaigns = sqliteTable(
     replyTo: text('reply_to'),
     targetSendWindowHour: integer('target_send_window_hour').default(8).notNull(), // 0-23 recipient local time
     scheduledDate: text('scheduled_date').notNull(), // YYYY-MM-DD
+    // Null targets the regular audience. An empty array targets every active paid tier.
+    paidTierIds: text('paid_tier_ids', { mode: 'json' }).$type<string[]>(),
     status: text('status', {
       enum: ['draft', 'scheduled', 'processing', 'completed', 'cancelled', 'failed'],
     })

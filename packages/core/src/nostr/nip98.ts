@@ -3,7 +3,8 @@
  * Validates kind 27235 Nostr authorization events in HTTP headers.
  */
 
-import { verifyEvent, finalizeEvent, type EventTemplate, type NostrEvent } from 'nostr-tools';
+import { verifyEvent, finalizeEvent, type EventTemplate } from 'nostr-tools';
+import { isNostrEventShape } from './event-shape';
 
 export interface Nip98ValidationResult {
   valid: boolean;
@@ -52,37 +53,6 @@ export class MemoryReplayStore implements Nip98ReplayStore {
   clear(): void {
     this.seenEvents.clear();
   }
-}
-
-const HEX_32_BYTES = /^[0-9a-f]{64}$/;
-const HEX_64_BYTES = /^[0-9a-f]{128}$/;
-
-function isStringTag(tag: unknown): tag is string[] {
-  return Array.isArray(tag) && tag.every((item) => typeof item === 'string');
-}
-
-/**
- * Checks that a decoded Authorization payload has the NIP-01 event shape:
- * integer kind and created_at, string[][] tags, string content, and lowercase hex id/pubkey/sig.
- */
-function isNostrEventShape(value: unknown): value is NostrEvent {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false;
-  }
-  const candidate = value as Record<string, unknown>;
-  return (
-    Number.isInteger(candidate.kind) &&
-    Number.isInteger(candidate.created_at) &&
-    Array.isArray(candidate.tags) &&
-    candidate.tags.every(isStringTag) &&
-    typeof candidate.content === 'string' &&
-    typeof candidate.id === 'string' &&
-    HEX_32_BYTES.test(candidate.id) &&
-    typeof candidate.pubkey === 'string' &&
-    HEX_32_BYTES.test(candidate.pubkey) &&
-    typeof candidate.sig === 'string' &&
-    HEX_64_BYTES.test(candidate.sig)
-  );
 }
 
 /**

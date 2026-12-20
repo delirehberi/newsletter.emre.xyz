@@ -30,6 +30,10 @@
       {
         "binding": "WEBHOOK_QUEUE",
         "queue": "nostr-newsletter-webhook-queue"
+      },
+      {
+        "binding": "DM_QUEUE",
+        "queue": "nostr-newsletter-dm-queue"
       }
     ],
     "consumers": [
@@ -49,6 +53,13 @@
         "max_batch_timeout": 5,
         "max_retries": 4,
         "dead_letter_queue": "nostr-newsletter-webhook-dlq"
+      },
+      {
+        "queue": "nostr-newsletter-dm-queue",
+        "max_batch_size": 5,
+        "max_batch_timeout": 5,
+        "max_retries": 3,
+        "dead_letter_queue": "nostr-newsletter-dm-dlq"
       }
     ]
   },

@@ -4,14 +4,21 @@
 
 import {
   createNip98Header,
+  finalizeEvent,
   computePayloadHash,
+  createNip07DmSigner,
+  createSecretKeyDmSigner,
   normalizeNip98Url,
+  type DmSigner,
   type GeminiModelName,
+  type Nip07LikeSigner,
   type NostrWebClientProvider,
   type NostrContentType,
   type SignedNostrEvent,
 } from '@nostr-newsletter/core';
 import type { TemplateSlug } from '@nostr-newsletter/templates';
+import type { CampaignItem, CreateCampaignInput, EstimateCampaignInput } from './campaign-models';
+export type { CampaignItem } from './campaign-models';
 
 export interface NostrEventTemplate {
   kind: number;
@@ -66,6 +73,11 @@ export interface NewsletterItem {
   sourceDateRangeStart?: number | null;
   sourceDateRangeEnd?: number | null;
   extractedItemsCount?: number | null;
+  nostrEventId?: string | null;
+  nostrNaddr?: string | null;
+  nostrPublishedAt?: number | null;
+  /** JSON array of relay URLs that acknowledged the published article. */
+  nostrRelays?: string | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -82,8 +94,35 @@ export interface ContactItem {
   timezone: string;
   status: 'pending' | 'subscribed' | 'unsubscribed' | 'bounced';
   tags?: { id: string; name: string; color: string }[];
+  /** Hex pubkey used for Nostr DM delivery. */
+  nostrPubkey?: string | null;
+  /** Unix seconds when the subscriber consented to Nostr DMs; null/absent means not opted in. */
+  dmOptInAt?: number | null;
   createdAt: number;
   updatedAt: number;
+}
+
+export interface DmAudienceMember {
+  id: string;
+  email: string;
+  name: string | null;
+  nostrPubkey: string;
+}
+
+export interface DmBroadcastStatus {
+  id: string;
+  protocol: 'nip17' | 'nip04';
+  total: number;
+  sent: number;
+  failed: number;
+  pending: number;
+  createdAt: number;
+}
+
+export interface DmBroadcastInput {
+  newsletterId?: string;
+  protocol: 'nip17' | 'nip04';
+  deliveries: Array<{ contactId: string; relays: string[]; event: SignedNostrEvent }>;
 }
 
 export interface ContactImportInput {
@@ -108,25 +147,6 @@ export interface TagItem {
   name: string;
   color: string;
   subscriberCount?: number;
-}
-
-export interface CampaignItem {
-  id: string;
-  userId: string;
-  name: string;
-  newsletterId: string;
-  status: 'draft' | 'scheduled' | 'dispatching' | 'completed' | 'paused' | 'failed';
-  dispatchMode: 'immediate' | 'timezone_window' | 'scheduled_utc';
-  targetLocalHour?: number;
-  targetTimestamp?: number;
-  recipientCount: number;
-  sentCount: number;
-  deliveredCount: number;
-  bouncedCount: number;
-  creditCost: number;
-  createdAt: number;
-  updatedAt: number;
-  newsletter?: NewsletterItem;
 }
 
 export const USER_EMAIL_PROVIDERS = ['resend', 'mailchimp'] as const;
@@ -212,6 +232,18 @@ export class NostrNewsletterClient {
     if (options.signEvent !== undefined) this.signEvent = options.signEvent;
   }
 
+  /** Signs an event with whichever signer is active (in-memory key, NIP-07 extension or NIP-46 bunker). */
+  async signNostrEvent(template: NostrEventTemplate): Promise<SignedNostrEvent> {
+    const secretKey = this.getSecretKey();
+    if (secretKey) return finalizeEvent(template, secretKey);
+    if (!this.signEvent) throw new Error('No signer is available in this session');
+    const signed = await this.signEvent(template);
+    if (!signed || typeof signed !== 'object' || !signed.sig) {
+      throw new Error('Nostr signer did not return a valid signed event');
+    }
+    return signed as SignedNostrEvent;
+  }
+
   async request<T = any>(
     path: string,
     options: {
@@ -219,6 +251,7 @@ export class NostrNewsletterClient {
       body?: any;
       headers?: Record<string, string>;
       auth?: boolean;
+      signal?: AbortSignal;
     } = {}
   ): Promise<ApiResponse<T>> {
     const method = options.method || 'GET';
@@ -287,6 +320,7 @@ export class NostrNewsletterClient {
       method,
       headers,
       body: bodyStr,
+      signal: options.signal,
     });
 
     const data = (await response.json().catch(() => ({
@@ -445,6 +479,19 @@ export class NostrNewsletterClient {
     });
   }
 
+  async recordNostrPublish(id: string, event: SignedNostrEvent, relays: string[]) {
+    return this.request<{
+      nostrEventId: string;
+      nostrNaddr: string;
+      nostrPublishedAt: number;
+      nostrRelays: string[];
+    }>(`/api/newsletters/${id}/nostr-publish`, {
+      method: 'POST',
+      body: { event, relays },
+      auth: true,
+    });
+  }
+
   async deleteNewsletter(id: string) {
     return this.request<{ id: string }>(`/api/newsletters/${id}`, {
       method: 'DELETE',
@@ -588,6 +635,44 @@ export class NostrNewsletterClient {
     });
   }
 
+  async getDmAudience(tagId?: string) {
+    const query = tagId ? `?tagId=${encodeURIComponent(tagId)}` : '';
+    return this.request<DmAudienceMember[]>(`/api/dm/audience${query}`, { auth: true });
+  }
+
+  async setDmOptIn(contactId: string, body: { dmOptIn: boolean; nostrPubkey?: string }) {
+    return this.request<{ id: string; nostrPubkey: string | null; dmOptIn: boolean }>(
+      `/api/dm/subscribers/${encodeURIComponent(contactId)}`,
+      { method: 'PUT', body, auth: true }
+    );
+  }
+
+  async createDmBroadcast(body: DmBroadcastInput) {
+    return this.request<{ id: string; total: number; queuedRelayDeliveries: number }>('/api/dm/broadcasts', {
+      method: 'POST',
+      body,
+      auth: true,
+    });
+  }
+
+  async getDmBroadcast(id: string) {
+    return this.request<DmBroadcastStatus>(`/api/dm/broadcasts/${encodeURIComponent(id)}`, { auth: true });
+  }
+
+  /**
+   * DM signer for the active session: the in-memory key, or a NIP-07 extension with NIP-44. NIP-46 bunkers
+   * expose signing only, so they cannot build gift wraps here.
+   */
+  async getDmSigner(): Promise<DmSigner> {
+    const secretKey = this.getSecretKey();
+    if (secretKey) return createSecretKeyDmSigner(secretKey);
+    const extension = typeof window === 'undefined' ? undefined : (window as Window & { nostr?: Nip07LikeSigner }).nostr;
+    if (!extension) {
+      throw new Error('Sending Nostr DMs needs a local key or a NIP-07 extension with NIP-44 support');
+    }
+    return createNip07DmSigner(extension);
+  }
+
   async listTags() {
     return this.request<TagItem[]>('/api/contacts/tags', { auth: true });
   }
@@ -608,14 +693,7 @@ export class NostrNewsletterClient {
     );
   }
 
-  async estimateCampaign(body: {
-    newsletterId: string;
-    includedTagIds?: string[];
-    excludedTagIds?: string[];
-    providerKeyId?: string;
-    provider?: UserEmailProvider;
-    fromEmail?: string;
-  }) {
+  async estimateCampaign(body: EstimateCampaignInput) {
     return this.request<{
       totalEligibleSubscribers: number;
       estimatedCreditCost: number;
@@ -633,23 +711,7 @@ export class NostrNewsletterClient {
     });
   }
 
-  async createCampaign(body: {
-    name: string;
-    newsletterId: string;
-    templateId?: string;
-    provider?: UserEmailProvider;
-    providerKeyId?: string;
-    fromEmail?: string;
-    fromName?: string;
-    replyTo?: string;
-    subject?: string;
-    scheduledDate?: string;
-    dispatchMode: 'immediate' | 'timezone_window' | 'scheduled_utc';
-    targetLocalHour?: number;
-    targetTimestamp?: number;
-    includedTagIds?: string[];
-    excludedTagIds?: string[];
-  }) {
+  async createCampaign(body: CreateCampaignInput) {
     return this.request<CampaignItem>('/api/campaigns', {
       method: 'POST',
       body,

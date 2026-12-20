@@ -80,7 +80,7 @@ function readLegacyWriteRelays(content: string): string[] {
 }
 
 /** Uses only the newest authenticated relay list from the requested author (NIP-65 before legacy kind 3). */
-async function resolveOutboxRelays(pubkey: string, timeoutMs: number): Promise<string[]> {
+export async function resolveOutboxRelays(pubkey: string, timeoutMs: number): Promise<string[]> {
   const nip65Filter: Filter = { kinds: [RELAY_LIST_KIND], authors: [pubkey], limit: RELAY_LIST_LIMIT };
   const contactFilter: Filter = { kinds: [CONTACT_LIST_KIND], authors: [pubkey], limit: RELAY_LIST_LIMIT };
   try {

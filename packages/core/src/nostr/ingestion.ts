@@ -176,7 +176,7 @@ const REPLACEABLE_KIND_MAX = 20000;
 const ADDRESSABLE_KIND_MIN = 30000;
 const ADDRESSABLE_KIND_MAX = 40000;
 
-function isReplaceableKind(kind: number): boolean {
+export function isReplaceableKind(kind: number): boolean {
   return (
     kind === 0 ||
     kind === 3 ||
@@ -189,20 +189,20 @@ function isReplaceableKind(kind: number): boolean {
  * Replaceable and addressable events are versioned by (kind, pubkey, d). Only the newest version of each
  * key is kept; ties on `created_at` go to the lowest event id, as NIP-01 specifies.
  */
-function replaceableKey(event: NostrEvent): string {
+export function replaceableKey(event: NostrEvent): string {
   const isAddressable = event.kind >= ADDRESSABLE_KIND_MIN && event.kind < ADDRESSABLE_KIND_MAX;
   const dTagValue = isAddressable ? (event.tags.find((tag) => tag[0] === 'd')?.[1] ?? '') : '';
   return `${event.kind}:${event.pubkey}:${dTagValue}`;
 }
 
-function isNewerVersion(candidate: NostrEvent, current: NostrEvent): boolean {
+export function isNewerVersion(candidate: NostrEvent, current: NostrEvent): boolean {
   if (candidate.created_at !== current.created_at) {
     return candidate.created_at > current.created_at;
   }
   return candidate.id < current.id;
 }
 
-function dropSupersededReplaceableEvents(events: NostrEvent[]): NostrEvent[] {
+export function dropSupersededReplaceableEvents(events: NostrEvent[]): NostrEvent[] {
   const latestByKey = new Map<string, NostrEvent>();
   for (const event of events) {
     if (!isReplaceableKind(event.kind)) continue;

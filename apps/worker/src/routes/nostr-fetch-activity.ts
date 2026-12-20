@@ -1,7 +1,8 @@
 import {
   DEFAULT_BOOTSTRAP_RELAYS, fetchEventsFromRelays, extractAuthorRelays, parseZapEvent,
   resolveFilterFlags, validateRelayUrl, createSynthesisFetchFilters, selectFetchedEvents,
-  MAX_SYNTHESIS_EVENTS,
+  MAX_SYNTHESIS_EVENTS, readRelayCache, readCachedProfiles, writeRelayCache, mergeEvents,
+  type RelayEventCacheStore,
 } from '@nostr-newsletter/core';
 import type { Filter, NostrEvent } from 'nostr-tools';
 import type { Bindings } from '../types';
@@ -38,6 +39,8 @@ interface ActivityFetchOptions {
   window: { since: number; until: number };
   applyWindowToClientEvents?: boolean;
   env: Bindings;
+  /** Relay event cache. Omit to always query upstream relays. */
+  cache?: { store: RelayEventCacheStore; refresh: boolean };
 }
 
 function discoverAuthorRelays(events: NostrEvent[], options: ActivityFetchOptions, known: string[]): string[] {
@@ -48,7 +51,8 @@ function discoverAuthorRelays(events: NostrEvent[], options: ActivityFetchOption
   return filterDiscoveredRelays(candidates, known, options.env);
 }
 
-async function fetchZapperProfiles(events: NostrEvent[], relays: string[], filters: Filter[]): Promise<NostrEvent[]> {
+/** Zap senders (capped) whose kind 0 profile is not yet among `events`. */
+function missingZapperPubkeys(events: NostrEvent[]): string[] {
   const profiles = new Set(events.filter((event) => event.kind === PROFILE_KIND).map((event) => event.pubkey));
   const zappers = new Set<string>();
   for (const event of events) {
@@ -60,7 +64,11 @@ async function fetchZapperProfiles(events: NostrEvent[], relays: string[], filte
       console.warn('[Worker /fetch-activity] Skipping malformed zap:', error);
     }
   }
-  const missing = [...zappers].slice(0, MAX_ZAPPER_PROFILES);
+  return [...zappers].slice(0, MAX_ZAPPER_PROFILES);
+}
+
+async function fetchZapperProfiles(events: NostrEvent[], relays: string[], filters: Filter[]): Promise<NostrEvent[]> {
+  const missing = missingZapperPubkeys(events);
   if (missing.length === 0) return events;
   const profileFilter: Filter = { kinds: [PROFILE_KIND], authors: missing, limit: MAX_ZAPPER_PROFILES };
   const batch = await fetchEventsFromRelays(relays, [profileFilter], { timeoutMs: PROFILE_TIMEOUT_MS });
@@ -82,6 +90,39 @@ export async function fetchActivityEvents(options: ActivityFetchOptions) {
     return { rawEvents: selectFetchedEvents(options.clientEvents, clientFilters), effectiveRelays: [] };
   }
   const effectiveRelays = [...new Set([...DEFAULT_BOOTSTRAP_RELAYS, ...options.relays])];
+  if (!options.cache) return fetchFromRelays(options, filters, effectiveRelays);
+
+  // Cached events are re-verified and re-bounded with the same filters as relay results.
+  const cacheFilters = [...filters, { kinds: [PROFILE_KIND], limit: MAX_SYNTHESIS_EVENTS }];
+  const { store, refresh } = options.cache;
+  const now = Math.floor(Date.now() / 1000);
+  let cached: Awaited<ReturnType<typeof readRelayCache>> = { events: [], fresh: false };
+  try {
+    cached = await readRelayCache(store, options.pubkeys, cacheFilters, { now, refresh });
+  } catch (error) {
+    console.warn('[Worker /fetch-activity] Relay cache read failed; using upstream relays:', error);
+  }
+  if (cached.fresh) {
+    const profiles = await readCachedProfiles(store, missingZapperPubkeys(cached.events), cacheFilters);
+    return { rawEvents: selectFetchedEvents(mergeEvents(cached.events, profiles), cacheFilters), effectiveRelays };
+  }
+
+  const live = await fetchFromRelays(options, filters, effectiveRelays);
+  try {
+    // Only mark the author synced when upstream answered, so a total relay timeout is retried next time.
+    await writeRelayCache(store, options.pubkeys, cacheFilters, live.rawEvents, {
+      now, synced: live.rawEvents.length > 0,
+    });
+  } catch (error) {
+    console.warn('[Worker /fetch-activity] Relay cache write failed:', error);
+  }
+  // Stale cached events fill gaps left by relays that timed out; newer relay versions win.
+  const rawEvents = selectFetchedEvents(mergeEvents(live.rawEvents, cached.events), cacheFilters);
+  return { rawEvents, effectiveRelays: live.effectiveRelays };
+}
+
+async function fetchFromRelays(options: ActivityFetchOptions, filters: Filter[], knownRelays: string[]) {
+  const effectiveRelays = [...knownRelays];
   const batch = await fetchEventsFromRelays(effectiveRelays, filters, { timeoutMs: ACTIVITY_TIMEOUT_MS });
   let rawEvents = selectFetchedEvents(batch, filters);
   const discoveredRelays = discoverAuthorRelays(batch, options, effectiveRelays);
