@@ -79,24 +79,27 @@ export function BillingView() {
     }
   };
 
-  const loadLedger = async () => {
+  const loadLedger = async (signal?: AbortSignal) => {
     setIsLoading(true);
     try {
-      const res = await client.getLedger();
+      const res = await client.getLedger(signal);
       if (!res.success || !res.data) {
         throw new Error(res.error || 'Failed to load ledger');
       }
       setLedgerError(null);
       setLedger(res.data);
     } catch (err) {
+      if (signal?.aborted) return;
       setLedgerError((err as Error).message);
     } finally {
-      setIsLoading(false);
+      if (!signal?.aborted) setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    loadLedger();
+    const controller = new AbortController();
+    loadLedger(controller.signal);
+    return () => controller.abort();
   }, [balanceCredits]);
 
   const handleConnectNwc = async (e: React.FormEvent) => {

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   UserPlus,
   Upload,
@@ -11,6 +11,8 @@ import {
   Loader2,
   FileSpreadsheet,
   Code2,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import type { ContactItem } from '../../lib/api';
@@ -18,15 +20,20 @@ import { DmOptInControl } from '../DmOptInControl';
 import { PaidSubscriptionsPanel } from '../PaidSubscriptionsPanel';
 import { SubscriptionEmbedModal } from './SubscriptionEmbedModal';
 import { BROWSER_TIMEZONE, getContactTimezones, parseContactsCsv } from '../../lib/contacts';
+import { useDebouncedValue } from '../../lib/useDebouncedValue';
 
 const TIMEZONES = getContactTimezones(Intl.supportedValuesOf);
+const CONTACTS_PAGE_SIZE = 25;
 
 export function ContactsView() {
   const { client } = useAuth();
 
   const [contacts, setContacts] = useState<ContactItem[]>([]);
   const [search, setSearch] = useState<string>('');
+  const debouncedSearch = useDebouncedValue(search);
   const [statusFilter, setStatusFilter] = useState<string>('');
+  const [page, setPage] = useState<number>(1);
+  const [totalCount, setTotalCount] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -46,28 +53,45 @@ export function ContactsView() {
   const [importResults, setImportResults] = useState<{ imported: number; skipped: number } | null>(null);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const loadContacts = async () => {
-    setIsLoading(true);
-    try {
-      const res = await client.listContacts({
-        search: search.trim() || undefined,
-        status: statusFilter || undefined,
-      });
-      if (!res.success || !res.data) {
-        throw new Error(res.error || 'Failed to load contacts');
+  const loadContacts = useCallback(
+    async (signal?: AbortSignal) => {
+      setIsLoading(true);
+      try {
+        const res = await client.listContacts({
+          page,
+          limit: CONTACTS_PAGE_SIZE,
+          search: debouncedSearch.trim() || undefined,
+          status: statusFilter || undefined,
+          signal,
+        });
+        if (!res.success || !res.data) {
+          throw new Error(res.error || 'Failed to load contacts');
+        }
+        setLoadError(null);
+        setContacts(res.data.items || []);
+        setTotalCount(res.data.total ?? 0);
+      } catch (err) {
+        if (signal?.aborted) return;
+        setLoadError((err as Error).message);
+      } finally {
+        if (!signal?.aborted) setIsLoading(false);
       }
-      setLoadError(null);
-      setContacts(res.data.items || []);
-    } catch (err) {
-      setLoadError((err as Error).message);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    },
+    [client, page, debouncedSearch, statusFilter]
+  );
 
   useEffect(() => {
-    loadContacts();
-  }, [search, statusFilter]);
+    const controller = new AbortController();
+    loadContacts(controller.signal);
+    return () => controller.abort();
+  }, [loadContacts]);
+
+  // A new search term starts again from the first page. Filter changes do this in their handler instead.
+  useEffect(() => {
+    if (page !== 1) setPage(1);
+  }, [debouncedSearch]);
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / CONTACTS_PAGE_SIZE));
 
   const handleAddContact = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -203,7 +227,10 @@ export function ContactsView() {
         <div className="flex items-center gap-2">
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
             className="rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
           >
             <option value="">All Statuses</option>
@@ -303,6 +330,34 @@ export function ContactsView() {
             </tbody>
           </table>
         </div>
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between border-t border-slate-800 px-4 py-3 text-xs text-slate-400">
+            <div>
+              Showing page <strong className="text-white">{page}</strong> of{' '}
+              <strong className="text-white">{totalPages}</strong> ({totalCount} subscribers)
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                disabled={page === 1}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-slate-300 hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-slate-950"
+              >
+                <ChevronLeft className="size-3.5" />
+                <span>Previous</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                disabled={page === totalPages}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-slate-300 hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-slate-950"
+              >
+                <span>Next</span>
+                <ChevronRight className="size-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Add Contact Modal */}

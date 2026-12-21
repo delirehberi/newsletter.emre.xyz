@@ -7,6 +7,8 @@ import {
   AlertCircle,
   X,
   Loader2,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -25,10 +27,15 @@ interface CampaignsViewProps {
   initialNewsletterId?: string | null;
 }
 
+const CAMPAIGNS_PAGE_SIZE = 20;
+
 export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) {
   const { client, balanceCredits, refreshBalance } = useAuth();
 
   const [campaigns, setCampaigns] = useState<CampaignItem[]>([]);
+  const [campaignPage, setCampaignPage] = useState<number>(1);
+  const [campaignTotal, setCampaignTotal] = useState<number>(0);
+  const [campaignsReloadKey, setCampaignsReloadKey] = useState<number>(0);
   const [newsletters, setNewsletters] = useState<NewsletterItem[]>([]);
   const [providers, setProviders] = useState<ProviderItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -66,26 +73,46 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
       ? selectedProviderKey.provider
       : undefined;
 
-  const loadData = async () => {
+  const loadCampaigns = async (page: number, signal?: AbortSignal) => {
     setIsLoading(true);
     try {
-      const [campRes, newsRes, provRes] = await Promise.all([
-        client.listCampaigns(1, 50),
+      const res = await client.listCampaigns(page, CAMPAIGNS_PAGE_SIZE, signal);
+      if (!res.success || !res.data) {
+        throw new Error(res.error || 'Failed to load campaigns');
+      }
+      setLoadError(null);
+      setCampaigns(res.data.items || []);
+      setCampaignTotal(res.data.total ?? 0);
+    } catch (err) {
+      if (signal?.aborted) return;
+      setLoadError((err as Error).message);
+    } finally {
+      if (!signal?.aborted) setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadCampaigns(campaignPage, controller.signal);
+    return () => controller.abort();
+  }, [campaignPage, campaignsReloadKey]);
+
+  const refreshCampaigns = () => setCampaignsReloadKey((key) => key + 1);
+  const campaignTotalPages = Math.max(1, Math.ceil(campaignTotal / CAMPAIGNS_PAGE_SIZE));
+
+  const loadData = async () => {
+    try {
+      const [newsRes, provRes] = await Promise.all([
         client.listNewsletters(1, 50, 'ready'),
         client.listProviders(),
       ]);
 
-      if (!campRes.success || !campRes.data) {
-        throw new Error(campRes.error || 'Failed to load campaigns');
-      }
       if (!newsRes.success || !newsRes.data) {
         throw new Error(newsRes.error || 'Failed to load editions');
       }
       if (!provRes.success || !provRes.data) {
         throw new Error(provRes.error || 'Failed to load sender providers');
       }
-      setLoadError(null);
-      setCampaigns(campRes.data.items || []);
       setNewsletters(newsRes.data.items || []);
       setProviders(provRes.data);
       const initialProv = selectInitialCampaignProviderKey(provRes.data);
@@ -100,8 +127,6 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
       }
     } catch (err) {
       setLoadError((err as Error).message);
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -167,6 +192,8 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
         setSubject('');
         setStatusMessage({ type: 'success', text: 'Campaign scheduled successfully!' });
         await refreshBalance();
+        setCampaignPage(1);
+        refreshCampaigns();
         loadData();
       } else {
         throw new Error(res.error || 'Failed to schedule campaign');
@@ -185,6 +212,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
       if (!res.success) {
         throw new Error(res.error || 'Failed to cancel campaign');
       }
+      refreshCampaigns();
       loadData();
     } catch (err) {
       setStatusMessage({ type: 'error', text: (err as Error).message });
@@ -252,7 +280,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
             <p>Campaigns could not be loaded: {loadError}</p>
             <button
               type="button"
-              onClick={() => loadData()}
+              onClick={() => refreshCampaigns()}
               className="mt-3 rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20"
             >
               Retry
@@ -327,6 +355,34 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
               </div>
             </div>
           ))
+        )}
+        {campaignTotalPages > 1 && (
+          <div className="flex items-center justify-between rounded-2xl border border-slate-800 bg-slate-900/60 px-4 py-3 text-xs text-slate-400">
+            <div>
+              Showing page <strong className="text-white">{campaignPage}</strong> of{' '}
+              <strong className="text-white">{campaignTotalPages}</strong> ({campaignTotal} campaigns)
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCampaignPage((current) => Math.max(1, current - 1))}
+                disabled={campaignPage === 1}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-slate-300 hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-slate-950"
+              >
+                <ChevronLeft className="size-3.5" />
+                <span>Previous</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCampaignPage((current) => Math.min(campaignTotalPages, current + 1))}
+                disabled={campaignPage === campaignTotalPages}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-slate-300 hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-slate-950"
+              >
+                <span>Next</span>
+                <ChevronRight className="size-3.5" />
+              </button>
+            </div>
+          </div>
         )}
       </div>
 

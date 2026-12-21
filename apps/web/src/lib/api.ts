@@ -403,7 +403,9 @@ export class NostrNewsletterClient {
 
   // --- Newsletters ---
   async listNewsletters(
-    pageOrParams: number | { page?: number; limit?: number; status?: string; search?: string } = 1,
+    pageOrParams:
+      | number
+      | { page?: number; limit?: number; status?: string; search?: string; signal?: AbortSignal } = 1,
     limitParam = 20,
     statusParam?: string
   ) {
@@ -411,12 +413,14 @@ export class NostrNewsletterClient {
     let limit = 20;
     let status: string | undefined;
     let search: string | undefined;
+    let signal: AbortSignal | undefined;
 
     if (typeof pageOrParams === 'object' && pageOrParams !== null) {
       page = pageOrParams.page || 1;
       limit = pageOrParams.limit || 20;
       status = pageOrParams.status;
       search = pageOrParams.search;
+      signal = pageOrParams.signal;
     } else {
       page = pageOrParams;
       limit = limitParam;
@@ -429,7 +433,7 @@ export class NostrNewsletterClient {
 
     return this.request<{ items: NewsletterItem[]; page: number; limit: number; total?: number }>(
       `/api/newsletters?${q.toString()}`,
-      { auth: true }
+      { auth: true, signal }
     );
   }
 
@@ -529,6 +533,7 @@ export class NostrNewsletterClient {
     status?: string;
     timezone?: string;
     tagId?: string;
+    signal?: AbortSignal;
   } = {}) {
     const q = new URLSearchParams();
     if (params.page) q.set('page', String(params.page));
@@ -540,7 +545,7 @@ export class NostrNewsletterClient {
 
     return this.request<{ items: ContactItem[]; total: number; page: number; limit: number }>(
       `/api/contacts?${q.toString()}`,
-      { auth: true }
+      { auth: true, signal: params.signal }
     );
   }
 
@@ -686,10 +691,10 @@ export class NostrNewsletterClient {
   }
 
   // --- Campaigns ---
-  async listCampaigns(page = 1, limit = 20) {
+  async listCampaigns(page = 1, limit = 20, signal?: AbortSignal) {
     return this.request<{ items: CampaignItem[]; total: number; page: number; limit: number }>(
       `/api/campaigns?page=${page}&limit=${limit}`,
-      { auth: true }
+      { auth: true, signal }
     );
   }
 
@@ -734,8 +739,8 @@ export class NostrNewsletterClient {
   }
 
   // --- Billing & Lightning ---
-  async getLedger() {
-    return this.request<CreditLedgerData>('/api/billing/ledger', { auth: true });
+  async getLedger(signal?: AbortSignal) {
+    return this.request<CreditLedgerData>('/api/billing/ledger', { auth: true, signal });
   }
 
   async getBalance() {

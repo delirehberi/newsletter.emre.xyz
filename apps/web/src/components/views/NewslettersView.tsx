@@ -27,6 +27,7 @@ import type { DashboardTab } from '../layout/AppShell';
 import type { NewsletterItem } from '../../lib/api';
 import { compileNewsletter, formatLocalizedDate, type TemplateSlug } from '@nostr-newsletter/templates';
 import { UNSUBSCRIBE_URL_PLACEHOLDER } from '@nostr-newsletter/core';
+import { useDebouncedValue } from '../../lib/useDebouncedValue';
 
 interface NewslettersViewProps {
   onNavigate: (tab: DashboardTab, newsletterId?: string) => void;
@@ -43,6 +44,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
   const [pageSize] = useState<number>(10);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const debouncedSearchQuery = useDebouncedValue(searchQuery);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -66,31 +68,36 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
   const [previewText, setPreviewText] = useState<string>('');
 
   // Load newsletters from API
-  const loadNewsletters = useCallback(async () => {
-    setIsLoading(true);
-    setStatusMessage(null);
-    try {
-      const filterParam = statusFilter === 'all' ? undefined : statusFilter;
-      const res = await client.listNewsletters({
-        page: currentPage,
-        limit: pageSize,
-        status: filterParam,
-        search: searchQuery.trim() || undefined,
-      });
+  const loadNewsletters = useCallback(
+    async (signal?: AbortSignal) => {
+      setIsLoading(true);
+      setStatusMessage(null);
+      try {
+        const filterParam = statusFilter === 'all' ? undefined : statusFilter;
+        const res = await client.listNewsletters({
+          page: currentPage,
+          limit: pageSize,
+          status: filterParam,
+          search: debouncedSearchQuery.trim() || undefined,
+          signal,
+        });
 
-      if (res.success && res.data) {
-        setNewsletters(res.data.items || []);
-        const total = res.data.total ?? res.data.items?.length ?? 0;
-        setTotalCount(total);
-      } else {
-        throw new Error(res.error || 'Failed to load newsletters');
+        if (res.success && res.data) {
+          setNewsletters(res.data.items || []);
+          const total = res.data.total ?? res.data.items?.length ?? 0;
+          setTotalCount(total);
+        } else {
+          throw new Error(res.error || 'Failed to load newsletters');
+        }
+      } catch (err) {
+        if (signal?.aborted) return;
+        setStatusMessage({ type: 'error', text: (err as Error).message });
+      } finally {
+        if (!signal?.aborted) setIsLoading(false);
       }
-    } catch (err) {
-      setStatusMessage({ type: 'error', text: (err as Error).message });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [client, currentPage, pageSize, statusFilter, searchQuery]);
+    },
+    [client, currentPage, pageSize, statusFilter, debouncedSearchQuery]
+  );
 
   // Load quick aggregate counts for badges
   const loadCounts = useCallback(async () => {
@@ -114,8 +121,15 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
   }, [client]);
 
   useEffect(() => {
-    loadNewsletters();
+    const controller = new AbortController();
+    loadNewsletters(controller.signal);
+    return () => controller.abort();
   }, [loadNewsletters]);
+
+  // A new search term starts again from the first page once it has settled.
+  useEffect(() => {
+    if (currentPage !== 1) setCurrentPage(1);
+  }, [debouncedSearchQuery]);
 
   useEffect(() => {
     loadCounts();
@@ -288,19 +302,13 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setCurrentPage(1);
-            }}
+            onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by title or topic..."
             className="w-full rounded-xl border border-slate-800 bg-slate-950 pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
           />
           {searchQuery && (
             <button
-              onClick={() => {
-                setSearchQuery('');
-                setCurrentPage(1);
-              }}
+              onClick={() => setSearchQuery('')}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
             >
               <X className="size-3.5" />
