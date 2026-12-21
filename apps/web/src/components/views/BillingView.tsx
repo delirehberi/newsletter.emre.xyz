@@ -20,6 +20,7 @@ export function BillingView() {
 
   const [ledger, setLedger] = useState<CreditLedgerData | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [ledgerError, setLedgerError] = useState<string | null>(null);
   const [isTopUpOpen, setIsTopUpOpen] = useState<boolean>(query.topup === 'true');
 
   // NWC state
@@ -37,9 +38,16 @@ export function BillingView() {
     client
       .getStarterCredits()
       .then((res) => {
-        if (isMounted && res.success && res.data) setStarter(res.data);
+        if (!res.success || !res.data) {
+          throw new Error(res.error || 'Starter credit status could not be loaded');
+        }
+        if (isMounted) setStarter(res.data);
       })
-      .catch((err) => console.warn('Failed to load starter credit status:', err));
+      .catch((err: unknown) => {
+        // Unmounted views have no banner to show the error in.
+        if (!isMounted) return;
+        setStatusMessage({ type: 'error', text: `Starter credits unavailable: ${(err as Error).message}` });
+      });
     return () => {
       isMounted = false;
     };
@@ -75,11 +83,13 @@ export function BillingView() {
     setIsLoading(true);
     try {
       const res = await client.getLedger();
-      if (res.success && res.data) {
-        setLedger(res.data);
+      if (!res.success || !res.data) {
+        throw new Error(res.error || 'Failed to load ledger');
       }
+      setLedgerError(null);
+      setLedger(res.data);
     } catch (err) {
-      console.warn('Failed to load ledger:', err);
+      setLedgerError((err as Error).message);
     } finally {
       setIsLoading(false);
     }
@@ -114,12 +124,13 @@ export function BillingView() {
     if (!confirm('Disconnect NWC wallet?')) return;
     try {
       const res = await client.disconnectNwc();
-      if (res.success) {
-        setStatusMessage({ type: 'success', text: 'NWC wallet disconnected.' });
-        loadLedger();
+      if (!res.success) {
+        throw new Error(res.error || 'Failed to disconnect NWC wallet');
       }
+      setStatusMessage({ type: 'success', text: 'NWC wallet disconnected.' });
+      loadLedger();
     } catch (err) {
-      console.warn('Failed to disconnect NWC:', err);
+      setStatusMessage({ type: 'error', text: (err as Error).message });
     }
   };
 
@@ -303,6 +314,20 @@ export function BillingView() {
                   <td colSpan={5} className="py-8 text-center text-slate-500">
                     <Loader2 className="mx-auto size-5 animate-spin text-purple-400 mb-1" />
                     <span>Loading transactions...</span>
+                  </td>
+                </tr>
+              ) : ledgerError ? (
+                <tr>
+                  <td colSpan={5} role="alert" className="py-8 text-center text-rose-300">
+                    <AlertCircle className="mx-auto size-5 mb-1" />
+                    <p>Transactions could not be loaded: {ledgerError}</p>
+                    <button
+                      type="button"
+                      onClick={() => loadLedger()}
+                      className="mt-3 rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20"
+                    >
+                      Retry
+                    </button>
                   </td>
                 </tr>
               ) : !ledger?.transactions || ledger.transactions.length === 0 ? (

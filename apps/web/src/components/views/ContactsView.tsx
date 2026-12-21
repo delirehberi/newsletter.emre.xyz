@@ -42,6 +42,7 @@ export function ContactsView() {
   const [search, setSearch] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Modal states
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
@@ -66,11 +67,13 @@ export function ContactsView() {
         search: search.trim() || undefined,
         status: statusFilter || undefined,
       });
-      if (res.success && res.data) {
-        setContacts(res.data.items || []);
+      if (!res.success || !res.data) {
+        throw new Error(res.error || 'Failed to load contacts');
       }
+      setLoadError(null);
+      setContacts(res.data.items || []);
     } catch (err) {
-      console.warn('Failed to load contacts:', err);
+      setLoadError((err as Error).message);
     } finally {
       setIsLoading(false);
     }
@@ -151,11 +154,12 @@ export function ContactsView() {
     if (!confirm('Are you sure you want to delete this subscriber?')) return;
     try {
       const res = await client.deleteContact(id);
-      if (res.success) {
-        loadContacts();
+      if (!res.success) {
+        throw new Error(res.error || 'Failed to delete subscriber');
       }
+      loadContacts();
     } catch (err) {
-      console.warn('Failed to delete contact:', err);
+      setStatusMessage({ type: 'error', text: (err as Error).message });
     }
   };
 
@@ -258,6 +262,20 @@ export function ContactsView() {
                   <td colSpan={4} className="py-12 text-center text-slate-500">
                     <Loader2 className="mx-auto size-6 animate-spin text-purple-400 mb-2" />
                     <span>Loading audience...</span>
+                  </td>
+                </tr>
+              ) : loadError ? (
+                <tr>
+                  <td colSpan={4} className="py-12 text-center text-rose-300">
+                    <AlertCircle className="mx-auto size-6 mb-2" />
+                    <p>Subscribers could not be loaded: {loadError}</p>
+                    <button
+                      type="button"
+                      onClick={() => loadContacts()}
+                      className="mt-3 rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20"
+                    >
+                      Retry
+                    </button>
                   </td>
                 </tr>
               ) : contacts.length === 0 ? (

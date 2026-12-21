@@ -81,6 +81,7 @@ export function WebhooksView() {
 
   const [webhooks, setWebhooks] = useState<WebhookItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
 
   const [url, setUrl] = useState<string>('');
@@ -100,11 +101,13 @@ export function WebhooksView() {
     setIsLoading(true);
     try {
       const res = await client.listWebhooks();
-      if (res.success && res.data) {
-        setWebhooks(res.data);
+      if (!res.success || !res.data) {
+        throw new Error(res.error || 'Failed to load webhooks');
       }
+      setLoadError(null);
+      setWebhooks(res.data);
     } catch (err) {
-      console.warn('Failed to load webhooks:', err);
+      setLoadError((err as Error).message);
     } finally {
       setIsLoading(false);
     }
@@ -170,11 +173,12 @@ export function WebhooksView() {
     if (!confirm('Are you sure you want to delete this webhook endpoint?')) return;
     try {
       const res = await client.deleteWebhook(id);
-      if (res.success) {
-        loadWebhooks();
+      if (!res.success) {
+        throw new Error(res.error || 'Failed to delete webhook');
       }
+      loadWebhooks();
     } catch (err) {
-      console.warn('Failed to delete webhook:', err);
+      setStatusMessage({ type: 'error', text: (err as Error).message });
     }
   };
 
@@ -296,6 +300,21 @@ export function WebhooksView() {
           <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-12 text-center text-slate-500">
             <Loader2 className="mx-auto size-6 animate-spin text-purple-400 mb-2" />
             <span>Loading webhooks...</span>
+          </div>
+        ) : loadError ? (
+          <div
+            role="alert"
+            className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-12 text-center text-rose-300"
+          >
+            <AlertCircle className="mx-auto size-6 mb-2" />
+            <p>Webhooks could not be loaded: {loadError}</p>
+            <button
+              type="button"
+              onClick={() => loadWebhooks()}
+              className="mt-3 rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20"
+            >
+              Retry
+            </button>
           </div>
         ) : webhooks.length === 0 ? (
           <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-12 text-center text-slate-500">

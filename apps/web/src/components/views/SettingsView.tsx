@@ -55,15 +55,18 @@ export function SettingsView() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [providersLoadError, setProvidersLoadError] = useState<string | null>(null);
 
   const loadProviders = async () => {
     try {
       const res = await client.listProviders();
-      if (res.success && res.data) {
-        setProviders(res.data);
+      if (!res.success || !res.data) {
+        throw new Error(res.error || 'Failed to load providers');
       }
+      setProvidersLoadError(null);
+      setProviders(res.data);
     } catch (err) {
-      console.warn('Failed to load providers:', err);
+      setProvidersLoadError((err as Error).message);
     }
   };
 
@@ -221,7 +224,21 @@ export function SettingsView() {
 
         {/* Existing Configured Providers */}
         <div className="space-y-2">
-          {providers.length === 0 ? (
+          {providersLoadError ? (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-300"
+            >
+              <span>Email providers could not be loaded: {providersLoadError}</span>
+              <button
+                type="button"
+                onClick={() => loadProviders()}
+                className="shrink-0 rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20"
+              >
+                Retry
+              </button>
+            </div>
+          ) : providers.length === 0 ? (
             <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-xs text-slate-500 text-center">
               No custom email delivery drivers configured yet. Add and verify your Resend or Mailchimp credentials below, or leave empty to send with built-in platform delivery.
             </div>

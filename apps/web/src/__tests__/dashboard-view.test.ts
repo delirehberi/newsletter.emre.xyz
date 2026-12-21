@@ -80,4 +80,25 @@ describe('Dashboard overview counts', () => {
     expect(contactsQuery.get('status')).toBe('subscribed');
     expect(contactsQuery.get('limit')).toBe('1');
   });
+
+  it('rejects instead of showing zero counts when an overview request is unsuccessful', async () => {
+    const client = new NostrNewsletterClient({
+      baseUrl: API_BASE_URL,
+      getSecretKey: () => secretKey,
+    });
+
+    globalThis.fetch = vi.fn().mockImplementation(async (input: string) => {
+      const url = String(input);
+      if (url.includes('/api/campaigns')) {
+        return {
+          ok: false,
+          status: 503,
+          json: vi.fn().mockResolvedValue({ success: false, error: 'Campaign service unavailable' }),
+        };
+      }
+      return jsonResponse({ items: [], page: 1, limit: DASHBOARD_PAGE_SIZE, total: 0 });
+    });
+
+    await expect(loadDashboardOverview(client)).rejects.toThrow('Campaign service unavailable');
+  });
 });

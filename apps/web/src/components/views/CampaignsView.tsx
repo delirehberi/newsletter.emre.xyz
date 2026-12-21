@@ -32,6 +32,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
   const [newsletters, setNewsletters] = useState<NewsletterItem[]>([]);
   const [providers, setProviders] = useState<ProviderItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Wizard state
   const [isWizardOpen, setIsWizardOpen] = useState<boolean>(Boolean(initialNewsletterId));
@@ -74,27 +75,31 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
         client.listProviders(),
       ]);
 
-      if (campRes.success && campRes.data) {
-        setCampaigns(campRes.data.items || []);
+      if (!campRes.success || !campRes.data) {
+        throw new Error(campRes.error || 'Failed to load campaigns');
       }
-      if (newsRes.success && newsRes.data) {
-        setNewsletters(newsRes.data.items || []);
+      if (!newsRes.success || !newsRes.data) {
+        throw new Error(newsRes.error || 'Failed to load editions');
       }
-      if (provRes.success && provRes.data) {
-        setProviders(provRes.data);
-        const initialProv = selectInitialCampaignProviderKey(provRes.data);
-        if (initialProv) {
-          setProviderKeyId(initialProv.id);
-          setFromName(initialProv.fromName || '');
-          setFromEmail(initialProv.fromEmail || '');
-          setReplyTo(initialProv.replyTo || '');
-        } else {
-          setProviderKeyId('');
-          setFromEmail('');
-        }
+      if (!provRes.success || !provRes.data) {
+        throw new Error(provRes.error || 'Failed to load sender providers');
+      }
+      setLoadError(null);
+      setCampaigns(campRes.data.items || []);
+      setNewsletters(newsRes.data.items || []);
+      setProviders(provRes.data);
+      const initialProv = selectInitialCampaignProviderKey(provRes.data);
+      if (initialProv) {
+        setProviderKeyId(initialProv.id);
+        setFromName(initialProv.fromName || '');
+        setFromEmail(initialProv.fromEmail || '');
+        setReplyTo(initialProv.replyTo || '');
+      } else {
+        setProviderKeyId('');
+        setFromEmail('');
       }
     } catch (err) {
-      console.warn('Failed to load campaigns:', err);
+      setLoadError((err as Error).message);
     } finally {
       setIsLoading(false);
     }
@@ -177,11 +182,12 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
     if (!confirm('Are you sure you want to cancel this campaign?')) return;
     try {
       const res = await client.cancelCampaign(id);
-      if (res.success) {
-        loadData();
+      if (!res.success) {
+        throw new Error(res.error || 'Failed to cancel campaign');
       }
+      loadData();
     } catch (err) {
-      console.warn('Failed to cancel campaign:', err);
+      setStatusMessage({ type: 'error', text: (err as Error).message });
     }
   };
 
@@ -236,6 +242,21 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
           <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-12 text-center text-slate-500">
             <Loader2 className="mx-auto size-6 animate-spin text-purple-400 mb-2" />
             <span>Loading campaigns...</span>
+          </div>
+        ) : loadError ? (
+          <div
+            role="alert"
+            className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-12 text-center text-rose-300"
+          >
+            <AlertCircle className="mx-auto size-6 mb-2" />
+            <p>Campaigns could not be loaded: {loadError}</p>
+            <button
+              type="button"
+              onClick={() => loadData()}
+              className="mt-3 rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20"
+            >
+              Retry
+            </button>
           </div>
         ) : campaigns.length === 0 ? (
           <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-12 text-center text-slate-500">

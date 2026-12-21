@@ -38,21 +38,24 @@ export async function loadDashboardOverview(client: NostrNewsletterClient): Prom
   };
 
   const newsRes = await client.listNewsletters(1, 5);
-  if (newsRes.success && newsRes.data) {
-    overview.newsletters = newsRes.data.items || [];
-    overview.newsletterTotal = newsRes.data.total ?? 0;
+  if (!newsRes.success || !newsRes.data) {
+    throw new Error(newsRes.error || 'Failed to load editions');
   }
+  overview.newsletters = newsRes.data.items || [];
+  overview.newsletterTotal = newsRes.data.total ?? 0;
 
   const campRes = await client.listCampaigns(1, 5);
-  if (campRes.success && campRes.data) {
-    overview.campaigns = campRes.data.items || [];
-    overview.campaignTotal = campRes.data.total;
+  if (!campRes.success || !campRes.data) {
+    throw new Error(campRes.error || 'Failed to load campaigns');
   }
+  overview.campaigns = campRes.data.items || [];
+  overview.campaignTotal = campRes.data.total;
 
   const contactsRes = await client.listContacts({ status: 'subscribed', limit: 1 });
-  if (contactsRes.success && contactsRes.data) {
-    overview.subscriberCount = contactsRes.data.total;
+  if (!contactsRes.success || !contactsRes.data) {
+    throw new Error(contactsRes.error || 'Failed to load subscriber count');
   }
+  overview.subscriberCount = contactsRes.data.total;
 
   return overview;
 }
@@ -65,6 +68,8 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
   const [campaigns, setCampaigns] = useState<CampaignItem[]>([]);
   const [campaignTotal, setCampaignTotal] = useState<number>(0);
   const [subscriberCount, setSubscriberCount] = useState<number>(0);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState<number>(0);
 
   useEffect(() => {
     let isMounted = true;
@@ -72,13 +77,15 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
       try {
         const overview = await loadDashboardOverview(client);
         if (!isMounted) return;
+        setLoadError(null);
         setNewsletters(overview.newsletters);
         setNewsletterTotal(overview.newsletterTotal);
         setCampaigns(overview.campaigns);
         setCampaignTotal(overview.campaignTotal);
         setSubscriberCount(overview.subscriberCount);
       } catch (err) {
-        console.warn('Dashboard data fetch failed:', err);
+        if (!isMounted) return;
+        setLoadError((err as Error).message);
       }
     };
 
@@ -86,7 +93,7 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
     return () => {
       isMounted = false;
     };
-  }, [client]);
+  }, [client, loadAttempt]);
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -114,6 +121,22 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
           </button>
         </div>
       </div>
+
+      {loadError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300"
+        >
+          <span>Dashboard data could not be loaded: {loadError}</span>
+          <button
+            type="button"
+            onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+            className="shrink-0 rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Metric Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

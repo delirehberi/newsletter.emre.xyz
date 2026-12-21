@@ -504,6 +504,7 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
                 try {
                   parsedContent = JSON.parse(targetDraft.structuredContent);
                 } catch {
+                  // Malformed stored JSON: fall back to the saved HTML below.
                   parsedContent = null;
                 }
               }
@@ -581,6 +582,7 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
         try {
           parsedContent = JSON.parse(newsletter.structuredContent);
         } catch {
+          // Malformed stored JSON: fall back to the saved HTML.
           parsedContent = null;
         }
       }
@@ -619,6 +621,7 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
         try {
           parsedContent = JSON.parse(newsletter.structuredContent);
         } catch {
+          // Malformed stored JSON: fall back to the saved HTML.
           parsedContent = null;
         }
       }
@@ -679,6 +682,7 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
       try {
         parsedContent = JSON.parse(draft.structuredContent);
       } catch {
+        // Malformed stored JSON: fall back to the saved HTML.
         parsedContent = null;
       }
     }
@@ -728,7 +732,10 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
           if (Array.isArray(parsed)) {
             parsed.forEach((r) => typeof r === 'string' && userRelays.add(r));
           }
-        } catch {}
+        } catch (err) {
+          // Malformed profile relays: continue with extension and default relays.
+          console.warn('[StudioView] Ignoring malformed profile relays:', err);
+        }
       }
 
       if (typeof window !== 'undefined' && window.nostr?.getRelays) {
@@ -828,6 +835,7 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
           try {
             parsedContent = JSON.parse(saved.structuredContent);
           } catch {
+            // Malformed stored JSON: fall back to the saved HTML.
             parsedContent = null;
           }
         }
