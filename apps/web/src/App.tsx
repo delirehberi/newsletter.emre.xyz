@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { RouterProvider, useRouter } from './context/RouterContext';
-import { buildUrl, type AuthTabType } from './lib/router';
+import { buildUrl, DASHBOARD_PATHS, type AuthTabType } from './lib/router';
 import { Navbar } from './components/layout/Navbar';
 import { AuthModal } from './components/auth/AuthModal';
 import { AppShell, type DashboardTab } from './components/layout/AppShell';
@@ -179,11 +179,7 @@ function AppContent() {
   };
 
   const handleNavigate = (tab: DashboardTab, newsletterId?: string) => {
-    if (newsletterId) {
-      navigate(`/${tab}?id=${encodeURIComponent(newsletterId)}`);
-    } else {
-      navigate(`/${tab}`);
-    }
+    navigate(buildUrl(DASHBOARD_PATHS[tab], newsletterId ? { id: newsletterId } : {}));
   };
 
   // Redirect to target destination after successful authentication.
@@ -202,7 +198,7 @@ function AppContent() {
       return;
     }
     if (routeName === 'login' || routeName === 'register') {
-      navigate('/dashboard', { replace: true });
+      navigate(DASHBOARD_PATHS.dashboard, { replace: true });
     }
   }, [isAuthenticated, redirectTarget, query, pathname, hash, routeName, navigate]);
 
@@ -227,10 +223,8 @@ function AppContent() {
     return (
       <AppShell
         activeTab={currentTab}
-        onSelectTab={(tab) => {
-          navigate(`/${tab}`);
-        }}
-        onTopUp={() => navigate('/billing')}
+        onSelectTab={handleNavigate}
+        onTopUp={() => handleNavigate('billing')}
       >
         {currentTab === 'dashboard' && <DashboardView onNavigate={handleNavigate} />}
         {currentTab === 'newsletters' && <NewslettersView onNavigate={handleNavigate} />}
@@ -251,7 +245,7 @@ function AppContent() {
               The requested route <span className="font-mono text-purple-400">{pathname}</span> does not exist or has been moved.
             </p>
             <button
-              onClick={() => navigate('/dashboard')}
+              onClick={() => handleNavigate('dashboard')}
               className="mt-6 inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-purple-500 transition-colors"
             >
               Return to Dashboard
@@ -268,7 +262,7 @@ function AppContent() {
       {/* Sticky Hallmark Navbar */}
       <Navbar
         onOpenAuth={handleOpenAuth}
-        onGoToDashboard={() => navigate('/dashboard')}
+        onGoToDashboard={() => handleNavigate('dashboard')}
       />
 
       {/* Hero Section: Split-Rail Layout with Live Telemetry Workbench */}

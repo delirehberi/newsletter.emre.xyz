@@ -35,6 +35,10 @@ export const DASHBOARD_ROUTES = [
 
 export type DashboardTab = (typeof DASHBOARD_ROUTES)[number]['name'];
 
+export const DASHBOARD_PATHS = Object.fromEntries(
+  DASHBOARD_ROUTES.map(({ name, path }) => [name, path])
+) as Readonly<Record<DashboardTab, string>>;
+
 export type RouteName = 'landing' | 'login' | 'register' | DashboardTab | 'not_found';
 
 export type AuthTabType = 'nip07' | 'nsec' | 'register' | 'bunker';

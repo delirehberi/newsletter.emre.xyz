@@ -7,6 +7,7 @@ import {
   decodePathSegment,
   sanitizeRedirectTarget,
   DASHBOARD_ROUTES,
+  DASHBOARD_PATHS,
 } from '../lib/router';
 
 describe('Client-Side Router Library & URL Matching', () => {
@@ -59,7 +60,7 @@ describe('Client-Side Router Library & URL Matching', () => {
 
     it('routes every DASHBOARD_ROUTES entry to its own name and path', () => {
       for (const route of DASHBOARD_ROUTES) {
-        expect(matchRoute(route.path)).toEqual({
+        expect(matchRoute(DASHBOARD_PATHS[route.name])).toEqual({
           routeName: route.name,
           params: {},
           activeDashboardTab: route.name,
