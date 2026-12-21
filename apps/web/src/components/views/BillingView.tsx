@@ -8,6 +8,7 @@ import {
   Loader2,
   Gift,
 } from 'lucide-react';
+import { CUSTOM_CREDIT_PRICE_SATS } from '@nostr-newsletter/core';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from '../../context/RouterContext';
 import { TopUpModal } from '../billing/TopUpModal';
@@ -200,7 +201,7 @@ export function BillingView() {
             {balanceCredits.toLocaleString()}
           </div>
           <p className="mt-1 text-xs text-slate-400">
-            ≈ {Math.round(balanceCredits * 10).toLocaleString()} Satoshis
+            ≈ {Math.round(balanceCredits * CUSTOM_CREDIT_PRICE_SATS).toLocaleString()} Satoshis
           </p>
         </div>
 
