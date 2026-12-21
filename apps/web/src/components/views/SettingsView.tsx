@@ -104,7 +104,7 @@ export function SettingsView() {
     setIsSavingDriver(true);
     setStatusMessage(null);
     try {
-      const config: Record<string, any> = { apiKey: apiKey.trim() };
+      const config: { apiKey: string } = { apiKey: apiKey.trim() };
       const res = await client.createProvider({
         provider: selectedDriver,
         config,
