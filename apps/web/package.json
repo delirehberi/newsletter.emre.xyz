@@ -13,12 +13,14 @@
     "@nostr-newsletter/core": "workspace:*",
     "@nostr-newsletter/templates": "workspace:*",
     "lucide-react": "^1.16.0",
+    "papaparse": "^5.5.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@nostr-newsletter/config": "workspace:*",
     "@tailwindcss/vite": "^4.0.0",
+    "@types/papaparse": "^5.3.16",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "@vitejs/plugin-react": "^4.3.4",

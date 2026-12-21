@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import Papa from 'papaparse';
 import {
   UserPlus,
   Upload,
@@ -18,22 +19,46 @@ import { DmOptInControl } from '../DmOptInControl';
 import { PaidSubscriptionsPanel } from '../PaidSubscriptionsPanel';
 import { SubscriptionEmbedModal } from './SubscriptionEmbedModal';
 
-const TIMEZONES = [
-  'UTC',
-  'America/New_York',
-  'America/Chicago',
-  'America/Denver',
-  'America/Los_Angeles',
-  'America/Sao_Paulo',
-  'Europe/London',
-  'Europe/Paris',
-  'Europe/Berlin',
-  'Europe/Istanbul',
-  'Asia/Dubai',
-  'Asia/Tokyo',
-  'Asia/Singapore',
-  'Australia/Sydney',
-];
+const FALLBACK_TIMEZONE = 'UTC';
+const CSV_DELIMITER = ',';
+const CSV_HEADER_MARKER = 'email';
+
+// Browser timezone is the default for both the add form and CSV rows without a timezone.
+const BROWSER_TIMEZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || FALLBACK_TIMEZONE;
+
+const TIMEZONES: string[] = Array.from(
+  new Set([BROWSER_TIMEZONE, ...Intl.supportedValuesOf('timeZone')]),
+);
+
+export interface ContactCsvRow {
+  email: string;
+  firstName?: string;
+  timezone: string;
+}
+
+export function parseContactsCsv(text: string, defaultTimezone: string): ContactCsvRow[] {
+  const parsed = Papa.parse<string[]>(text, {
+    delimiter: CSV_DELIMITER,
+    skipEmptyLines: true,
+  });
+  const firstError = parsed.errors[0];
+  if (firstError) {
+    throw new Error(`Invalid CSV at row ${(firstError.row ?? 0) + 1}: ${firstError.message}`);
+  }
+
+  const rows: ContactCsvRow[] = [];
+  parsed.data.forEach((columns, index) => {
+    const email = columns[0]?.trim() || '';
+    if (index === 0 && email.toLowerCase().includes(CSV_HEADER_MARKER)) return;
+    if (!email.includes('@')) return;
+    rows.push({
+      email,
+      firstName: columns[1]?.trim() || undefined,
+      timezone: columns[2]?.trim() || defaultTimezone,
+    });
+  });
+  return rows;
+}
 
 export function ContactsView() {
   const { client } = useAuth();
@@ -53,7 +78,7 @@ export function ContactsView() {
   const [newEmail, setNewEmail] = useState<string>('');
   const [newFirstName, setNewFirstName] = useState<string>('');
   const [newLastName, setNewLastName] = useState<string>('');
-  const [newTimezone, setNewTimezone] = useState<string>('America/New_York');
+  const [newTimezone, setNewTimezone] = useState<string>(BROWSER_TIMEZONE);
 
   // CSV Import states
   const [csvText, setCsvText] = useState<string>('');
@@ -114,22 +139,7 @@ export function ContactsView() {
     if (!csvText.trim()) return;
 
     try {
-      const lines = csvText.trim().split('\n');
-      const contactsToImport: { email: string; firstName?: string; timezone?: string }[] = [];
-
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i]?.trim() || '';
-        if (!line || (i === 0 && line.toLowerCase().includes('email'))) continue;
-        const parts = line.split(',').map((p) => p.trim().replace(/^["']|["']$/g, ''));
-        const email = parts[0];
-        if (email && email.includes('@')) {
-          contactsToImport.push({
-            email,
-            firstName: parts[1] || undefined,
-            timezone: parts[2] || 'UTC',
-          });
-        }
-      }
+      const contactsToImport = parseContactsCsv(csvText, BROWSER_TIMEZONE);
 
       if (contactsToImport.length === 0) {
         throw new Error('No valid email rows detected in CSV data.');
