@@ -16,9 +16,11 @@ fi
 if [ -f "$(CURDIR)/.env" ]; then set -a; . "$(CURDIR)/.env"; set +a; fi
 endef
 
-.PHONY: all dev build test test-watch test-security audit lint typecheck db-generate db-migrate-local db-migrate-remote deploy deploy-worker deploy-web deploy-db secret-check clean install
+.PHONY: all check dev build test test-watch test-security audit lint typecheck db-generate db-migrate-local db-migrate-remote deploy deploy-worker deploy-web deploy-db secret-check clean install
 
 all: build
+
+check: lint build test
 
 install:
 	@$(NVM_EXEC)

@@ -15,8 +15,9 @@ const CAMPAIGN_COUNT = 3;
 const ONE_ITEM_PAGE = 1;
 
 async function getJson(h: ReturnType<typeof createRouteHarness>, path: string) {
-  const res = await worker.fetch(signedJsonRequest(path, 'GET', h.secretKey), h.env, {} as any);
-  return { res, json: (await res.json()) as any };
+  const res = await worker.fetch(signedJsonRequest(path, 'GET', h.secretKey), h.env);
+  const json = (await res.json()) as { data: { items: unknown[]; total: number } };
+  return { res, json };
 }
 
 describe('List endpoints return the full total, not the page length', () => {
