@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import worker from '../src/index';
 import { signedJsonRequest } from './helpers/mock-env';
 import { createRouteHarness } from './helpers/route-harness';
-import { insertRow } from './helpers/sqlite-d1';
+import { insertRow, seedUser } from './helpers/sqlite-d1';
 
 const ctx = {} as ExecutionContext;
 const LEDGER_BASE_TIMESTAMP = 1700000000;
@@ -12,8 +12,18 @@ interface LedgerTransactionRow {
 }
 
 describe('billing ledger paging (NOS-81)', () => {
-  it('returns the requested page of transactions, newest first, with the total count', async () => {
+  it('pages transactions deterministically when timestamps tie, with the total count', async () => {
     const h = createRouteHarness();
+    const otherCreator = seedUser(h.d1, { id: 'other_creator' });
+    insertRow(h.d1, 'credit_transactions', {
+      id: 'other_transaction',
+      user_id: otherCreator.id,
+      type: 'bonus',
+      amount: 1,
+      balance_after: 1,
+      description: 'Other creator transaction',
+      created_at: LEDGER_BASE_TIMESTAMP,
+    });
     for (let index = 1; index <= 5; index += 1) {
       insertRow(h.d1, 'credit_transactions', {
         id: `tx_${index}`,
@@ -22,7 +32,7 @@ describe('billing ledger paging (NOS-81)', () => {
         amount: index,
         balance_after: index,
         description: `transaction ${index}`,
-        created_at: LEDGER_BASE_TIMESTAMP + index,
+        created_at: LEDGER_BASE_TIMESTAMP,
       });
     }
 

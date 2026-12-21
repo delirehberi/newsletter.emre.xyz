@@ -26,6 +26,7 @@ export function BillingView() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [ledgerError, setLedgerError] = useState<string | null>(null);
   const [ledgerPage, setLedgerPage] = useState<number>(1);
+  const [ledgerReloadKey, setLedgerReloadKey] = useState(0);
   const ledgerTotalPages = Math.max(1, Math.ceil((ledger?.transactionTotal ?? 0) / LEDGER_PAGE_SIZE));
   const [isTopUpOpen, setIsTopUpOpen] = useState<boolean>(query.topup === 'true');
 
@@ -89,6 +90,7 @@ export function BillingView() {
     setIsLoading(true);
     try {
       const res = await client.getLedger({ page: ledgerPage, limit: LEDGER_PAGE_SIZE, signal });
+      if (signal?.aborted) return;
       if (!res.success || !res.data) {
         throw new Error(res.error || 'Failed to load ledger');
       }
@@ -106,7 +108,9 @@ export function BillingView() {
     const controller = new AbortController();
     loadLedger(controller.signal);
     return () => controller.abort();
-  }, [balanceCredits, ledgerPage]);
+  }, [client, balanceCredits, ledgerPage, ledgerReloadKey]);
+
+  const refreshLedger = () => setLedgerReloadKey((key) => key + 1);
 
   const handleConnectNwc = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,7 +122,7 @@ export function BillingView() {
       if (res.success) {
         setNwcUri('');
         setStatusMessage({ type: 'success', text: 'NWC Wallet paired successfully!' });
-        loadLedger();
+        refreshLedger();
       } else {
         throw new Error(res.error || 'Failed to connect NWC wallet');
       }
@@ -137,7 +141,7 @@ export function BillingView() {
         throw new Error(res.error || 'Failed to disconnect NWC wallet');
       }
       setStatusMessage({ type: 'success', text: 'NWC wallet disconnected.' });
-      loadLedger();
+      refreshLedger();
     } catch (err) {
       setStatusMessage({ type: 'error', text: (err as Error).message });
     }
@@ -332,7 +336,7 @@ export function BillingView() {
                     <p>Transactions could not be loaded: {ledgerError}</p>
                     <button
                       type="button"
-                      onClick={() => loadLedger()}
+                      onClick={refreshLedger}
                       className="mt-3 rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20"
                     >
                       Retry

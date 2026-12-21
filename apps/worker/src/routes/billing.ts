@@ -131,7 +131,7 @@ billingRouter.get('/ledger', async (c) => {
 
   const transactions = await db.query.creditTransactions.findMany({
     where: eq(creditTransactions.userId, user.id),
-    orderBy: [desc(creditTransactions.createdAt)],
+    orderBy: [desc(creditTransactions.createdAt), desc(creditTransactions.id)],
     limit,
     offset: (page - 1) * limit,
   });

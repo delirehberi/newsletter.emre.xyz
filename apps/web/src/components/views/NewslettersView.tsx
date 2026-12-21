@@ -45,6 +45,8 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const debouncedSearchQuery = useDebouncedValue(searchQuery);
+  const [appliedSearch, setAppliedSearch] = useState(debouncedSearchQuery);
+  const [reloadKey, setReloadKey] = useState(0);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -81,11 +83,13 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
           search: debouncedSearchQuery.trim() || undefined,
           signal,
         });
+        if (signal?.aborted) return;
 
         if (res.success && res.data) {
           setNewsletters(res.data.items || []);
           const total = res.data.total ?? res.data.items?.length ?? 0;
           setTotalCount(total);
+          setCurrentPage((current) => Math.min(current, Math.max(1, Math.ceil(total / pageSize))));
         } else {
           throw new Error(res.error || 'Failed to load newsletters');
         }
@@ -121,15 +125,17 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
   }, [client]);
 
   useEffect(() => {
+    if (appliedSearch !== debouncedSearchQuery) {
+      setAppliedSearch(debouncedSearchQuery);
+      setCurrentPage(1);
+      return;
+    }
     const controller = new AbortController();
     loadNewsletters(controller.signal);
     return () => controller.abort();
-  }, [loadNewsletters]);
+  }, [loadNewsletters, appliedSearch, debouncedSearchQuery, reloadKey]);
 
-  // A new search term starts again from the first page once it has settled.
-  useEffect(() => {
-    if (currentPage !== 1) setCurrentPage(1);
-  }, [debouncedSearchQuery]);
+  const refreshNewsletters = () => setReloadKey((key) => key + 1);
 
   useEffect(() => {
     loadCounts();
@@ -150,7 +156,8 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
         });
         setDeleteTarget(null);
         // Refresh data
-        await Promise.all([loadNewsletters(), loadCounts()]);
+        refreshNewsletters();
+        await loadCounts();
       } else {
         throw new Error(res.error || 'Failed to delete newsletter');
       }

@@ -77,6 +77,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
     setIsLoading(true);
     try {
       const res = await client.listCampaigns(page, CAMPAIGNS_PAGE_SIZE, signal);
+      if (signal?.aborted) return;
       if (!res.success || !res.data) {
         throw new Error(res.error || 'Failed to load campaigns');
       }
@@ -95,7 +96,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
     const controller = new AbortController();
     loadCampaigns(campaignPage, controller.signal);
     return () => controller.abort();
-  }, [campaignPage, campaignsReloadKey]);
+  }, [client, campaignPage, campaignsReloadKey]);
 
   const refreshCampaigns = () => setCampaignsReloadKey((key) => key + 1);
   const campaignTotalPages = Math.max(1, Math.ceil(campaignTotal / CAMPAIGNS_PAGE_SIZE));
@@ -126,7 +127,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
         setFromEmail('');
       }
     } catch (err) {
-      setLoadError((err as Error).message);
+      setStatusMessage({ type: 'error', text: (err as Error).message });
     }
   };
 

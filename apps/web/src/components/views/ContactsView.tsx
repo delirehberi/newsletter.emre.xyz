@@ -31,6 +31,8 @@ export function ContactsView() {
   const [contacts, setContacts] = useState<ContactItem[]>([]);
   const [search, setSearch] = useState<string>('');
   const debouncedSearch = useDebouncedValue(search);
+  const [appliedSearch, setAppliedSearch] = useState(debouncedSearch);
+  const [reloadKey, setReloadKey] = useState(0);
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [page, setPage] = useState<number>(1);
   const [totalCount, setTotalCount] = useState<number>(0);
@@ -64,12 +66,15 @@ export function ContactsView() {
           status: statusFilter || undefined,
           signal,
         });
+        if (signal?.aborted) return;
         if (!res.success || !res.data) {
           throw new Error(res.error || 'Failed to load contacts');
         }
         setLoadError(null);
         setContacts(res.data.items || []);
-        setTotalCount(res.data.total ?? 0);
+        const total = res.data.total;
+        setTotalCount(total);
+        setPage((current) => Math.min(current, Math.max(1, Math.ceil(total / CONTACTS_PAGE_SIZE))));
       } catch (err) {
         if (signal?.aborted) return;
         setLoadError((err as Error).message);
@@ -81,15 +86,17 @@ export function ContactsView() {
   );
 
   useEffect(() => {
+    if (appliedSearch !== debouncedSearch) {
+      setAppliedSearch(debouncedSearch);
+      setPage(1);
+      return;
+    }
     const controller = new AbortController();
     loadContacts(controller.signal);
     return () => controller.abort();
-  }, [loadContacts]);
+  }, [loadContacts, appliedSearch, debouncedSearch, reloadKey]);
 
-  // A new search term starts again from the first page. Filter changes do this in their handler instead.
-  useEffect(() => {
-    if (page !== 1) setPage(1);
-  }, [debouncedSearch]);
+  const refreshContacts = () => setReloadKey((key) => key + 1);
 
   const totalPages = Math.max(1, Math.ceil(totalCount / CONTACTS_PAGE_SIZE));
 
@@ -110,7 +117,7 @@ export function ContactsView() {
         setNewFirstName('');
         setNewLastName('');
         setStatusMessage({ type: 'success', text: 'Contact added successfully.' });
-        loadContacts();
+        refreshContacts();
       } else {
         throw new Error(res.error || 'Failed to add contact');
       }
@@ -136,7 +143,7 @@ export function ContactsView() {
           imported: res.data.importedCount,
           skipped: res.data.skippedCount,
         });
-        loadContacts();
+        refreshContacts();
       } else {
         throw new Error(res.error || 'Import failed');
       }
@@ -152,7 +159,7 @@ export function ContactsView() {
       if (!res.success) {
         throw new Error(res.error || 'Failed to delete subscriber');
       }
-      loadContacts();
+      refreshContacts();
     } catch (err) {
       setStatusMessage({ type: 'error', text: (err as Error).message });
     }
@@ -269,7 +276,7 @@ export function ContactsView() {
                     <p>Subscribers could not be loaded: {loadError}</p>
                     <button
                       type="button"
-                      onClick={() => loadContacts()}
+                      onClick={refreshContacts}
                       className="mt-3 rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20"
                     >
                       Retry
