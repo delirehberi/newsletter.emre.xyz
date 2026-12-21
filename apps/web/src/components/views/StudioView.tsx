@@ -40,6 +40,7 @@ import {
   type GeminiModelName,
   type NostrWebClientProvider,
   type NostrContentType,
+  type SignedNostrEvent,
 } from '@nostr-newsletter/core';
 import {
   compileNewsletter,
@@ -49,6 +50,23 @@ import {
   type NewsletterContent,
 } from '@nostr-newsletter/templates';
 import type { NewsletterItem } from '../../lib/api';
+
+/** Relay permissions reported by a NIP-07 extension's `getRelays()` (NIP-07 spec). */
+interface Nip07RelayPermissions {
+  read: boolean;
+  write: boolean;
+}
+
+/** Optional NIP-07 surface a browser signer extension may inject into `window.nostr`. */
+interface Nip07Extension {
+  getRelays?: () => Promise<Record<string, Nip07RelayPermissions>>;
+}
+
+declare global {
+  interface Window {
+    nostr?: Nip07Extension;
+  }
+}
 
 const CONTENT_TYPE_CONFIG: {
   id: NostrContentType;
@@ -381,7 +399,7 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
     totalPolls?: number;
     totalGitRepos?: number;
   } | null>(null);
-  const [fetchedEvents, setFetchedEvents] = useState<any[]>([]);
+  const [fetchedEvents, setFetchedEvents] = useState<SignedNostrEvent[]>([]);
   const [fetchProgress, setFetchProgress] = useState<{ collected: number; relay: string } | null>(null);
 
   // Current newsletter working copy
@@ -722,12 +740,12 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
         } catch {}
       }
 
-      if (typeof window !== 'undefined' && (window as any).nostr?.getRelays) {
+      if (typeof window !== 'undefined' && window.nostr?.getRelays) {
         try {
-          const extRelays = await (window as any).nostr.getRelays();
+          const extRelays = await window.nostr.getRelays();
           if (extRelays && typeof extRelays === 'object') {
             for (const [rUrl, info] of Object.entries(extRelays)) {
-              if (!info || (info as any).write !== false) {
+              if (!info || info.write !== false) {
                 userRelays.add(rUrl);
               }
             }
