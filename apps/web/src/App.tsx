@@ -890,9 +890,11 @@ function AppContent() {
 
             {/* Tier 2: Creator Pro (Featured) */}
             <div className="rounded-xl border-2 border-[var(--color-accent)] bg-[var(--color-paper-2)] p-6 space-y-4 text-left relative shadow-lg">
-              <div className="absolute -top-3 right-4 rounded-full bg-[var(--color-accent)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--color-accent-ink)] font-mono">
-                POPULAR
-              </div>
+              {GROWTH_PACKAGE.popular && (
+                <div className="absolute -top-3 right-4 rounded-full bg-[var(--color-accent)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--color-accent-ink)] font-mono">
+                  POPULAR
+                </div>
+              )}
               <div className="text-xs font-mono font-bold text-[var(--color-accent)] uppercase">{GROWTH_PACKAGE.name}</div>
               <div className="flex items-baseline gap-1">
                 <span className="text-3xl font-bold text-[var(--color-ink)]">{formatLandingNumber(GROWTH_PACKAGE.priceSats)}</span>
