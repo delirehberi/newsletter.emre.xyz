@@ -78,9 +78,18 @@ describe('List requests: pagination and cancellation', () => {
     globalThis.fetch = hangingFetchUntilAborted();
     const controller = new AbortController();
 
-    const pending = client.getLedger(controller.signal);
+    const pending = client.getLedger({ signal: controller.signal });
     controller.abort();
 
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('sends page and limit for the ledger', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(jsonResponse(EMPTY_PAGE_BODY));
+
+    await client.getLedger({ page: 2, limit: 20 });
+
+    const [url] = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${BASE_URL}/api/billing/ledger?page=2&limit=20`);
   });
 });

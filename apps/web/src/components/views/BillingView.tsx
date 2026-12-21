@@ -7,12 +7,16 @@ import {
   AlertCircle,
   Loader2,
   Gift,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { CUSTOM_CREDIT_PRICE_SATS } from '@nostr-newsletter/core';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from '../../context/RouterContext';
 import { TopUpModal } from '../billing/TopUpModal';
 import type { CreditLedgerData } from '../../lib/api';
+
+const LEDGER_PAGE_SIZE = 20;
 
 export function BillingView() {
   const { client, balanceCredits, profile, refreshBalance } = useAuth();
@@ -21,6 +25,8 @@ export function BillingView() {
   const [ledger, setLedger] = useState<CreditLedgerData | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [ledgerError, setLedgerError] = useState<string | null>(null);
+  const [ledgerPage, setLedgerPage] = useState<number>(1);
+  const ledgerTotalPages = Math.max(1, Math.ceil((ledger?.transactionTotal ?? 0) / LEDGER_PAGE_SIZE));
   const [isTopUpOpen, setIsTopUpOpen] = useState<boolean>(query.topup === 'true');
 
   // NWC state
@@ -82,7 +88,7 @@ export function BillingView() {
   const loadLedger = async (signal?: AbortSignal) => {
     setIsLoading(true);
     try {
-      const res = await client.getLedger(signal);
+      const res = await client.getLedger({ page: ledgerPage, limit: LEDGER_PAGE_SIZE, signal });
       if (!res.success || !res.data) {
         throw new Error(res.error || 'Failed to load ledger');
       }
@@ -100,7 +106,7 @@ export function BillingView() {
     const controller = new AbortController();
     loadLedger(controller.signal);
     return () => controller.abort();
-  }, [balanceCredits]);
+  }, [balanceCredits, ledgerPage]);
 
   const handleConnectNwc = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -373,6 +379,34 @@ export function BillingView() {
             </tbody>
           </table>
         </div>
+        {ledgerTotalPages > 1 && (
+          <div className="flex items-center justify-between border-t border-slate-800 px-4 py-3 text-xs text-slate-400">
+            <div>
+              Showing page <strong className="text-white">{ledgerPage}</strong> of{' '}
+              <strong className="text-white">{ledgerTotalPages}</strong> ({ledger?.transactionTotal ?? 0} transactions)
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setLedgerPage((current) => Math.max(1, current - 1))}
+                disabled={ledgerPage === 1}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-slate-300 hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-slate-950"
+              >
+                <ChevronLeft className="size-3.5" />
+                <span>Previous</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLedgerPage((current) => Math.min(ledgerTotalPages, current + 1))}
+                disabled={ledgerPage === ledgerTotalPages}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-slate-300 hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-slate-950"
+              >
+                <span>Next</span>
+                <ChevronRight className="size-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Top Up Modal */}

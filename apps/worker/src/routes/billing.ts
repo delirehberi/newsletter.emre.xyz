@@ -101,22 +101,39 @@ billingRouter.get('/balance', async (c) => {
   });
 });
 
+const LEDGER_DEFAULT_PAGE_SIZE = 50;
+const LEDGER_MAX_PAGE_SIZE = 100;
+
 /**
- * GET /api/billing/ledger
- * Returns creator's credit balance, lifetime usage, packages, and transaction log.
+ * GET /api/billing/ledger?page=&limit=
+ * Returns creator's credit balance, lifetime usage, packages, and one page of the transaction log
+ * (newest first) together with the total transaction count.
  */
 billingRouter.get('/ledger', async (c) => {
   const user = c.get('user')!;
   const db = c.get('db');
 
+  const parsedPage = parseInt(c.req.query('page') || '1', 10);
+  const page = Number.isFinite(parsedPage) ? Math.max(1, parsedPage) : 1;
+  const parsedLimit = parseInt(c.req.query('limit') || String(LEDGER_DEFAULT_PAGE_SIZE), 10);
+  const limit = Number.isFinite(parsedLimit)
+    ? Math.min(LEDGER_MAX_PAGE_SIZE, Math.max(1, parsedLimit))
+    : LEDGER_DEFAULT_PAGE_SIZE;
+
   const ledger = await db.query.creditLedger.findFirst({
     where: eq(creditLedger.userId, user.id),
   });
 
+  const [transactionCount] = await db
+    .select({ total: count() })
+    .from(creditTransactions)
+    .where(eq(creditTransactions.userId, user.id));
+
   const transactions = await db.query.creditTransactions.findMany({
     where: eq(creditTransactions.userId, user.id),
     orderBy: [desc(creditTransactions.createdAt)],
-    limit: 50,
+    limit,
+    offset: (page - 1) * limit,
   });
 
   const nwcConfig = await db.query.nwcConfigs.findFirst({
@@ -142,6 +159,7 @@ billingRouter.get('/ledger', async (c) => {
       totalConsumed: ledger?.totalConsumed ?? 0,
       packages,
       transactions: formattedTransactions,
+      transactionTotal: transactionCount?.total ?? 0,
       nwcConnected: !!nwcConfig && nwcConfig.status === 'active',
       nwcWalletPubkey: nwcConfig?.walletPubkey,
     },

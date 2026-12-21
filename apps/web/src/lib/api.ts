@@ -209,6 +209,7 @@ export interface CreditLedgerData {
     description: string;
     createdAt: number;
   }[];
+  transactionTotal: number;
   nwcConnected: boolean;
   nwcWalletPubkey?: string;
 }
@@ -739,8 +740,15 @@ export class NostrNewsletterClient {
   }
 
   // --- Billing & Lightning ---
-  async getLedger(signal?: AbortSignal) {
-    return this.request<CreditLedgerData>('/api/billing/ledger', { auth: true, signal });
+  async getLedger(params: { page?: number; limit?: number; signal?: AbortSignal } = {}) {
+    const q = new URLSearchParams();
+    if (params.page) q.set('page', String(params.page));
+    if (params.limit) q.set('limit', String(params.limit));
+    const query = q.toString();
+    return this.request<CreditLedgerData>(`/api/billing/ledger${query ? `?${query}` : ''}`, {
+      auth: true,
+      signal: params.signal,
+    });
   }
 
   async getBalance() {
