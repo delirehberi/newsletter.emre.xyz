@@ -230,6 +230,7 @@ function AppContent() {
         onSelectTab={(tab) => {
           navigate(`/${tab}`);
         }}
+        onTopUp={() => navigate('/billing')}
       >
         {currentTab === 'dashboard' && <DashboardView onNavigate={handleNavigate} />}
         {currentTab === 'newsletters' && <NewslettersView onNavigate={handleNavigate} />}

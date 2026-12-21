@@ -6,6 +6,7 @@ import {
   parseLocation,
   decodePathSegment,
   sanitizeRedirectTarget,
+  DASHBOARD_ROUTES,
 } from '../lib/router';
 
 describe('Client-Side Router Library & URL Matching', () => {
@@ -54,6 +55,16 @@ describe('Client-Side Router Library & URL Matching', () => {
     it('matches login and register shortcuts', () => {
       expect(matchRoute('/login').routeName).toBe('login');
       expect(matchRoute('/register').routeName).toBe('register');
+    });
+
+    it('routes every DASHBOARD_ROUTES entry to its own name and path', () => {
+      for (const route of DASHBOARD_ROUTES) {
+        expect(matchRoute(route.path)).toEqual({
+          routeName: route.name,
+          params: {},
+          activeDashboardTab: route.name,
+        });
+      }
     });
 
     it('matches standard dashboard tabs', () => {

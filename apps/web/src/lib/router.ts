@@ -1,18 +1,41 @@
-import type { DashboardTab } from '../components/layout/AppShell';
+import {
+  LayoutDashboard,
+  Newspaper,
+  Sparkles,
+  Users,
+  Send,
+  Webhook,
+  Zap,
+  Settings,
+  type LucideIcon,
+} from 'lucide-react';
 
-export type RouteName =
-  | 'landing'
-  | 'login'
-  | 'register'
-  | 'dashboard'
-  | 'newsletters'
-  | 'studio'
-  | 'contacts'
-  | 'campaigns'
-  | 'webhooks'
-  | 'billing'
-  | 'settings'
-  | 'not_found';
+interface DashboardRouteDefinition {
+  readonly name: string;
+  readonly path: string;
+  readonly label: string;
+  readonly icon: LucideIcon;
+  readonly badge?: string;
+}
+
+/**
+ * Single source of truth for dashboard pages. Drives URL matching, the
+ * DashboardTab type and the sidebar navigation. Adding a page is one entry here.
+ */
+export const DASHBOARD_ROUTES = [
+  { name: 'dashboard', path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { name: 'newsletters', path: '/newsletters', label: 'Newsletters', icon: Newspaper },
+  { name: 'studio', path: '/studio', label: 'Newsletter Studio', icon: Sparkles, badge: 'AI' },
+  { name: 'contacts', path: '/contacts', label: 'Audience & Subscribers', icon: Users },
+  { name: 'campaigns', path: '/campaigns', label: 'Campaigns', icon: Send },
+  { name: 'webhooks', path: '/webhooks', label: 'Outgoing Webhooks', icon: Webhook },
+  { name: 'billing', path: '/billing', label: 'Lightning & Billing', icon: Zap },
+  { name: 'settings', path: '/settings', label: 'Provider & Security Settings', icon: Settings },
+] as const satisfies readonly DashboardRouteDefinition[];
+
+export type DashboardTab = (typeof DASHBOARD_ROUTES)[number]['name'];
+
+export type RouteName = 'landing' | 'login' | 'register' | DashboardTab | 'not_found';
 
 export type AuthTabType = 'nip07' | 'nsec' | 'register' | 'bunker';
 
@@ -35,17 +58,6 @@ export interface NavigationOptions {
   state?: unknown;
   preserveQuery?: boolean;
 }
-
-const DASHBOARD_TABS: ReadonlySet<DashboardTab> = new Set([
-  'dashboard',
-  'newsletters',
-  'studio',
-  'contacts',
-  'campaigns',
-  'webhooks',
-  'billing',
-  'settings',
-]);
 
 /**
  * Parses query string into a key-value record safely.
@@ -183,14 +195,13 @@ export function matchRoute(pathname: string): {
     };
   }
 
-  // Direct tab routes (/dashboard, /newsletters, /studio, /contacts, /campaigns, /webhooks, /billing, /settings)
-  const singleSegment = normalized.slice(1);
-  if (DASHBOARD_TABS.has(singleSegment as DashboardTab)) {
-    const tab = singleSegment as DashboardTab;
+  // Direct dashboard page routes, taken from DASHBOARD_ROUTES
+  const dashboardRoute = DASHBOARD_ROUTES.find((route) => route.path === normalized);
+  if (dashboardRoute) {
     return {
-      routeName: tab,
+      routeName: dashboardRoute.name,
       params: {},
-      activeDashboardTab: tab,
+      activeDashboardTab: dashboardRoute.name,
     };
   }
 

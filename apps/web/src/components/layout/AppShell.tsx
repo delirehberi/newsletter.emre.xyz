@@ -1,43 +1,21 @@
 import { useState, type ReactNode } from 'react';
-import {
-  LayoutDashboard,
-  Newspaper,
-  Sparkles,
-  Users,
-  Send,
-  Webhook,
-  Zap,
-  Settings,
-  LogOut,
-  Copy,
-  Check,
-  Menu,
-  X,
-} from 'lucide-react';
+import { Sparkles, Zap, LogOut, Copy, Check, Menu, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { TopUpModal } from '../billing/TopUpModal';
+import { DASHBOARD_ROUTES, type DashboardTab } from '../../lib/router';
 
-export type DashboardTab =
-  | 'dashboard'
-  | 'newsletters'
-  | 'studio'
-  | 'contacts'
-  | 'campaigns'
-  | 'webhooks'
-  | 'billing'
-  | 'settings';
+export type { DashboardTab } from '../../lib/router';
 
 interface AppShellProps {
   activeTab: DashboardTab;
   onSelectTab: (tab: DashboardTab) => void;
+  onTopUp: () => void;
   children: ReactNode;
 }
 
 
-export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
+export function AppShell({ activeTab, onSelectTab, onTopUp, children }: AppShellProps) {
   const { npub, profile, balanceCredits, logout, authMethod } = useAuth();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isTopUpOpen, setIsTopUpOpen] = useState(false);
   const [copiedNpub, setCopiedNpub] = useState(false);
   const displayName = profile?.displayName || profile?.name || (profile?.nip05 ? profile.nip05.split('@')[0] : 'Nostr Creator');
   const displayHandle = profile?.nip05 || (profile?.name ? `@${profile.name}` : (profile?.displayName ? `@${profile.displayName}` : '@creator'));
@@ -51,17 +29,6 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
       setTimeout(() => setCopiedNpub(false), 2000);
     }
   };
-
-  const navItems = [
-    { id: 'dashboard' as DashboardTab, label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'newsletters' as DashboardTab, label: 'Newsletters', icon: Newspaper },
-    { id: 'studio' as DashboardTab, label: 'Newsletter Studio', icon: Sparkles, badge: 'AI' },
-    { id: 'contacts' as DashboardTab, label: 'Audience & Subscribers', icon: Users },
-    { id: 'campaigns' as DashboardTab, label: 'Campaigns', icon: Send },
-    { id: 'webhooks' as DashboardTab, label: 'Outgoing Webhooks', icon: Webhook },
-    { id: 'billing' as DashboardTab, label: 'Lightning & Billing', icon: Zap },
-    { id: 'settings' as DashboardTab, label: 'Provider & Security Settings', icon: Settings },
-  ];
 
   return (
     <div className="flex min-h-screen bg-slate-950 text-slate-100">
@@ -99,16 +66,16 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
 
         {/* Nav Links */}
         <nav className="flex-1 space-y-1.5 p-3 overflow-y-auto">
-          {navItems.map((item) => {
+          {DASHBOARD_ROUTES.map((item) => {
             const Icon = item.icon;
-            const isActive = activeTab === item.id;
+            const isActive = activeTab === item.name;
             return (
               <a
-                key={item.id}
-                href={`/${item.id}`}
+                key={item.name}
+                href={item.path}
                 onClick={(e) => {
                   e.preventDefault();
-                  onSelectTab(item.id);
+                  onSelectTab(item.name);
                   setIsSidebarOpen(false);
                 }}
                 className={`w-full flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${
@@ -125,7 +92,7 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
                   />
                   <span>{item.label}</span>
                 </div>
-                {item.badge && (
+                {'badge' in item && (
                   <span className="rounded-full bg-purple-500/20 px-2 py-0.5 text-[10px] font-bold text-purple-300 border border-purple-500/30">
                     {item.badge}
                   </span>
@@ -223,7 +190,7 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
                 <span>{balanceCredits.toLocaleString()} Credits</span>
               </div>
               <button
-                onClick={() => setIsTopUpOpen(true)}
+                onClick={onTopUp}
                 className="rounded-lg bg-amber-500 px-2 py-0.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
               >
                 Top Up
@@ -237,9 +204,6 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
           <div className="mx-auto max-w-7xl">{children}</div>
         </main>
       </div>
-
-      {/* Top Up Modal */}
-      <TopUpModal isOpen={isTopUpOpen} onClose={() => setIsTopUpOpen(false)} />
     </div>
   );
 }
