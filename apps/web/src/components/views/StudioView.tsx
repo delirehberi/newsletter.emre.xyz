@@ -35,6 +35,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useRouter } from '../../context/RouterContext';
 import {
   fetchAuthorEventsInBrowser,
+  GEMINI_MODELS,
   NOSTR_LINK_PROVIDERS,
   UNSUBSCRIBE_URL_PLACEHOLDER,
   type GeminiModelName,
@@ -1323,11 +1324,11 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
                 onChange={(e) => setModelTier(e.target.value as GeminiModelName)}
                 className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
               >
-                <option value="gemini-3.8-flash">Gemini 3.8 Flash — Fastest &amp; Most Capable (1 credit)</option>
-                <option value="gemini-3.7-flash">Gemini 3.7 Flash — Previous Gen Flash (1 credit)</option>
-                <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite — Ultra Lightweight (1 credit)</option>
-                <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro — Deep Reasoning &amp; Multilingual (5 credits)</option>
-                <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite — Frontier Quality, Lower Cost (5 credits)</option>
+                {Object.values(GEMINI_MODELS).map((model) => (
+                  <option key={model.id} value={model.id}>
+                    {`${model.name} — ${model.tier === 'premium' ? 'Premium' : 'Free'} (${model.creditCost} ${model.creditCost === 1 ? 'credit' : 'credits'})`}
+                  </option>
+                ))}
               </select>
             </div>
 
