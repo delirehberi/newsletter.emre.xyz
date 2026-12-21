@@ -428,23 +428,25 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                 ) : (
                   <div className="space-y-2 max-h-48 overflow-y-auto">
                     {newsletters.map((n) => (
-                      <div
+                      <button
+                        type="button"
                         key={n.id}
+                        aria-pressed={selectedNewsletterId === n.id}
                         onClick={() => {
                           setSelectedNewsletterId(n.id);
                           if (!subject) setSubject(n.title);
                         }}
-                        className={`cursor-pointer rounded-xl border p-2.5 transition-all ${
+                        className={`block w-full cursor-pointer rounded-xl border p-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 ${
                           selectedNewsletterId === n.id
                             ? 'border-purple-500 bg-purple-500/10'
                             : 'border-slate-800 bg-slate-950 hover:border-slate-700'
                         }`}
                       >
-                        <div className="text-xs font-semibold text-white">{n.title}</div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">
+                        <span className="block text-xs font-semibold text-white">{n.title}</span>
+                        <span className="mt-0.5 block text-[10px] text-slate-400">
                           Edition #{n.editionNumber} • {n.templateSlug}
-                        </div>
-                      </div>
+                        </span>
+                      </button>
                     ))}
                   </div>
                 )}
@@ -593,39 +595,53 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                   Dispatch Mode
                 </label>
                 <div className="space-y-2">
-                  <div
-                    onClick={() => setDispatchMode('timezone_window')}
-                    className={`cursor-pointer rounded-xl border p-3 transition-all ${
+                  <label
+                    className={`block cursor-pointer rounded-xl border p-3 transition-all has-focus-visible:ring-2 has-focus-visible:ring-purple-400 has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-slate-950 ${
                       dispatchMode === 'timezone_window'
                         ? 'border-purple-500 bg-purple-500/10'
                         : 'border-slate-800 bg-slate-950 hover:border-slate-700'
                     }`}
                   >
-                    <div className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name="dispatchMode"
+                      value="timezone_window"
+                      checked={dispatchMode === 'timezone_window'}
+                      onChange={() => setDispatchMode('timezone_window')}
+                      className="sr-only"
+                    />
+                    <span className="flex items-center gap-2">
                       <Globe className="size-4 text-emerald-400" />
                       <span className="text-xs font-bold text-white">Timezone Windowed</span>
-                    </div>
-                    <p className="mt-1 text-[11px] text-slate-400">
+                    </span>
+                    <span className="mt-1 block text-[11px] text-slate-400">
                       Hourly edge queues send at 08:00 AM in each subscriber&apos;s local timezone.
-                    </p>
-                  </div>
+                    </span>
+                  </label>
 
-                  <div
-                    onClick={() => setDispatchMode('immediate')}
-                    className={`cursor-pointer rounded-xl border p-3 transition-all ${
+                  <label
+                    className={`block cursor-pointer rounded-xl border p-3 transition-all has-focus-visible:ring-2 has-focus-visible:ring-purple-400 has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-slate-950 ${
                       dispatchMode === 'immediate'
                         ? 'border-purple-500 bg-purple-500/10'
                         : 'border-slate-800 bg-slate-950 hover:border-slate-700'
                     }`}
                   >
-                    <div className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name="dispatchMode"
+                      value="immediate"
+                      checked={dispatchMode === 'immediate'}
+                      onChange={() => setDispatchMode('immediate')}
+                      className="sr-only"
+                    />
+                    <span className="flex items-center gap-2">
                       <Send className="size-4 text-indigo-400" />
                       <span className="text-xs font-bold text-white">Immediate Dispatch</span>
-                    </div>
-                    <p className="mt-1 text-[11px] text-slate-400">
+                    </span>
+                    <span className="mt-1 block text-[11px] text-slate-400">
                       Dispatch to all subscribers concurrently right now.
-                    </p>
-                  </div>
+                    </span>
+                  </label>
                 </div>
               </div>
 

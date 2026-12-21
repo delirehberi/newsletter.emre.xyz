@@ -213,62 +213,65 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
 
       {/* Quick Launch Cards */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div
+        <button
+          type="button"
           onClick={() => onNavigate('studio')}
-          className="group cursor-pointer rounded-2xl border border-purple-500/30 bg-gradient-to-b from-purple-950/20 to-slate-900/60 p-6 transition-all hover:border-purple-500/60 hover:shadow-lg hover:shadow-purple-950/30"
+          className="group block w-full cursor-pointer rounded-2xl border border-purple-500/30 bg-gradient-to-b from-purple-950/20 to-slate-900/60 p-6 text-left transition-all hover:border-purple-500/60 hover:shadow-lg hover:shadow-purple-950/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
         >
-          <div className="flex size-10 items-center justify-center rounded-xl bg-purple-500/20 text-purple-400 group-hover:scale-110 transition-transform">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-purple-500/20 text-purple-400 group-hover:scale-110 transition-transform">
             <Sparkles className="size-5" />
-          </div>
-          <h3 className="mt-4 text-base font-bold text-white group-hover:text-purple-300">
+          </span>
+          <span className="mt-4 block text-base font-bold text-white group-hover:text-purple-300">
             Newsletter Studio
-          </h3>
-          <p className="mt-1 text-xs text-slate-400">
+          </span>
+          <span className="mt-1 block text-xs text-slate-400">
             Fetch notes, run Gemini AI synthesis in {LANGUAGES.length} languages, and preview the 4 email templates.
-          </p>
-          <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-purple-400">
+          </span>
+          <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-purple-400">
             <span>Launch Studio</span>
             <ChevronRight className="size-3.5" />
-          </div>
-        </div>
+          </span>
+        </button>
 
-        <div
+        <button
+          type="button"
           onClick={() => onNavigate('contacts')}
-          className="group cursor-pointer rounded-2xl border border-indigo-500/30 bg-gradient-to-b from-indigo-950/20 to-slate-900/60 p-6 transition-all hover:border-indigo-500/60 hover:shadow-lg hover:shadow-indigo-950/30"
+          className="group block w-full cursor-pointer rounded-2xl border border-indigo-500/30 bg-gradient-to-b from-indigo-950/20 to-slate-900/60 p-6 text-left transition-all hover:border-indigo-500/60 hover:shadow-lg hover:shadow-indigo-950/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
         >
-          <div className="flex size-10 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-400 group-hover:scale-110 transition-transform">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-400 group-hover:scale-110 transition-transform">
             <Users className="size-5" />
-          </div>
-          <h3 className="mt-4 text-base font-bold text-white group-hover:text-indigo-300">
+          </span>
+          <span className="mt-4 block text-base font-bold text-white group-hover:text-indigo-300">
             Audience & Subscribers
-          </h3>
-          <p className="mt-1 text-xs text-slate-400">
+          </span>
+          <span className="mt-1 block text-xs text-slate-400">
             Import CSV contact lists with timezone auto-detection and organize audience tags.
-          </p>
-          <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-indigo-400">
+          </span>
+          <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-indigo-400">
             <span>Manage Subscribers</span>
             <ChevronRight className="size-3.5" />
-          </div>
-        </div>
+          </span>
+        </button>
 
-        <div
+        <button
+          type="button"
           onClick={() => onNavigate('campaigns')}
-          className="group cursor-pointer rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/20 to-slate-900/60 p-6 transition-all hover:border-emerald-500/60 hover:shadow-lg hover:shadow-emerald-950/30"
+          className="group block w-full cursor-pointer rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/20 to-slate-900/60 p-6 text-left transition-all hover:border-emerald-500/60 hover:shadow-lg hover:shadow-emerald-950/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
         >
-          <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400 group-hover:scale-110 transition-transform">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400 group-hover:scale-110 transition-transform">
             <Send className="size-5" />
-          </div>
-          <h3 className="mt-4 text-base font-bold text-white group-hover:text-emerald-300">
+          </span>
+          <span className="mt-4 block text-base font-bold text-white group-hover:text-emerald-300">
             Campaigns
-          </h3>
-          <p className="mt-1 text-xs text-slate-400">
+          </span>
+          <span className="mt-1 block text-xs text-slate-400">
             Schedule 3-step timezone windowed campaigns dispatched at 08:00 in each subscriber&apos;s local timezone.
-          </p>
-          <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-emerald-400">
+          </span>
+          <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-emerald-400">
             <span>Create Campaign</span>
             <ChevronRight className="size-3.5" />
-          </div>
-        </div>
+          </span>
+        </button>
       </div>
 
       {/* Recent Activity Sections */}
@@ -292,22 +295,23 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
               </div>
             ) : (
               newsletters.map((item) => (
-                <div
+                <button
+                  type="button"
                   key={item.id}
                   onClick={() => onNavigate('studio', item.id)}
-                  className="flex items-center justify-between rounded-xl border border-slate-800/80 bg-slate-950/40 p-3.5 hover:border-slate-700 cursor-pointer transition-colors"
+                  className="flex w-full items-center justify-between rounded-xl border border-slate-800/80 bg-slate-950/40 p-3.5 text-left hover:border-slate-700 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <span className="flex items-center gap-3 min-w-0">
                     <FileText className="size-5 text-purple-400 shrink-0" />
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-semibold text-white">
+                    <span className="block min-w-0">
+                      <span className="block truncate text-sm font-semibold text-white">
                         {item.title || 'Untitled Edition'}
-                      </div>
-                      <div className="text-[11px] text-slate-400">
+                      </span>
+                      <span className="block text-[11px] text-slate-400">
                         Edition #{item.editionNumber} • {item.templateSlug}
-                      </div>
-                    </div>
-                  </div>
+                      </span>
+                    </span>
+                  </span>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                       item.status === 'ready'
@@ -317,7 +321,7 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
                   >
                     {item.status}
                   </span>
-                </div>
+                </button>
               ))
             )}
           </div>
@@ -342,22 +346,23 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
               </div>
             ) : (
               campaigns.map((item) => (
-                <div
+                <button
+                  type="button"
                   key={item.id}
                   onClick={() => onNavigate('campaigns')}
-                  className="flex items-center justify-between rounded-xl border border-slate-800/80 bg-slate-950/40 p-3.5 hover:border-slate-700 cursor-pointer transition-colors"
+                  className="flex w-full items-center justify-between rounded-xl border border-slate-800/80 bg-slate-950/40 p-3.5 text-left hover:border-slate-700 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <span className="flex items-center gap-3 min-w-0">
                     <Send className="size-5 text-emerald-400 shrink-0" />
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-semibold text-white">
+                    <span className="block min-w-0">
+                      <span className="block truncate text-sm font-semibold text-white">
                         {item.name}
-                      </div>
-                      <div className="text-[11px] text-slate-400">
+                      </span>
+                      <span className="block text-[11px] text-slate-400">
                         {item.dispatchMode} • {item.recipientCount} recipients
-                      </div>
-                    </div>
-                  </div>
+                      </span>
+                    </span>
+                  </span>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                       item.status === 'completed'
@@ -369,7 +374,7 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
                   >
                     {item.status}
                   </span>
-                </div>
+                </button>
               ))
             )}
           </div>
