@@ -11,17 +11,70 @@ import {
   Copy,
   Check,
   Shield,
+  Pencil,
 } from 'lucide-react';
+import { DEFAULT_WEBHOOK_EVENTS, WEBHOOK_EVENT_NAMES } from '@nostr-newsletter/core';
 import { useAuth } from '../../context/AuthContext';
 import type { WebhookItem } from '../../lib/api';
 
-const EVENT_TYPES = [
-  { id: 'campaign.started', label: 'Campaign Started' },
-  { id: 'campaign.completed', label: 'Campaign Completed' },
-  { id: 'subscriber.created', label: 'Subscriber Subscribed' },
-  { id: 'subscriber.unsubscribed', label: 'Subscriber Unsubscribed' },
-  { id: 'email.bounced', label: 'Email Bounced' },
-];
+interface WebhookEventOption {
+  id: string;
+  label: string;
+}
+
+/** Turns a catalog name such as `campaign.started` into a readable label: `Campaign started`. */
+export function formatWebhookEventLabel(eventName: string): string {
+  const spaced = eventName.replace(/[._]/g, ' ');
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+const EVENT_OPTIONS: WebhookEventOption[] = WEBHOOK_EVENT_NAMES.map((eventName) => ({
+  id: eventName,
+  label: formatWebhookEventLabel(eventName),
+}));
+
+/** Parses the JSON `events` column returned by the API, dropping anything that is not a string. */
+export function parseSubscribedEvents(rawEvents: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(rawEvents);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is string => typeof item === 'string');
+  } catch (err) {
+    console.warn('Malformed webhook events payload:', err);
+    return [];
+  }
+}
+
+/** The API serializes `isActive` as a boolean on reads, but older rows may surface it as 0/1. */
+export function isWebhookActive(item: Pick<WebhookItem, 'isActive'>): boolean {
+  return item.isActive === true || item.isActive === 1;
+}
+
+export function toggleEventSelection(selected: string[], eventId: string, checked: boolean): string[] {
+  if (checked) {
+    return selected.includes(eventId) ? selected : [...selected, eventId];
+  }
+  return selected.filter((id) => id !== eventId);
+}
+
+export function EventCheckboxes({ selected, onChange }: { selected: string[]; onChange: (next: string[]) => void }) {
+  return (
+    <div className="space-y-1.5">
+      {EVENT_OPTIONS.map((ev) => (
+        <label key={ev.id} className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={selected.includes(ev.id)}
+            onChange={(e) => onChange(toggleEventSelection(selected, ev.id, e.target.checked))}
+            className="size-3.5 rounded border-slate-700 bg-slate-950 text-purple-600 focus:ring-purple-500"
+          />
+          <span>{ev.label}</span>
+          <code className="font-mono text-[10px] text-slate-500">{ev.id}</code>
+        </label>
+      ))}
+    </div>
+  );
+}
 
 export function WebhooksView() {
   const { client } = useAuth();
@@ -32,11 +85,11 @@ export function WebhooksView() {
 
   const [url, setUrl] = useState<string>('');
   const [description, setDescription] = useState<string>('');
-  const [selectedEvents, setSelectedEvents] = useState<string[]>([
-    'campaign.completed',
-    'subscriber.created',
-    'email.bounced',
-  ]);
+  const [selectedEvents, setSelectedEvents] = useState<string[]>([...DEFAULT_WEBHOOK_EVENTS]);
+
+  const [editingWebhook, setEditingWebhook] = useState<WebhookItem | null>(null);
+  const [editEvents, setEditEvents] = useState<string[]>([]);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const [testingId, setTestingId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -129,6 +182,44 @@ export function WebhooksView() {
     navigator.clipboard.writeText(secret);
     setCopiedSecretId(id);
     setTimeout(() => setCopiedSecretId(null), 2000);
+  };
+
+  const handleToggleActive = async (item: WebhookItem) => {
+    setTogglingId(item.id);
+    setStatusMessage(null);
+    try {
+      const res = await client.updateWebhook(item.id, { isActive: !isWebhookActive(item) });
+      if (!res.success) {
+        throw new Error(res.error || 'Failed to update webhook');
+      }
+      await loadWebhooks();
+    } catch (err) {
+      setStatusMessage({ type: 'error', text: (err as Error).message });
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const openEditEvents = (item: WebhookItem) => {
+    setEditingWebhook(item);
+    setEditEvents(parseSubscribedEvents(item.events));
+  };
+
+  const handleSaveEvents = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingWebhook || editEvents.length === 0) return;
+
+    try {
+      const res = await client.updateWebhook(editingWebhook.id, { events: editEvents });
+      if (!res.success) {
+        throw new Error(res.error || 'Failed to update subscribed events');
+      }
+      setEditingWebhook(null);
+      setStatusMessage({ type: 'success', text: 'Subscribed events updated.' });
+      await loadWebhooks();
+    } catch (err) {
+      setStatusMessage({ type: 'error', text: (err as Error).message });
+    }
   };
 
   return (
@@ -224,16 +315,39 @@ export function WebhooksView() {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-white font-mono text-sm">{item.url}</span>
-                    <span className="rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
-                      Active
-                    </span>
+                    {isWebhookActive(item) ? (
+                      <span className="rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
+                        Active
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-slate-500/10 border border-slate-500/20 px-2 py-0.5 text-[10px] font-semibold text-slate-400">
+                        Disabled
+                      </span>
+                    )}
                   </div>
                   {item.description && (
                     <p className="text-xs text-slate-400 mt-1">{item.description}</p>
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={() => handleToggleActive(item)}
+                    disabled={togglingId === item.id}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+                  >
+                    {togglingId === item.id && <Loader2 className="size-3.5 animate-spin" />}
+                    <span>{isWebhookActive(item) ? 'Disable' : 'Enable'}</span>
+                  </button>
+
+                  <button
+                    onClick={() => openEditEvents(item)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+                  >
+                    <Pencil className="size-3.5 text-purple-400" />
+                    <span>Edit Events</span>
+                  </button>
+
                   <button
                     onClick={() => handleTest(item.id)}
                     disabled={testingId === item.id}
@@ -286,6 +400,18 @@ export function WebhooksView() {
                   Failures: <span className="text-slate-300">{item.failureCount || 0}</span>
                 </div>
               </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="text-slate-400">Subscribed events:</span>
+                {parseSubscribedEvents(item.events).map((eventName) => (
+                  <code
+                    key={eventName}
+                    className="rounded-md border border-slate-700 bg-slate-950 px-1.5 py-0.5 font-mono text-slate-300"
+                  >
+                    {eventName}
+                  </code>
+                ))}
+              </div>
             </div>
           ))
         )}
@@ -337,28 +463,7 @@ export function WebhooksView() {
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
                   Subscribed Topics
                 </label>
-                <div className="space-y-1.5">
-                  {EVENT_TYPES.map((ev) => (
-                    <label
-                      key={ev.id}
-                      className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedEvents.includes(ev.id)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedEvents([...selectedEvents, ev.id]);
-                          } else {
-                            setSelectedEvents(selectedEvents.filter((id) => id !== ev.id));
-                          }
-                        }}
-                        className="size-3.5 rounded border-slate-700 bg-slate-950 text-purple-600 focus:ring-purple-500"
-                      />
-                      <span>{ev.label}</span>
-                    </label>
-                  ))}
-                </div>
+                <EventCheckboxes selected={selectedEvents} onChange={setSelectedEvents} />
               </div>
 
               <button
@@ -366,6 +471,42 @@ export function WebhooksView() {
                 className="w-full rounded-xl bg-purple-600 py-2.5 text-xs font-semibold text-white hover:bg-purple-500"
               >
                 Save Endpoint
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Subscribed Events Modal */}
+      {editingWebhook && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+              <h3 className="font-bold text-white text-base">Edit Subscribed Events</h3>
+              <button
+                onClick={() => setEditingWebhook(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEvents} className="mt-4 space-y-4">
+              <p className="font-mono text-[11px] text-slate-400 break-all">{editingWebhook.url}</p>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  Subscribed Topics
+                </label>
+                <EventCheckboxes selected={editEvents} onChange={setEditEvents} />
+              </div>
+
+              <button
+                type="submit"
+                disabled={editEvents.length === 0}
+                className="w-full rounded-xl bg-purple-600 py-2.5 text-xs font-semibold text-white hover:bg-purple-500 disabled:opacity-50"
+              >
+                Save Events
               </button>
             </form>
           </div>
