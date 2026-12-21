@@ -1,9 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { parseContactsCsv } from '../components/views/ContactsView';
+import { BROWSER_TIMEZONE, getContactTimezones, parseContactsCsv } from '../lib/contacts';
 
 const DEFAULT_TIMEZONE = 'Europe/Istanbul';
 
 describe('parseContactsCsv', () => {
+  it('keeps a first address containing email when there is no header', () => {
+    expect(parseContactsCsv('email@example.com,Jane,UTC', DEFAULT_TIMEZONE)).toEqual([
+      { email: 'email@example.com', firstName: 'Jane', timezone: 'UTC' },
+    ]);
+  });
+
   it('keeps quoted commas inside a field', () => {
     const rows = parseContactsCsv(
       'jane@example.com,"Doe, Jane",Europe/Paris\n',
@@ -46,5 +52,18 @@ describe('parseContactsCsv', () => {
     expect(() =>
       parseContactsCsv('jane@example.com,"Doe, Jane,UTC\nbob@example.com,Bob,UTC\n', DEFAULT_TIMEZONE),
     ).toThrow(/Invalid CSV at row 1/);
+  });
+});
+
+describe('getContactTimezones', () => {
+  it('offers UTC and the form default when supportedValuesOf is unavailable', () => {
+    expect(getContactTimezones(undefined)).toEqual([...new Set(['UTC', BROWSER_TIMEZONE])]);
+  });
+
+  it('includes supported zones alongside UTC and the form default without duplicates', () => {
+    const zones = getContactTimezones(() => ['Europe/Paris', BROWSER_TIMEZONE]);
+    expect(zones).toContain('Europe/Paris');
+    expect(zones).toContain('UTC');
+    expect(zones.filter((zone) => zone === BROWSER_TIMEZONE)).toHaveLength(1);
   });
 });
