@@ -1,5 +1,15 @@
 import { useEffect, useState } from 'react';
 import {
+  CREDIT_PACKAGES,
+  DEFAULT_EMAIL_DELIVERY_UNIT_CREDITS,
+  DEFAULT_EMAIL_DELIVERY_UNIT_RECIPIENTS,
+  DEFAULT_FREE_MODEL,
+  DEFAULT_PREMIUM_MODEL,
+  GEMINI_MODELS,
+  calculateAiGenerationCost,
+  type CreditPackage,
+} from '@nostr-newsletter/core';
+import {
   Radio,
   Zap,
   Cpu,
@@ -33,6 +43,36 @@ import { CampaignsView } from './components/views/CampaignsView';
 import { WebhooksView } from './components/views/WebhooksView';
 import { BillingView } from './components/views/BillingView';
 import { SettingsView } from './components/views/SettingsView';
+
+const SYNTHESIS_CREDIT_COST = calculateAiGenerationCost(DEFAULT_FREE_MODEL);
+const LANDING_MODEL_FREE_LABEL = GEMINI_MODELS[DEFAULT_FREE_MODEL].name;
+const LANDING_MODEL_PREMIUM_LABEL = GEMINI_MODELS[DEFAULT_PREMIUM_MODEL].name;
+
+function findCreditPackage(packageId: string): CreditPackage {
+  const creditPackage = CREDIT_PACKAGES.find((candidate) => candidate.id === packageId);
+  if (!creditPackage) {
+    throw new Error(`Landing pricing expects credit package "${packageId}" in core CREDIT_PACKAGES`);
+  }
+  return creditPackage;
+}
+
+function formatLandingNumber(value: number): string {
+  return value.toLocaleString('en-US');
+}
+
+/** Whole AI syntheses a credit balance buys at the default free model's core cost. */
+function synthesesForCredits(credits: number): number {
+  return Math.floor(credits / SYNTHESIS_CREDIT_COST);
+}
+
+/** Recipients covered by a credit balance under the platform sender's core delivery pricing. */
+function deliveriesForCredits(credits: number): number {
+  return Math.floor(credits / DEFAULT_EMAIL_DELIVERY_UNIT_CREDITS) * DEFAULT_EMAIL_DELIVERY_UNIT_RECIPIENTS;
+}
+
+const STARTER_PACKAGE = findCreditPackage('starter');
+const GROWTH_PACKAGE = findCreditPackage('growth');
+const PRO_PACKAGE = findCreditPackage('pro');
 
 interface ShowcaseTemplate {
   slug: string;
@@ -238,7 +278,7 @@ function AppContent() {
               {/* Protocol Spec Badge */}
               <div className="inline-flex items-center gap-2 rounded-full border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-3.5 py-1 text-xs font-mono text-[var(--color-ink-2)] shadow-xs">
                 <span className="size-2 rounded-full bg-[var(--color-accent)] animate-pulse" />
-                <span>Nostr NIP-23 · Google Gemini 2.5 · Bitcoin Lightning</span>
+                <span>Nostr NIP-23 · Google Gemini 3 · Bitcoin Lightning</span>
               </div>
 
               {/* Main Headline */}
@@ -372,7 +412,7 @@ function AppContent() {
                     <div className="space-y-3">
                       <div className="flex items-center justify-between text-[11px] text-[var(--color-ink-2)]">
                         <span className="flex items-center gap-1.5 text-[var(--color-accent)] font-bold">
-                          <Cpu className="size-3.5" /> Model: Gemini 2.5 Flash
+                          <Cpu className="size-3.5" /> Model: {LANDING_MODEL_FREE_LABEL}
                         </span>
                         <span className="font-sans font-medium text-[var(--color-ink-3)]">Prompt: Editorial Synthesis</span>
                       </div>
@@ -387,7 +427,7 @@ function AppContent() {
                         </p>
                       </div>
                       <div className="flex items-center justify-between text-[11px] pt-1">
-                        <span className="text-[var(--color-ink-3)] font-mono">Cost: 100 sats (1 credit)</span>
+                        <span className="text-[var(--color-ink-3)] font-mono">Cost: {SYNTHESIS_CREDIT_COST} credits</span>
                         <button
                           onClick={() => setWorkbenchStep('preview')}
                           className="text-[var(--color-accent)] font-bold hover:underline flex items-center gap-1"
@@ -472,13 +512,13 @@ function AppContent() {
                 <Cpu className="size-5" />
               </div>
               <h3 className="text-lg font-bold text-[var(--color-ink)]">
-                Gemini 2.5 Curation
+                Gemini 3 Curation
               </h3>
               <p className="text-xs leading-relaxed text-[var(--color-ink-2)]">
                 Uses Google Gemini models to synthesize high-signal digests. Customize your publication voice, generate structured key takeaways, and translate into EN, ES, DE, JA, PT, and TR.
               </p>
               <div className="pt-2 flex items-center gap-2 text-[11px] font-mono text-[var(--color-accent)] font-medium">
-                <span>Gemini 2.5 Flash / Pro</span>
+                <span>{LANDING_MODEL_FREE_LABEL} / {LANDING_MODEL_PREMIUM_LABEL}</span>
               </div>
             </div>
 
@@ -671,7 +711,7 @@ function AppContent() {
                     <div className="text-[11px] text-[var(--color-ink-2)] mt-0.5">Queries user relays directly via WebSocket without backend relay bottlenecks.</div>
                   </div>
                   <div className="p-3 rounded-lg bg-[var(--color-paper-2)] border border-[var(--color-rule)]">
-                    <div className="text-xs font-bold text-[var(--color-ink)]">Gemini 2.5 Curation</div>
+                    <div className="text-xs font-bold text-[var(--color-ink)]">Gemini 3 Curation</div>
                     <div className="text-[11px] text-[var(--color-ink-2)] mt-0.5">Custom prompt tone instructions, takeaways, and 6-language translation.</div>
                   </div>
                   <div className="p-3 rounded-lg bg-[var(--color-paper-2)] border border-[var(--color-rule)]">
@@ -821,13 +861,14 @@ function AppContent() {
           <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-3">
             {/* Tier 1: Starter */}
             <div className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-6 space-y-4 text-left shadow-xs hover:shadow-md transition-all">
-              <div className="text-xs font-mono font-bold text-[var(--color-ink-3)] uppercase">Starter</div>
+              <div className="text-xs font-mono font-bold text-[var(--color-ink-3)] uppercase">{STARTER_PACKAGE.name}</div>
               <div className="flex items-baseline gap-1">
-                <span className="text-3xl font-bold text-[var(--color-ink)]">5,000</span>
+                <span className="text-3xl font-bold text-[var(--color-ink)]">{formatLandingNumber(STARTER_PACKAGE.priceSats)}</span>
                 <span className="text-xs font-mono font-bold text-[var(--color-accent)]">SATS</span>
               </div>
               <p className="text-xs text-[var(--color-ink-2)]">
-                500 Credits · 5 AI syntheses or 500 email deliveries. Perfect for testing and individual dispatches.
+                {formatLandingNumber(STARTER_PACKAGE.credits)} Credits · {synthesesForCredits(STARTER_PACKAGE.credits)} AI syntheses or{' '}
+                {formatLandingNumber(deliveriesForCredits(STARTER_PACKAGE.credits))} email deliveries. Perfect for testing and individual dispatches.
               </p>
               <ul className="text-xs text-[var(--color-ink-2)] space-y-2 pt-2 border-t border-[var(--color-rule-subtle)]">
                 <li className="flex items-center gap-2">
@@ -852,13 +893,14 @@ function AppContent() {
               <div className="absolute -top-3 right-4 rounded-full bg-[var(--color-accent)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--color-accent-ink)] font-mono">
                 POPULAR
               </div>
-              <div className="text-xs font-mono font-bold text-[var(--color-accent)] uppercase">Creator Pro</div>
+              <div className="text-xs font-mono font-bold text-[var(--color-accent)] uppercase">{GROWTH_PACKAGE.name}</div>
               <div className="flex items-baseline gap-1">
-                <span className="text-3xl font-bold text-[var(--color-ink)]">20,000</span>
+                <span className="text-3xl font-bold text-[var(--color-ink)]">{formatLandingNumber(GROWTH_PACKAGE.priceSats)}</span>
                 <span className="text-xs font-mono font-bold text-[var(--color-accent)]">SATS</span>
               </div>
               <p className="text-xs text-[var(--color-ink-2)]">
-                2,500 Credits · 25 AI syntheses or 2,500 email deliveries. Designed for growing publications.
+                {formatLandingNumber(GROWTH_PACKAGE.credits)} Credits · {synthesesForCredits(GROWTH_PACKAGE.credits)} AI syntheses or{' '}
+                {formatLandingNumber(deliveriesForCredits(GROWTH_PACKAGE.credits))} email deliveries. Designed for growing publications.
               </p>
               <ul className="text-xs text-[var(--color-ink-2)] space-y-2 pt-2 border-t border-[var(--color-rule-subtle)]">
                 <li className="flex items-center gap-2">
@@ -884,13 +926,14 @@ function AppContent() {
 
             {/* Tier 3: Scale Publisher */}
             <div className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-6 space-y-4 text-left shadow-xs hover:shadow-md transition-all">
-              <div className="text-xs font-mono font-bold text-[var(--color-ink-3)] uppercase">Publisher Scale</div>
+              <div className="text-xs font-mono font-bold text-[var(--color-ink-3)] uppercase">{PRO_PACKAGE.name}</div>
               <div className="flex items-baseline gap-1">
-                <span className="text-3xl font-bold text-[var(--color-ink)]">75,000</span>
+                <span className="text-3xl font-bold text-[var(--color-ink)]">{formatLandingNumber(PRO_PACKAGE.priceSats)}</span>
                 <span className="text-xs font-mono font-bold text-[var(--color-accent)]">SATS</span>
               </div>
               <p className="text-xs text-[var(--color-ink-2)]">
-                10,000 Credits · Dedicated relay priority and custom Resend/Mailchimp integration endpoints.
+                {formatLandingNumber(PRO_PACKAGE.credits)} Credits · {synthesesForCredits(PRO_PACKAGE.credits)} AI syntheses or{' '}
+                {formatLandingNumber(deliveriesForCredits(PRO_PACKAGE.credits))} email deliveries. Dedicated relay priority and custom Resend/Mailchimp integration endpoints.
               </p>
               <ul className="text-xs text-[var(--color-ink-2)] space-y-2 pt-2 border-t border-[var(--color-rule-subtle)]">
                 <li className="flex items-center gap-2">
@@ -949,7 +992,7 @@ function AppContent() {
               <ul className="space-y-1 text-[11px] text-[var(--color-ink-2)]">
                 <li>• Cloudflare Workers & D1 Database</li>
                 <li>• Cloudflare Queues (24 TZ Windows)</li>
-                <li>• Google Gemini 2.5 Multi-Lingual AI</li>
+                <li>• Google Gemini 3 Multi-Lingual AI</li>
                 <li>• AES-256-GCM Secret Encryption</li>
               </ul>
             </div>
