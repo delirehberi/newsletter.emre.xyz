@@ -9,37 +9,73 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import type { DashboardTab } from '../layout/AppShell';
-import type { NewsletterItem, CampaignItem } from '../../lib/api';
+import type { NewsletterItem, CampaignItem, NostrNewsletterClient } from '../../lib/api';
 
 interface DashboardViewProps {
   onNavigate: (tab: DashboardTab, newsletterId?: string) => void;
+}
+
+export interface DashboardOverview {
+  newsletters: NewsletterItem[];
+  newsletterTotal: number;
+  campaigns: CampaignItem[];
+  campaignTotal: number;
+  subscriberCount: number;
+}
+
+/**
+ * Loads the dashboard cards. Counts come from the API `total`, not from the
+ * length of the limited page, and "Active subscribers" counts only subscribed contacts.
+ */
+export async function loadDashboardOverview(client: NostrNewsletterClient): Promise<DashboardOverview> {
+  const overview: DashboardOverview = {
+    newsletters: [],
+    newsletterTotal: 0,
+    campaigns: [],
+    campaignTotal: 0,
+    subscriberCount: 0,
+  };
+
+  const newsRes = await client.listNewsletters(1, 5);
+  if (newsRes.success && newsRes.data) {
+    overview.newsletters = newsRes.data.items || [];
+    overview.newsletterTotal = newsRes.data.total ?? 0;
+  }
+
+  const campRes = await client.listCampaigns(1, 5);
+  if (campRes.success && campRes.data) {
+    overview.campaigns = campRes.data.items || [];
+    overview.campaignTotal = campRes.data.total;
+  }
+
+  const contactsRes = await client.listContacts({ status: 'subscribed', limit: 1 });
+  if (contactsRes.success && contactsRes.data) {
+    overview.subscriberCount = contactsRes.data.total;
+  }
+
+  return overview;
 }
 
 export function DashboardView({ onNavigate }: DashboardViewProps) {
   const { client, profile, balanceCredits } = useAuth();
 
   const [newsletters, setNewsletters] = useState<NewsletterItem[]>([]);
+  const [newsletterTotal, setNewsletterTotal] = useState<number>(0);
   const [campaigns, setCampaigns] = useState<CampaignItem[]>([]);
+  const [campaignTotal, setCampaignTotal] = useState<number>(0);
   const [subscriberCount, setSubscriberCount] = useState<number>(0);
 
   useEffect(() => {
     let isMounted = true;
     const loadOverview = async () => {
       try {
-        const newsRes = await client.listNewsletters(1, 5);
-        if (isMounted && newsRes.success && newsRes.data) {
-          setNewsletters(newsRes.data.items || []);
-        }
-
-        const campRes = await client.listCampaigns(1, 5);
-        if (isMounted && campRes.success && campRes.data) {
-          setCampaigns(campRes.data.items || []);
-        }
-
-        const contactsRes = await client.listContacts({ limit: 1 });
-        if (isMounted && contactsRes.success && contactsRes.data) {
-          setSubscriberCount(contactsRes.data.items?.length || 0);
-        }
+        const overview = await loadDashboardOverview(client);
+        if (!isMounted) return;
+        setNewsletters(overview.newsletters);
+        setNewsletterTotal(overview.newsletterTotal);
+        setCampaigns(overview.campaigns);
+        setCampaignTotal(overview.campaignTotal);
+        setSubscriberCount(overview.subscriberCount);
       } catch (err) {
         console.warn('Dashboard data fetch failed:', err);
       }
@@ -102,7 +138,7 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
             </div>
           </div>
           <div className="mt-3 text-2xl font-bold text-white">
-            {newsletters.length.toLocaleString()}
+            {newsletterTotal.toLocaleString()}
           </div>
           <div className="mt-1 flex items-center gap-1 text-xs text-purple-400">
             <span>Synthesized with Gemini</span>
@@ -118,7 +154,7 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
             </div>
           </div>
           <div className="mt-3 text-2xl font-bold text-white">
-            {campaigns.length.toLocaleString()}
+            {campaignTotal.toLocaleString()}
           </div>
           <div className="mt-1 flex items-center gap-1 text-xs text-emerald-400">
             <span>Timezone windowed</span>

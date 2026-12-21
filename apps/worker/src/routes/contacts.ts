@@ -10,6 +10,7 @@ import {
   desc,
   inArray,
   like,
+  count,
 } from '@nostr-newsletter/db';
 import { isValidTimezone } from '@nostr-newsletter/core';
 import { enqueueWebhookEvent } from '../webhooks/dispatcher';
@@ -148,24 +149,32 @@ contactsRouter.get('/', async (c) => {
     conditions.push(inArray(contacts.id, ids));
   }
 
-  const items = await db.query.contacts.findMany({
-    where: and(...conditions),
-    orderBy: [desc(contacts.createdAt)],
-    limit,
-    offset,
-    with: {
-      contactTags: {
-        with: {
-          tag: true,
+  const where = and(...conditions);
+
+  const [totalResult, items] = await Promise.all([
+    db.select({ count: count() }).from(contacts).where(where),
+    db.query.contacts.findMany({
+      where,
+      orderBy: [desc(contacts.createdAt)],
+      limit,
+      offset,
+      with: {
+        contactTags: {
+          with: {
+            tag: true,
+          },
         },
       },
-    },
-  });
+    }),
+  ]);
+
+  const total = totalResult[0]?.count ?? 0;
 
   return c.json<ApiResponse>({
     success: true,
     data: {
       items,
+      total,
       page,
       limit,
     },

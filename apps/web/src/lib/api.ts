@@ -538,7 +538,7 @@ export class NostrNewsletterClient {
     if (params.timezone) q.set('timezone', params.timezone);
     if (params.tagId) q.set('tagId', params.tagId);
 
-    return this.request<{ items: ContactItem[]; page: number; limit: number }>(
+    return this.request<{ items: ContactItem[]; total: number; page: number; limit: number }>(
       `/api/contacts?${q.toString()}`,
       { auth: true }
     );
@@ -687,7 +687,7 @@ export class NostrNewsletterClient {
 
   // --- Campaigns ---
   async listCampaigns(page = 1, limit = 20) {
-    return this.request<{ items: CampaignItem[]; page: number; limit: number }>(
+    return this.request<{ items: CampaignItem[]; total: number; page: number; limit: number }>(
       `/api/campaigns?page=${page}&limit=${limit}`,
       { auth: true }
     );

@@ -290,21 +290,29 @@ campaignsRouter.get('/', async (c) => {
   const limit = Math.min(50, Math.max(1, parseInt(c.req.query('limit') || '20', 10)));
   const offset = (page - 1) * limit;
 
-  const items = await db.query.campaigns.findMany({
-    where: eq(campaigns.userId, user.id),
-    orderBy: [desc(campaigns.createdAt)],
-    limit,
-    offset,
-    with: {
-      newsletter: true,
-      template: true,
-    },
-  });
+  const where = eq(campaigns.userId, user.id);
+
+  const [totalResult, items] = await Promise.all([
+    db.select({ count: count() }).from(campaigns).where(where),
+    db.query.campaigns.findMany({
+      where,
+      orderBy: [desc(campaigns.createdAt)],
+      limit,
+      offset,
+      with: {
+        newsletter: true,
+        template: true,
+      },
+    }),
+  ]);
+
+  const total = totalResult[0]?.count ?? 0;
 
   return c.json<ApiResponse>({
     success: true,
     data: {
       items,
+      total,
       page,
       limit,
     },
