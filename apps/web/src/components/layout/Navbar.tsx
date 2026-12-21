@@ -26,11 +26,6 @@ export function Navbar({ onOpenAuth, onGoToDashboard }: NavbarProps) {
               </span>
             </div>
           </a>
-
-          <div className="hidden lg:flex items-center gap-1.5 rounded-full border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-2.5 py-0.5 text-[11px] font-mono text-[var(--color-ink-2)]">
-            <span className="size-1.5 rounded-full bg-[var(--color-success)] animate-pulse" />
-            <span>NIP-98 Authenticated</span>
-          </div>
         </div>
 
         {/* Center Nav Links */}

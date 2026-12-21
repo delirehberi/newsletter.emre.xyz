@@ -87,9 +87,6 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
             </div>
             <div>
               <span className="font-bold tracking-tight text-white">Nostr<span className="text-purple-400">Letter</span></span>
-              <span className="ml-1.5 rounded bg-purple-500/20 px-1 py-0.2 text-[10px] font-semibold text-purple-300">
-                PRO
-              </span>
             </div>
           </div>
           <button
@@ -193,12 +190,6 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
             >
               <Menu className="size-5" />
             </button>
-            <div className="flex items-center gap-2">
-              <div className="size-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50 animate-pulse" />
-              <span className="text-xs font-medium text-slate-400 hidden sm:inline">
-                Edge Connected
-              </span>
-            </div>
           </div>
 
           <div className="flex items-center gap-3">
