@@ -10,6 +10,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import type { DashboardTab } from '../layout/AppShell';
 import type { NewsletterItem, CampaignItem, NostrNewsletterClient } from '../../lib/api';
+import { LANGUAGES } from './StudioView';
 
 interface DashboardViewProps {
   onNavigate: (tab: DashboardTab, newsletterId?: string) => void;
@@ -96,7 +97,7 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
             Welcome back, {profile?.displayName || profile?.name || profile?.nip05 || 'Creator'} 👋
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Synthesize Nostr activity into curated email digests and dispatch globally on local subscriber time.
+            Synthesize Nostr activity into curated email newsletters and dispatch globally on local subscriber time.
           </p>
         </div>
 
@@ -106,7 +107,7 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-purple-600/30 transition-all hover:opacity-95"
           >
             <Sparkles className="size-4" />
-            <span>New AI Digest</span>
+            <span>New AI Newsletter</span>
           </button>
         </div>
       </div>
@@ -197,7 +198,7 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
             Newsletter Studio
           </h3>
           <p className="mt-1 text-xs text-slate-400">
-            Fetch notes, run Gemini AI synthesis in 20+ languages, and preview the 4 email templates.
+            Fetch notes, run Gemini AI synthesis in {LANGUAGES.length} languages, and preview the 4 email templates.
           </p>
           <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-purple-400">
             <span>Launch Studio</span>
@@ -213,7 +214,7 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
             <Users className="size-5" />
           </div>
           <h3 className="mt-4 text-base font-bold text-white group-hover:text-indigo-300">
-            Audience & Timezones
+            Audience & Subscribers
           </h3>
           <p className="mt-1 text-xs text-slate-400">
             Import CSV contact lists with timezone auto-detection and organize audience tags.
@@ -232,10 +233,10 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
             <Send className="size-5" />
           </div>
           <h3 className="mt-4 text-base font-bold text-white group-hover:text-emerald-300">
-            Campaign Scheduler
+            Campaigns
           </h3>
           <p className="mt-1 text-xs text-slate-400">
-            Schedule 5-step timezone windowed campaigns dispatched at 08:00 in each subscriber&apos;s local timezone.
+            Schedule 3-step timezone windowed campaigns dispatched at 08:00 in each subscriber&apos;s local timezone.
           </p>
           <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-emerald-400">
             <span>Create Campaign</span>
@@ -261,7 +262,7 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
           <div className="mt-4 space-y-3">
             {newsletters.length === 0 ? (
               <div className="py-8 text-center text-xs text-slate-500">
-                No newsletters created yet. Click &quot;New AI Digest&quot; to synthesize your first edition.
+                No newsletters created yet. Click &quot;New AI Newsletter&quot; to synthesize your first edition.
               </div>
             ) : (
               newsletters.map((item) => (

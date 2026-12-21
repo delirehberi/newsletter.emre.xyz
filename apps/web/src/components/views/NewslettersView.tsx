@@ -199,7 +199,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-white">Generated Newsletters</h1>
+            <h1 className="text-2xl font-bold text-white">Newsletters</h1>
             <span className="rounded-full bg-purple-500/20 px-2.5 py-0.5 text-xs font-semibold text-purple-300 border border-purple-500/30">
               {totalCount} total
             </span>
@@ -215,7 +215,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-purple-600/30 transition-all hover:opacity-95 active:translate-y-px"
           >
             <Sparkles className="size-4" />
-            <span>New AI Digest</span>
+            <span>New AI Newsletter</span>
           </button>
         </div>
       </div>

@@ -56,11 +56,11 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
     { id: 'dashboard' as DashboardTab, label: 'Dashboard', icon: LayoutDashboard },
     { id: 'newsletters' as DashboardTab, label: 'Newsletters', icon: Newspaper },
     { id: 'studio' as DashboardTab, label: 'Newsletter Studio', icon: Sparkles, badge: 'AI' },
-    { id: 'contacts' as DashboardTab, label: 'Audience & Contacts', icon: Users },
+    { id: 'contacts' as DashboardTab, label: 'Audience & Subscribers', icon: Users },
     { id: 'campaigns' as DashboardTab, label: 'Campaigns', icon: Send },
     { id: 'webhooks' as DashboardTab, label: 'Outgoing Webhooks', icon: Webhook },
     { id: 'billing' as DashboardTab, label: 'Lightning & Billing', icon: Zap },
-    { id: 'settings' as DashboardTab, label: 'Provider Settings', icon: Settings },
+    { id: 'settings' as DashboardTab, label: 'Provider & Security Settings', icon: Settings },
   ];
 
   return (

@@ -193,7 +193,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white">Campaigns & Scheduler</h1>
+          <h1 className="text-2xl font-bold text-white">Campaigns</h1>
           <p className="text-xs text-slate-400">
             Dispatch newsletters across global timezone windows or immediately to subscribers.
           </p>

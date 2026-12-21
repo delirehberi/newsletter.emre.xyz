@@ -515,7 +515,7 @@ function AppContent() {
                 Gemini 3 Curation
               </h3>
               <p className="text-xs leading-relaxed text-[var(--color-ink-2)]">
-                Uses Google Gemini models to synthesize high-signal digests. Customize your publication voice, generate structured key takeaways, and translate into EN, ES, DE, JA, PT, and TR.
+                Uses Google Gemini models to synthesize high-signal digests. Customize your publication voice, generate structured key takeaways, and translate into EN, ES, DE, FR, JA, PT, TR, and ZH.
               </p>
               <div className="pt-2 flex items-center gap-2 text-[11px] font-mono text-[var(--color-accent)] font-medium">
                 <span>{LANDING_MODEL_FREE_LABEL} / {LANDING_MODEL_PREMIUM_LABEL}</span>

@@ -128,7 +128,7 @@ export function BillingView() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white">Billing & Bitcoin Lightning</h1>
+          <h1 className="text-2xl font-bold text-white">Lightning & Billing</h1>
           <p className="text-xs text-slate-400">
             Prepaid credit balance, BOLT-11 invoices, and NIP-47 (NWC) automated top-ups.
           </p>
