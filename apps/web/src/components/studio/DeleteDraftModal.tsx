@@ -1,6 +1,6 @@
 import { Loader2, Trash2 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
-import type { StudioEditor } from './useStudioEditor';
+import type { StudioEditor } from './useStudioDrafts';
 
 interface DeleteDraftModalProps {
   editor: StudioEditor;

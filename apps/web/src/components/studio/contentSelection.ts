@@ -21,3 +21,10 @@ export function getFetchButtonLabel(selectedTypes: NostrContentType[]): string {
   }
   return `Fetch ${selectedTypes.length} Content Types`;
 }
+
+/** Toggles one content type, keeping at least one selected. */
+export function toggleContentTypeSelection(selectedTypes: NostrContentType[], type: NostrContentType): NostrContentType[] {
+  if (!selectedTypes.includes(type)) return [...selectedTypes, type];
+  if (selectedTypes.length === 1) return selectedTypes;
+  return selectedTypes.filter((selected) => selected !== type);
+}

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { NostrContentType } from '@nostr-newsletter/core';
 import { CONTENT_TYPE_CONFIG, DEFAULT_CONTENT_TYPES } from '../components/studio/studioConstants';
-import { getFetchButtonLabel, isPresetActive } from '../components/studio/contentSelection';
+import { getFetchButtonLabel, isPresetActive, toggleContentTypeSelection } from '../components/studio/contentSelection';
 import { parseStructuredContent } from '../components/studio/structuredContent';
 
 const DEVELOPER_PRESET_TYPES: NostrContentType[] = ['git', 'articles', 'notes'];
@@ -44,5 +44,19 @@ describe('parseStructuredContent', () => {
   it('parses valid stored structured content', () => {
     const parsed = parseStructuredContent('{"issueTitle":"Weekly #1","closingThought":"Thanks"}');
     expect(parsed).toEqual({ issueTitle: 'Weekly #1', closingThought: 'Thanks' });
+  });
+});
+
+describe('Studio content type toggling', () => {
+  it('adds a content type that is not selected yet', () => {
+    expect(toggleContentTypeSelection(['notes'], 'articles')).toEqual(['notes', 'articles']);
+  });
+
+  it('removes a content type while others remain selected', () => {
+    expect(toggleContentTypeSelection(['notes', 'articles'], 'notes')).toEqual(['articles']);
+  });
+
+  it('keeps the last remaining content type selected', () => {
+    expect(toggleContentTypeSelection(['notes'], 'notes')).toEqual(['notes']);
   });
 });

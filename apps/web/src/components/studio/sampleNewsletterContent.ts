@@ -2,7 +2,7 @@ import type { NewsletterContent } from '@nostr-newsletter/templates';
 
 /**
  * Placeholder content used only by the layout preview shown before a real
- * edition exists (see `compileForSlug` in `useStudioEditor`). It is never
+ * edition exists (see `compileStudioNewsletter` in `studioCompile`). It is never
  * persisted or sent to recipients.
  */
 export const SAMPLE_NEWSLETTER_CONTENT: NewsletterContent = {
