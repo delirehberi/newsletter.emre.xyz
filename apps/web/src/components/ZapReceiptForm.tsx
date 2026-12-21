@@ -3,9 +3,9 @@ import { MAX_ZAP_RECEIPT_BYTES } from '@nostr-newsletter/core';
 import { useAuth } from '../context/AuthContext';
 import type { ContactItem } from '../lib/api';
 import { recordSubscriptionZap, type SubscriptionTier } from '../lib/subscriptions-api';
+import { DATE_TIME_OPTIONS, formatDate } from './ui/formatDate';
 
 const INPUT = 'min-w-0 rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white';
-const MS_PER_SECOND = 1_000;
 
 export function ZapReceiptForm({ contacts, tiers }: { contacts: ContactItem[]; tiers: SubscriptionTier[] }) {
   const { client } = useAuth();
@@ -29,7 +29,7 @@ export function ZapReceiptForm({ contacts, tiers }: { contacts: ContactItem[]; t
       const payment = await recordSubscriptionZap(client, String(input.get('tierId')), {
         contactId: String(input.get('contactId')), receipt,
       });
-      setNotice({ text: `Payment verified. Access expires ${new Date(payment.expiresAt * MS_PER_SECOND).toLocaleString()}.` });
+      setNotice({ text: `Payment verified. Access expires ${formatDate(payment.expiresAt, DATE_TIME_OPTIONS)}.` });
       form.reset();
     } catch (reason) {
       setNotice({ text: reason instanceof Error ? reason.message : 'Could not record the zap receipt', error: true });

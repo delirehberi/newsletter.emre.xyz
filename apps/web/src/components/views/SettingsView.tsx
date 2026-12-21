@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import {
   Mail,
   Shield,
-  CheckCircle2,
   AlertCircle,
   Trash2,
   Edit2,
@@ -17,6 +16,9 @@ import {
   type ProviderItem,
   type UserEmailProvider,
 } from '../../lib/api';
+import { Alert } from '../ui/Alert';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { PageHeader } from '../ui/PageHeader';
 import { EditProviderModal } from './EditProviderModal';
 
 export const PROVIDER_DRIVER_OPTIONS: ReadonlyArray<{
@@ -53,6 +55,7 @@ export function SettingsView() {
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [providerIdPendingDelete, setProviderIdPendingDelete] = useState<string | null>(null);
 
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [providersLoadError, setProvidersLoadError] = useState<string | null>(null);
@@ -138,7 +141,7 @@ export function SettingsView() {
   };
 
   const handleDeleteProvider = async (id: string) => {
-    if (!confirm('Delete this provider integration?')) return;
+    setProviderIdPendingDelete(null);
     setDeletingId(id);
     setStatusMessage(null);
     try {
@@ -164,30 +167,12 @@ export function SettingsView() {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-white">Provider & Security Settings</h1>
-        <p className="text-xs text-slate-400">
-          Configure email delivery keys, sender identities, and security session credentials.
-        </p>
-      </div>
+      <PageHeader
+        title="Provider & Security Settings"
+        description="Configure email delivery keys, sender identities, and security session credentials."
+      />
 
-      {statusMessage && (
-        <div
-          role="alert"
-          className={`flex items-center gap-2 rounded-xl p-3 text-xs ${
-            statusMessage.type === 'success'
-              ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-              : 'border border-rose-500/30 bg-rose-500/10 text-rose-300'
-          }`}
-        >
-          {statusMessage.type === 'success' ? (
-            <CheckCircle2 className="size-4 shrink-0" />
-          ) : (
-            <AlertCircle className="size-4 shrink-0" />
-          )}
-          <span>{statusMessage.text}</span>
-        </div>
-      )}
+      {statusMessage && <Alert tone={statusMessage.type}>{statusMessage.text}</Alert>}
 
       {/* Email Delivery Drivers */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 space-y-5">
@@ -310,7 +295,7 @@ export function SettingsView() {
                     )}
 
                     <button
-                      onClick={() => handleDeleteProvider(p.id)}
+                      onClick={() => setProviderIdPendingDelete(p.id)}
                       disabled={deletingId === p.id}
                       className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/10 hover:text-rose-400 disabled:opacity-50 transition-colors"
                       title="Delete provider"
@@ -503,6 +488,16 @@ export function SettingsView() {
           </button>
         </div>
       </div>
+
+      {providerIdPendingDelete && (
+        <ConfirmDialog
+          title="Delete provider"
+          message="Delete this provider integration?"
+          confirmLabel="Delete"
+          onConfirm={() => handleDeleteProvider(providerIdPendingDelete)}
+          onCancel={() => setProviderIdPendingDelete(null)}
+        />
+      )}
 
       {/* Edit Provider Modal */}
       <EditProviderModal

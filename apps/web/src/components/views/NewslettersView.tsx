@@ -10,8 +10,6 @@ import {
   Layers,
   Globe,
   Loader2,
-  AlertCircle,
-  CheckCircle2,
   X,
   ChevronLeft,
   ChevronRight,
@@ -25,6 +23,9 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import type { DashboardTab } from '../layout/AppShell';
 import type { NewsletterItem } from '../../lib/api';
+import { Alert } from '../ui/Alert';
+import { Modal } from '../ui/Modal';
+import { DATE_TIME_OPTIONS, formatDate } from '../ui/formatDate';
 import { compileNewsletter, formatLocalizedDate, type TemplateSlug } from '@nostr-newsletter/templates';
 import { UNSUBSCRIBE_URL_PLACEHOLDER } from '@nostr-newsletter/core';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
@@ -243,28 +244,9 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
 
       {/* Status Feedback Alert */}
       {statusMessage && (
-        <div
-          className={`flex items-center justify-between rounded-xl p-3.5 text-xs ${
-            statusMessage.type === 'success'
-              ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-              : 'border border-rose-500/30 bg-rose-500/10 text-rose-300'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {statusMessage.type === 'success' ? (
-              <CheckCircle2 className="size-4 shrink-0" />
-            ) : (
-              <AlertCircle className="size-4 shrink-0" />
-            )}
-            <span>{statusMessage.text}</span>
-          </div>
-          <button
-            onClick={() => setStatusMessage(null)}
-            className="text-slate-400 hover:text-white"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
+        <Alert tone={statusMessage.type} onDismiss={() => setStatusMessage(null)}>
+          {statusMessage.text}
+        </Alert>
       )}
 
       {/* Filters & Search Toolbar */}
@@ -412,11 +394,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
                     <span className="flex items-center gap-1">
                       <Calendar className="size-3 text-slate-400" />
                       <span>
-                        {new Date(item.createdAt * 1000).toLocaleDateString('en-US', {
-                          year: 'numeric',
-                          month: 'short',
-                          day: 'numeric',
-                        })}
+                        {formatDate(item.createdAt)}
                       </span>
                     </span>
 
@@ -506,206 +484,190 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
 
       {/* Delete Confirmation Modal */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl shadow-black space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="flex size-10 items-center justify-center rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/20 shrink-0">
-                <Trash2 className="size-5" />
-              </div>
-              <div className="space-y-1">
-                <h3 className="font-bold text-white text-base">Delete Newsletter Draft</h3>
-                <p className="text-xs text-slate-400">
-                  Are you sure you want to delete <strong className="text-white">"{deleteTarget.title}"</strong>?
-                  This action cannot be undone and will permanently remove this edition.
-                </p>
-              </div>
+        <Modal
+          title="Delete Newsletter Draft"
+          leading={
+            <div className="flex size-10 items-center justify-center rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/20 shrink-0">
+              <Trash2 className="size-5" />
             </div>
+          }
+          onClose={() => setDeleteTarget(null)}
+        >
+          <p className="mt-4 text-xs text-slate-400">
+            Are you sure you want to delete <strong className="text-white">"{deleteTarget.title}"</strong>?
+            This action cannot be undone and will permanently remove this edition.
+          </p>
 
-            <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs space-y-1 text-slate-400">
-              <div className="flex justify-between">
-                <span>Edition:</span>
-                <span className="text-white font-mono">#{deleteTarget.editionNumber}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Status:</span>
-                <span className="text-white font-mono uppercase">{deleteTarget.status}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Created:</span>
-                <span className="text-white font-mono">
-                  {new Date(deleteTarget.createdAt * 1000).toLocaleDateString()}
-                </span>
-              </div>
+          <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs space-y-1 text-slate-400">
+            <div className="flex justify-between">
+              <span>Edition:</span>
+              <span className="text-white font-mono">#{deleteTarget.editionNumber}</span>
             </div>
-
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setDeleteTarget(null)}
-                disabled={isDeleting}
-                className="rounded-xl border border-slate-800 bg-slate-950 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleDeleteConfirm}
-                disabled={isDeleting}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500 transition-colors shadow-lg shadow-rose-600/30 disabled:opacity-50"
-              >
-                {isDeleting ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
-                <span>{isDeleting ? 'Deleting...' : 'Delete Draft'}</span>
-              </button>
+            <div className="flex justify-between">
+              <span>Status:</span>
+              <span className="text-white font-mono uppercase">{deleteTarget.status}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Created:</span>
+              <span className="text-white font-mono">
+                {formatDate(deleteTarget.createdAt)}
+              </span>
             </div>
           </div>
-        </div>
+
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setDeleteTarget(null)}
+              disabled={isDeleting}
+              className="rounded-xl border border-slate-800 bg-slate-950 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleDeleteConfirm}
+              disabled={isDeleting}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500 transition-colors shadow-lg shadow-rose-600/30 disabled:opacity-50"
+            >
+              {isDeleting ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+              <span>{isDeleting ? 'Deleting...' : 'Delete Draft'}</span>
+            </button>
+          </div>
+        </Modal>
       )}
 
       {/* Preview Modal */}
       {previewTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="flex flex-col w-full max-w-5xl h-[85vh] rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl shadow-black overflow-hidden">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-800 px-6 py-4 bg-slate-950/80">
-              <div className="flex items-center gap-3">
-                <div className="flex size-9 items-center justify-center rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
-                  <Newspaper className="size-4.5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-white text-sm">{previewTarget.title}</h3>
-                  <p className="text-[11px] text-slate-400">
-                    Edition #{previewTarget.editionNumber} • {previewTarget.targetLanguage.toUpperCase()} • {previewTarget.modelTier || 'Gemini'}
-                  </p>
-                </div>
-              </div>
-
-              {/* Controls */}
-              <div className="flex items-center gap-3">
-                {/* Tabs */}
-                <div className="flex items-center gap-1 rounded-xl bg-slate-900 p-1 border border-slate-800 text-xs">
-                  <button
-                    onClick={() => setPreviewTab('preview')}
-                    className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold transition-all ${
-                      previewTab === 'preview' ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    <Eye className="size-3.5" />
-                    <span>Preview</span>
-                  </button>
-                  <button
-                    onClick={() => setPreviewTab('html')}
-                    className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold transition-all ${
-                      previewTab === 'html' ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    <Code className="size-3.5" />
-                    <span>HTML</span>
-                  </button>
-                  <button
-                    onClick={() => setPreviewTab('text')}
-                    className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold transition-all ${
-                      previewTab === 'text' ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    <FileText className="size-3.5" />
-                    <span>Text</span>
-                  </button>
-                </div>
-
-                {/* Device Switcher */}
-                {previewTab === 'preview' && (
-                  <div className="flex items-center gap-1 rounded-xl bg-slate-900 p-1 border border-slate-800">
-                    <button
-                      onClick={() => setPreviewDevice('desktop')}
-                      className={`p-1.5 rounded-lg ${
-                        previewDevice === 'desktop' ? 'bg-slate-800 text-white' : 'text-slate-400'
-                      }`}
-                      title="Desktop"
-                    >
-                      <Monitor className="size-3.5" />
-                    </button>
-                    <button
-                      onClick={() => setPreviewDevice('mobile')}
-                      className={`p-1.5 rounded-lg ${
-                        previewDevice === 'mobile' ? 'bg-slate-800 text-white' : 'text-slate-400'
-                      }`}
-                      title="Mobile"
-                    >
-                      <Smartphone className="size-3.5" />
-                    </button>
-                  </div>
-                )}
-
-                {/* Close */}
-                <button
-                  onClick={() => setPreviewTarget(null)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
-                >
-                  <X className="size-5" />
-                </button>
-              </div>
+        <Modal
+          title={previewTarget.title}
+          description={`Edition #${previewTarget.editionNumber} • ${previewTarget.targetLanguage.toUpperCase()} • ${previewTarget.modelTier || 'Gemini'}`}
+          leading={
+            <div className="flex size-9 items-center justify-center rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
+              <Newspaper className="size-4.5" />
+            </div>
+          }
+          sizeClass="flex flex-col w-full max-w-5xl h-[85vh]"
+          onClose={() => setPreviewTarget(null)}
+        >
+          {/* Controls */}
+          <div className="flex items-center gap-3">
+            {/* Tabs */}
+            <div className="flex items-center gap-1 rounded-xl bg-slate-900 p-1 border border-slate-800 text-xs">
+              <button
+                onClick={() => setPreviewTab('preview')}
+                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold transition-all ${
+                  previewTab === 'preview' ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Eye className="size-3.5" />
+                <span>Preview</span>
+              </button>
+              <button
+                onClick={() => setPreviewTab('html')}
+                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold transition-all ${
+                  previewTab === 'html' ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Code className="size-3.5" />
+                <span>HTML</span>
+              </button>
+              <button
+                onClick={() => setPreviewTab('text')}
+                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold transition-all ${
+                  previewTab === 'text' ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <FileText className="size-3.5" />
+                <span>Text</span>
+              </button>
             </div>
 
-            {/* Modal Body */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-950/40 flex items-center justify-center">
-              {previewTab === 'preview' ? (
-                <div
-                  className={`bg-white rounded-xl shadow-2xl overflow-hidden transition-all duration-300 ${
-                    previewDevice === 'mobile' ? 'w-[375px]' : 'w-full max-w-[640px]'
+            {/* Device Switcher */}
+            {previewTab === 'preview' && (
+              <div className="flex items-center gap-1 rounded-xl bg-slate-900 p-1 border border-slate-800">
+                <button
+                  onClick={() => setPreviewDevice('desktop')}
+                  className={`p-1.5 rounded-lg ${
+                    previewDevice === 'desktop' ? 'bg-slate-800 text-white' : 'text-slate-400'
                   }`}
+                  title="Desktop"
                 >
-                  <iframe
-                    title="Newsletter Preview Frame"
-                    srcDoc={previewHtml}
-                    className="w-full h-[650px] border-none"
-                    sandbox="allow-same-origin"
-                  />
-                </div>
-              ) : previewTab === 'html' ? (
-                <textarea
-                  readOnly
-                  value={previewHtml}
-                  className="w-full h-full min-h-[500px] rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-slate-200 focus:outline-none"
-                />
-              ) : (
-                <pre className="w-full h-full min-h-[500px] overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-slate-300 whitespace-pre-wrap">
-                  {previewText}
-                </pre>
-              )}
-            </div>
+                  <Monitor className="size-3.5" />
+                </button>
+                <button
+                  onClick={() => setPreviewDevice('mobile')}
+                  className={`p-1.5 rounded-lg ${
+                    previewDevice === 'mobile' ? 'bg-slate-800 text-white' : 'text-slate-400'
+                  }`}
+                  title="Mobile"
+                >
+                  <Smartphone className="size-3.5" />
+                </button>
+              </div>
+            )}
 
-            {/* Modal Footer */}
-            <div className="flex items-center justify-between border-t border-slate-800 px-6 py-3 bg-slate-950/80">
-              <div className="text-xs text-slate-500">
-                Created on {new Date(previewTarget.createdAt * 1000).toLocaleString()}
+          </div>
+
+          {/* Modal Body */}
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-950/40 flex items-center justify-center">
+            {previewTab === 'preview' ? (
+              <div
+                className={`bg-white rounded-xl shadow-2xl overflow-hidden transition-all duration-300 ${
+                  previewDevice === 'mobile' ? 'w-[375px]' : 'w-full max-w-[640px]'
+                }`}
+              >
+                <iframe
+                  title="Newsletter Preview Frame"
+                  srcDoc={previewHtml}
+                  className="w-full h-[650px] border-none"
+                  sandbox="allow-same-origin"
+                />
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => {
-                    const id = previewTarget.id;
-                    setPreviewTarget(null);
-                    onNavigate('studio', id);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/30 bg-purple-500/10 px-3.5 py-1.5 text-xs font-semibold text-purple-300 hover:bg-purple-500/20"
-                >
-                  <Edit3 className="size-3.5" />
-                  <span>Open in Studio</span>
-                </button>
-                <button
-                  onClick={() => {
-                    const id = previewTarget.id;
-                    setPreviewTarget(null);
-                    onNavigate('campaigns', id);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-purple-500"
-                >
-                  <Send className="size-3.5" />
-                  <span>Launch Campaign</span>
-                </button>
-              </div>
+            ) : previewTab === 'html' ? (
+              <textarea
+                readOnly
+                value={previewHtml}
+                className="w-full h-full min-h-[500px] rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-slate-200 focus:outline-none"
+              />
+            ) : (
+              <pre className="w-full h-full min-h-[500px] overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-slate-300 whitespace-pre-wrap">
+                {previewText}
+              </pre>
+            )}
+          </div>
+
+          {/* Modal Footer */}
+          <div className="flex items-center justify-between border-t border-slate-800 px-6 py-3 bg-slate-950/80">
+            <div className="text-xs text-slate-500">
+              Created on {formatDate(previewTarget.createdAt, DATE_TIME_OPTIONS)}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => {
+                  const id = previewTarget.id;
+                  setPreviewTarget(null);
+                  onNavigate('studio', id);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/30 bg-purple-500/10 px-3.5 py-1.5 text-xs font-semibold text-purple-300 hover:bg-purple-500/20"
+              >
+                <Edit3 className="size-3.5" />
+                <span>Open in Studio</span>
+              </button>
+              <button
+                onClick={() => {
+                  const id = previewTarget.id;
+                  setPreviewTarget(null);
+                  onNavigate('campaigns', id);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-purple-500"
+              >
+                <Send className="size-3.5" />
+                <span>Launch Campaign</span>
+              </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

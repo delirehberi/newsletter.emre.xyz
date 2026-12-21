@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import {
-  X,
   Zap,
   CheckCircle2,
   Copy,
@@ -10,6 +9,7 @@ import {
 } from 'lucide-react';
 import { CREDIT_PACKAGES } from '@nostr-newsletter/core';
 import { useAuth } from '../../context/AuthContext';
+import { Modal } from '../ui/Modal';
 
 interface TopUpModalProps {
   isOpen: boolean;
@@ -145,148 +145,138 @@ export function TopUpModal({ isOpen, onClose }: TopUpModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-      <div className="relative w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl sm:p-8">
-        {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-          <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400">
-              <Zap className="size-5 fill-amber-400" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-white">Top Up Credits with Lightning</h2>
-              <p className="text-xs text-slate-400">Instant BOLT-11 / WebLN settlement</p>
-            </div>
+    <Modal
+      title="Top Up Credits with Lightning"
+      description="Instant BOLT-11 / WebLN settlement"
+      leading={
+        <div className="flex size-9 items-center justify-center rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400">
+          <Zap className="size-5 fill-amber-400" />
+        </div>
+      }
+      sizeClass="max-w-lg"
+      onClose={onClose}
+    >
+
+      {error && (
+        <div className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+          {error}
+        </div>
+      )}
+
+      {isPaid ? (
+        <div className="mt-6 space-y-4 text-center py-6">
+          <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-400">
+            <CheckCircle2 className="size-8" />
+          </div>
+          <div>
+            <h3 className="text-lg font-bold text-white">Payment Confirmed!</h3>
+            <p className="mt-1 text-sm text-emerald-300">
+              +{invoice?.credits.toLocaleString()} credits have been added to your balance.
+            </p>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="mt-4 inline-flex items-center justify-center rounded-xl bg-slate-800 px-6 py-2.5 text-sm font-semibold text-white hover:bg-slate-700"
           >
-            <X className="size-5" />
+            Done
           </button>
         </div>
-
-        {error && (
-          <div className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
-            {error}
-          </div>
-        )}
-
-        {isPaid ? (
-          <div className="mt-6 space-y-4 text-center py-6">
-            <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-400">
-              <CheckCircle2 className="size-8" />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-white">Payment Confirmed!</h3>
-              <p className="mt-1 text-sm text-emerald-300">
-                +{invoice?.credits.toLocaleString()} credits have been added to your balance.
-              </p>
-            </div>
-            <button
-              onClick={onClose}
-              className="mt-4 inline-flex items-center justify-center rounded-xl bg-slate-800 px-6 py-2.5 text-sm font-semibold text-white hover:bg-slate-700"
-            >
-              Done
-            </button>
-          </div>
-        ) : !invoice ? (
-          <div className="mt-6 space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              {TOP_UP_PACKAGES.map((pkg) => (
-                <div
-                  key={pkg.id}
-                  onClick={() => {
-                    setSelectedPkg(pkg.id);
-                    setCustomCredits('');
-                  }}
-                  className={`cursor-pointer rounded-xl border p-3.5 transition-all ${
-                    selectedPkg === pkg.id && customCredits === ''
-                      ? 'border-amber-500 bg-amber-500/10'
-                      : 'border-slate-800 bg-slate-950/60 hover:border-slate-700'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-white">{pkg.name}</span>
-                    {pkg.popular && (
-                      <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
-                        Popular
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-2 text-lg font-bold text-amber-400">
-                    {pkg.credits.toLocaleString()} <span className="text-xs text-slate-400">Credits</span>
-                  </div>
-                  <div className="text-xs font-medium text-slate-300 mt-0.5">
-                    {pkg.sats.toLocaleString()} Sats
-                  </div>
-                  <p className="mt-1 text-[11px] text-slate-500 leading-tight">{pkg.desc}</p>
+      ) : !invoice ? (
+        <div className="mt-6 space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            {TOP_UP_PACKAGES.map((pkg) => (
+              <div
+                key={pkg.id}
+                onClick={() => {
+                  setSelectedPkg(pkg.id);
+                  setCustomCredits('');
+                }}
+                className={`cursor-pointer rounded-xl border p-3.5 transition-all ${
+                  selectedPkg === pkg.id && customCredits === ''
+                    ? 'border-amber-500 bg-amber-500/10'
+                    : 'border-slate-800 bg-slate-950/60 hover:border-slate-700'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-white">{pkg.name}</span>
+                  {pkg.popular && (
+                    <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                      Popular
+                    </span>
+                  )}
                 </div>
-              ))}
-            </div>
-
-            <button
-              onClick={handleCreateInvoice}
-              disabled={isLoading}
-              className="mt-4 w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/20 transition-all hover:opacity-95 disabled:opacity-50"
-            >
-              {isLoading ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Zap className="size-4 fill-slate-950" />
-              )}
-              <span>{isLoading ? 'Generating Invoice...' : 'Generate Lightning Invoice'}</span>
-            </button>
+                <div className="mt-2 text-lg font-bold text-amber-400">
+                  {pkg.credits.toLocaleString()} <span className="text-xs text-slate-400">Credits</span>
+                </div>
+                <div className="text-xs font-medium text-slate-300 mt-0.5">
+                  {pkg.sats.toLocaleString()} Sats
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500 leading-tight">{pkg.desc}</p>
+              </div>
+            ))}
           </div>
-        ) : (
-          <div className="mt-6 space-y-4">
-            <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-center">
-              <div className="text-xs font-medium text-slate-400">Amount to Pay</div>
-              <div className="text-2xl font-bold text-amber-400 mt-0.5">
-                {invoice.amountSats.toLocaleString()} <span className="text-sm text-slate-300">Sats</span>
-              </div>
-              <div className="text-xs text-emerald-400 mt-0.5">
-                +{invoice.credits.toLocaleString()} Credits
-              </div>
 
-              {/* BOLT-11 Invoice Input */}
-              <div className="mt-4 flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 p-2.5 text-left">
-                <span className="flex-1 truncate font-mono text-xs text-slate-300">
-                  {invoice.pr}
-                </span>
-                <button
-                  onClick={copyPr}
-                  className="rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 flex items-center gap-1"
-                >
-                  {copiedPr ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
-                  <span>{copiedPr ? 'Copied' : 'Copy'}</span>
-                </button>
-              </div>
-
-              <div className="mt-4 flex items-center justify-center gap-2 text-xs text-slate-400">
-                <Loader2 className="size-3.5 animate-spin text-amber-400" />
-                <span>Listening for payment on Bitcoin Lightning Network...</span>
-              </div>
+          <button
+            onClick={handleCreateInvoice}
+            disabled={isLoading}
+            className="mt-4 w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/20 transition-all hover:opacity-95 disabled:opacity-50"
+          >
+            {isLoading ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Zap className="size-4 fill-slate-950" />
+            )}
+            <span>{isLoading ? 'Generating Invoice...' : 'Generate Lightning Invoice'}</span>
+          </button>
+        </div>
+      ) : (
+        <div className="mt-6 space-y-4">
+          <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-center">
+            <div className="text-xs font-medium text-slate-400">Amount to Pay</div>
+            <div className="text-2xl font-bold text-amber-400 mt-0.5">
+              {invoice.amountSats.toLocaleString()} <span className="text-sm text-slate-300">Sats</span>
+            </div>
+            <div className="text-xs text-emerald-400 mt-0.5">
+              +{invoice.credits.toLocaleString()} Credits
             </div>
 
-            <div className="flex gap-2">
-              <a
-                href={`lightning:${invoice.pr}`}
-                className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
-              >
-                <span>Open in Lightning Wallet</span>
-                <ExternalLink className="size-3" />
-              </a>
+            {/* BOLT-11 Invoice Input */}
+            <div className="mt-4 flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 p-2.5 text-left">
+              <span className="flex-1 truncate font-mono text-xs text-slate-300">
+                {invoice.pr}
+              </span>
               <button
-                onClick={() => setInvoice(null)}
-                className="rounded-xl border border-slate-800 bg-slate-950 px-4 py-2.5 text-xs font-medium text-slate-300 hover:bg-slate-800"
+                onClick={copyPr}
+                className="rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 flex items-center gap-1"
               >
-                Change Package
+                {copiedPr ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
+                <span>{copiedPr ? 'Copied' : 'Copy'}</span>
               </button>
             </div>
+
+            <div className="mt-4 flex items-center justify-center gap-2 text-xs text-slate-400">
+              <Loader2 className="size-3.5 animate-spin text-amber-400" />
+              <span>Listening for payment on Bitcoin Lightning Network...</span>
+            </div>
           </div>
-        )}
-      </div>
-    </div>
+
+          <div className="flex gap-2">
+            <a
+              href={`lightning:${invoice.pr}`}
+              className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
+            >
+              <span>Open in Lightning Wallet</span>
+              <ExternalLink className="size-3" />
+            </a>
+            <button
+              onClick={() => setInvoice(null)}
+              className="rounded-xl border border-slate-800 bg-slate-950 px-4 py-2.5 text-xs font-medium text-slate-300 hover:bg-slate-800"
+            >
+              Change Package
+            </button>
+          </div>
+        </div>
+      )}
+    </Modal>
   );
 }

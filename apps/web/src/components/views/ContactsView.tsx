@@ -5,9 +5,7 @@ import {
   Search,
   Trash2,
   Globe,
-  Check,
   AlertCircle,
-  X,
   Loader2,
   FileSpreadsheet,
   Code2,
@@ -19,11 +17,21 @@ import type { ContactItem } from '../../lib/api';
 import { DmOptInControl } from '../DmOptInControl';
 import { PaidSubscriptionsPanel } from '../PaidSubscriptionsPanel';
 import { SubscriptionEmbedModal } from './SubscriptionEmbedModal';
+import { Alert } from '../ui/Alert';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { Modal } from '../ui/Modal';
+import { StatusBadge, type StatusTone } from '../ui/StatusBadge';
+import { PageHeader } from '../ui/PageHeader';
 import { BROWSER_TIMEZONE, getContactTimezones, parseContactsCsv } from '../../lib/contacts';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 
 const TIMEZONES = getContactTimezones(Intl.supportedValuesOf);
 const CONTACTS_PAGE_SIZE = 25;
+const CONTACT_STATUS_TONES: Partial<Record<string, StatusTone>> = {
+  subscribed: 'success',
+  pending: 'warning',
+  unsubscribed: 'neutral',
+};
 
 export function ContactsView() {
   const { client } = useAuth();
@@ -54,6 +62,7 @@ export function ContactsView() {
   const [csvText, setCsvText] = useState<string>('');
   const [importResults, setImportResults] = useState<{ imported: number; skipped: number } | null>(null);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [contactIdPendingDelete, setContactIdPendingDelete] = useState<string | null>(null);
 
   const loadContacts = useCallback(
     async (signal?: AbortSignal) => {
@@ -153,7 +162,7 @@ export function ContactsView() {
   };
 
   const handleDeleteContact = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this subscriber?')) return;
+    setContactIdPendingDelete(null);
     try {
       const res = await client.deleteContact(id);
       if (!res.success) {
@@ -169,9 +178,7 @@ export function ContactsView() {
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-white">Audience & Subscribers</h1>
-        </div>
+        <PageHeader title="Audience & Subscribers" />
 
         <div className="flex items-center gap-2">
           <button
@@ -199,22 +206,7 @@ export function ContactsView() {
       </div>
 
       {/* Status message */}
-      {statusMessage && (
-        <div
-          className={`flex items-center gap-2 rounded-xl p-3 text-xs ${
-            statusMessage.type === 'success'
-              ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-              : 'border border-rose-500/30 bg-rose-500/10 text-rose-300'
-          }`}
-        >
-          {statusMessage.type === 'success' ? (
-            <Check className="size-4 shrink-0" />
-          ) : (
-            <AlertCircle className="size-4 shrink-0" />
-          )}
-          <span>{statusMessage.text}</span>
-        </div>
-      )}
+      {statusMessage && <Alert tone={statusMessage.type}>{statusMessage.text}</Alert>}
 
       <PaidSubscriptionsPanel contacts={contacts} />
 
@@ -308,23 +300,13 @@ export function ContactsView() {
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                          contact.status === 'subscribed'
-                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                            : contact.status === 'pending'
-                            ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
-                            : contact.status === 'unsubscribed'
-                            ? 'bg-slate-800 text-slate-400'
-                            : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                        }`}
-                      >
+                      <StatusBadge tone={CONTACT_STATUS_TONES[contact.status] ?? 'danger'}>
                         {contact.status === 'pending' ? 'pending verification' : contact.status}
-                      </span>
+                      </StatusBadge>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <button
-                        onClick={() => handleDeleteContact(contact.id)}
+                        onClick={() => setContactIdPendingDelete(contact.id)}
                         className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/10 hover:text-rose-400"
                         title="Delete contact"
                       >
@@ -367,152 +349,140 @@ export function ContactsView() {
         )}
       </div>
 
+      {contactIdPendingDelete && (
+        <ConfirmDialog
+          title="Delete subscriber"
+          message="Are you sure you want to delete this subscriber?"
+          confirmLabel="Delete"
+          onConfirm={() => handleDeleteContact(contactIdPendingDelete)}
+          onCancel={() => setContactIdPendingDelete(null)}
+        />
+      )}
+
       {/* Add Contact Modal */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <h3 className="font-bold text-white text-base">Add New Subscriber</h3>
-              <button
-                onClick={() => setIsAddModalOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
-              >
-                <X className="size-4" />
-              </button>
+        <Modal title="Add New Subscriber" onClose={() => setIsAddModalOpen(false)}>
+          <form onSubmit={handleAddContact} className="mt-4 space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                Email Address *
+              </label>
+              <input
+                type="email"
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                placeholder="subscriber@domain.com"
+                className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                required
+              />
             </div>
 
-            <form onSubmit={handleAddContact} className="mt-4 space-y-4">
+            <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Email Address *
+                  First Name
                 </label>
                 <input
-                  type="email"
-                  value={newEmail}
-                  onChange={(e) => setNewEmail(e.target.value)}
-                  placeholder="subscriber@domain.com"
+                  type="text"
+                  value={newFirstName}
+                  onChange={(e) => setNewFirstName(e.target.value)}
+                  placeholder="Satoshi"
                   className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
-                  required
                 />
               </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    First Name
-                  </label>
-                  <input
-                    type="text"
-                    value={newFirstName}
-                    onChange={(e) => setNewFirstName(e.target.value)}
-                    placeholder="Satoshi"
-                    className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Last Name
-                  </label>
-                  <input
-                    type="text"
-                    value={newLastName}
-                    onChange={(e) => setNewLastName(e.target.value)}
-                    placeholder="Nakamoto"
-                    className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Recipient Timezone
+                  Last Name
                 </label>
-                <select
-                  value={newTimezone}
-                  onChange={(e) => setNewTimezone(e.target.value)}
+                <input
+                  type="text"
+                  value={newLastName}
+                  onChange={(e) => setNewLastName(e.target.value)}
+                  placeholder="Nakamoto"
                   className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
-                >
-                  {TIMEZONES.map((tz) => (
-                    <option key={tz} value={tz}>
-                      {tz}
-                    </option>
-                  ))}
-                </select>
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                Recipient Timezone
+              </label>
+              <select
+                value={newTimezone}
+                onChange={(e) => setNewTimezone(e.target.value)}
+                className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+              >
+                {TIMEZONES.map((tz) => (
+                  <option key={tz} value={tz}>
+                    {tz}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-purple-600 py-2.5 text-xs font-semibold text-white hover:bg-purple-500"
+            >
+              Save Subscriber
+            </button>
+          </form>
+        </Modal>
+      )}
+
+      {/* CSV Import Modal */}
+      {isImportModalOpen && (
+        <Modal
+          sizeClass="max-w-lg"
+          title="Import Contacts CSV"
+          leading={<FileSpreadsheet className="size-5 text-purple-400" />}
+          onClose={() => {
+            setIsImportModalOpen(false);
+            setImportResults(null);
+          }}
+        >
+          {importResults ? (
+            <div className="mt-4 space-y-4 text-center py-4">
+              <div className="text-emerald-400 font-bold text-base">Import Completed!</div>
+              <p className="text-xs text-slate-300">
+                Imported: <span className="font-bold text-white">{importResults.imported}</span> | Skipped / Duplicates: <span className="font-bold text-slate-400">{importResults.skipped}</span>
+              </p>
+              <button
+                onClick={() => {
+                  setIsImportModalOpen(false);
+                  setImportResults(null);
+                }}
+                className="rounded-xl bg-purple-600 px-6 py-2 text-xs font-semibold text-white"
+              >
+                Done
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={handleCsvImport} className="mt-4 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Paste CSV Data (Format: email, firstName, timezone)
+                </label>
+                <textarea
+                  value={csvText}
+                  onChange={(e) => setCsvText(e.target.value)}
+                  rows={6}
+                  placeholder="alice@example.com, Alice, Europe/London&#10;bob@example.com, Bob, America/New_York"
+                  className="w-full rounded-xl border border-slate-800 bg-slate-950 p-3 font-mono text-xs text-white placeholder-slate-600 focus:border-purple-500 focus:outline-none"
+                  required
+                />
               </div>
 
               <button
                 type="submit"
                 className="w-full rounded-xl bg-purple-600 py-2.5 text-xs font-semibold text-white hover:bg-purple-500"
               >
-                Save Subscriber
+                Process & Import Subscribers
               </button>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* CSV Import Modal */}
-      {isImportModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <div className="flex items-center gap-2">
-                <FileSpreadsheet className="size-5 text-purple-400" />
-                <h3 className="font-bold text-white text-base">Import Contacts CSV</h3>
-              </div>
-              <button
-                onClick={() => {
-                  setIsImportModalOpen(false);
-                  setImportResults(null);
-                }}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-
-            {importResults ? (
-              <div className="mt-4 space-y-4 text-center py-4">
-                <div className="text-emerald-400 font-bold text-base">Import Completed!</div>
-                <p className="text-xs text-slate-300">
-                  Imported: <span className="font-bold text-white">{importResults.imported}</span> | Skipped / Duplicates: <span className="font-bold text-slate-400">{importResults.skipped}</span>
-                </p>
-                <button
-                  onClick={() => {
-                    setIsImportModalOpen(false);
-                    setImportResults(null);
-                  }}
-                  className="rounded-xl bg-purple-600 px-6 py-2 text-xs font-semibold text-white"
-                >
-                  Done
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={handleCsvImport} className="mt-4 space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Paste CSV Data (Format: email, firstName, timezone)
-                  </label>
-                  <textarea
-                    value={csvText}
-                    onChange={(e) => setCsvText(e.target.value)}
-                    rows={6}
-                    placeholder="alice@example.com, Alice, Europe/London&#10;bob@example.com, Bob, America/New_York"
-                    className="w-full rounded-xl border border-slate-800 bg-slate-950 p-3 font-mono text-xs text-white placeholder-slate-600 focus:border-purple-500 focus:outline-none"
-                    required
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full rounded-xl bg-purple-600 py-2.5 text-xs font-semibold text-white hover:bg-purple-500"
-                >
-                  Process & Import Subscribers
-                </button>
-              </form>
-            )}
-          </div>
-        </div>
+          )}
+        </Modal>
       )}
 
       {/* Subscription Embed Modal */}

@@ -52,6 +52,9 @@ import {
 } from '@nostr-newsletter/templates';
 import type { NewsletterItem } from '../../lib/api';
 import { LANGUAGES } from '../../lib/languages';
+import { Alert } from '../ui/Alert';
+import { Modal } from '../ui/Modal';
+import { formatDate } from '../ui/formatDate';
 
 /** Relay permissions reported by a NIP-07 extension's `getRelays()` (NIP-07 spec). */
 interface Nip07RelayPermissions {
@@ -1035,10 +1038,7 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
                             )}
                           </div>
                           <p className="text-[10px] text-slate-500 mt-0.5 font-mono">
-                            {new Date(draft.createdAt * 1000).toLocaleDateString('en-US', {
-                              month: 'short',
-                              day: 'numeric',
-                            })}
+                            {formatDate(draft.createdAt, { month: 'short', day: 'numeric' })}
                             {draft.targetLanguage !== 'en' && ` · ${draft.targetLanguage.toUpperCase()}`}
                           </p>
                         </button>
@@ -1098,22 +1098,7 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
       </div>
 
       {/* Status Alert */}
-      {statusMessage && (
-        <div
-          className={`flex items-center gap-2 rounded-xl p-3 text-xs ${
-            statusMessage.type === 'success'
-              ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-              : 'border border-rose-500/30 bg-rose-500/10 text-rose-300'
-          }`}
-        >
-          {statusMessage.type === 'success' ? (
-            <Check className="size-4 shrink-0" />
-          ) : (
-            <AlertCircle className="size-4 shrink-0" />
-          )}
-          <span>{statusMessage.text}</span>
-        </div>
-      )}
+      {statusMessage && <Alert tone={statusMessage.type}>{statusMessage.text}</Alert>}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left Column: Nostr Curation & AI Synthesizer Controls */}
@@ -1628,21 +1613,7 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
               </p>
 
               {testSendStatusMessage && (
-                <div
-                  role="alert"
-                  className={`flex items-center gap-2 rounded-xl p-2.5 text-xs ${
-                    testSendStatusMessage.type === 'success'
-                      ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                      : 'border border-rose-500/30 bg-rose-500/10 text-rose-300'
-                  }`}
-                >
-                  {testSendStatusMessage.type === 'success' ? (
-                    <Check className="size-3.5 shrink-0" />
-                  ) : (
-                    <AlertCircle className="size-3.5 shrink-0" />
-                  )}
-                  <span>{testSendStatusMessage.text}</span>
-                </div>
+                <Alert tone={testSendStatusMessage.type}>{testSendStatusMessage.text}</Alert>
               )}
             </div>
           )}
@@ -1651,42 +1622,40 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
 
       {/* Delete Draft Modal */}
       {deleteDraftTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl shadow-black space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="flex size-10 items-center justify-center rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/20 shrink-0">
-                <Trash2 className="size-5" />
-              </div>
-              <div className="space-y-1">
-                <h3 className="font-bold text-white text-base">Delete Draft</h3>
-                <p className="text-xs text-slate-400">
-                  Are you sure you want to delete <strong className="text-white">"{deleteDraftTarget.title}"</strong>?
-                  This action will permanently delete this draft.
-                </p>
-              </div>
+        <Modal
+          title="Delete Draft"
+          leading={
+            <div className="flex size-10 items-center justify-center rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/20 shrink-0">
+              <Trash2 className="size-5" />
             </div>
+          }
+          onClose={() => setDeleteDraftTarget(null)}
+        >
+          <p className="mt-4 text-xs text-slate-400">
+            Are you sure you want to delete <strong className="text-white">"{deleteDraftTarget.title}"</strong>?
+            This action will permanently delete this draft.
+          </p>
 
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setDeleteDraftTarget(null)}
-                disabled={isDeletingDraft}
-                className="rounded-xl border border-slate-800 bg-slate-950 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDeleteDraft}
-                disabled={isDeletingDraft}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500 transition-colors shadow-lg shadow-rose-600/30 disabled:opacity-50"
-              >
-                {isDeletingDraft ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
-                <span>{isDeletingDraft ? 'Deleting...' : 'Delete Draft'}</span>
-              </button>
-            </div>
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setDeleteDraftTarget(null)}
+              disabled={isDeletingDraft}
+              className="rounded-xl border border-slate-800 bg-slate-950 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmDeleteDraft}
+              disabled={isDeletingDraft}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500 transition-colors shadow-lg shadow-rose-600/30 disabled:opacity-50"
+            >
+              {isDeletingDraft ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+              <span>{isDeletingDraft ? 'Deleting...' : 'Delete Draft'}</span>
+            </button>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

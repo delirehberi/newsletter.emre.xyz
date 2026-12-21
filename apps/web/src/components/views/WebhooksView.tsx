@@ -4,7 +4,6 @@ import {
   Plus,
   Play,
   Trash2,
-  CheckCircle2,
   AlertCircle,
   X,
   Loader2,
@@ -16,6 +15,10 @@ import {
 import { DEFAULT_WEBHOOK_EVENTS, WEBHOOK_EVENT_NAMES } from '@nostr-newsletter/core';
 import { useAuth } from '../../context/AuthContext';
 import type { WebhookItem } from '../../lib/api';
+import { Alert } from '../ui/Alert';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { Modal } from '../ui/Modal';
+import { StatusBadge } from '../ui/StatusBadge';
 
 interface WebhookEventOption {
   id: string;
@@ -94,6 +97,7 @@ export function WebhooksView() {
 
   const [testingId, setTestingId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [webhookIdPendingDelete, setWebhookIdPendingDelete] = useState<string | null>(null);
   const [copiedSecretId, setCopiedSecretId] = useState<string | null>(null);
   const [newlyCreatedSecret, setNewlyCreatedSecret] = useState<{ id: string; url: string; secret: string } | null>(null);
 
@@ -170,7 +174,7 @@ export function WebhooksView() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this webhook endpoint?')) return;
+    setWebhookIdPendingDelete(null);
     try {
       const res = await client.deleteWebhook(id);
       if (!res.success) {
@@ -246,22 +250,7 @@ export function WebhooksView() {
         </button>
       </div>
 
-      {statusMessage && (
-        <div
-          className={`flex items-center gap-2 rounded-xl p-3 text-xs ${
-            statusMessage.type === 'success'
-              ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-              : 'border border-rose-500/30 bg-rose-500/10 text-rose-300'
-          }`}
-        >
-          {statusMessage.type === 'success' ? (
-            <CheckCircle2 className="size-4 shrink-0" />
-          ) : (
-            <AlertCircle className="size-4 shrink-0" />
-          )}
-          <span>{statusMessage.text}</span>
-        </div>
-      )}
+      {statusMessage && <Alert tone={statusMessage.type}>{statusMessage.text}</Alert>}
 
       {newlyCreatedSecret && (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200 space-y-2">
@@ -335,13 +324,9 @@ export function WebhooksView() {
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-white font-mono text-sm">{item.url}</span>
                     {isWebhookActive(item) ? (
-                      <span className="rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
-                        Active
-                      </span>
+                      <StatusBadge tone="success">Active</StatusBadge>
                     ) : (
-                      <span className="rounded-full bg-slate-500/10 border border-slate-500/20 px-2 py-0.5 text-[10px] font-semibold text-slate-400">
-                        Disabled
-                      </span>
+                      <StatusBadge tone="neutral">Disabled</StatusBadge>
                     )}
                   </div>
                   {item.description && (
@@ -381,7 +366,7 @@ export function WebhooksView() {
                   </button>
 
                   <button
-                    onClick={() => handleDelete(item.id)}
+                    onClick={() => setWebhookIdPendingDelete(item.id)}
                     className="rounded-xl p-1.5 text-slate-500 hover:bg-rose-500/10 hover:text-rose-400"
                     title="Delete webhook"
                   >
@@ -436,100 +421,88 @@ export function WebhooksView() {
         )}
       </div>
 
+      {webhookIdPendingDelete && (
+        <ConfirmDialog
+          title="Delete webhook"
+          message="Are you sure you want to delete this webhook endpoint?"
+          confirmLabel="Delete"
+          onConfirm={() => handleDelete(webhookIdPendingDelete)}
+          onCancel={() => setWebhookIdPendingDelete(null)}
+        />
+      )}
+
       {/* Add Webhook Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <h3 className="font-bold text-white text-base">Register Webhook Endpoint</h3>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
-              >
-                <X className="size-4" />
-              </button>
+        <Modal title="Register Webhook Endpoint" onClose={() => setIsModalOpen(false)}>
+
+          <form onSubmit={handleCreate} className="mt-4 space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                Target Endpoint URL (HTTPS) *
+              </label>
+              <input
+                type="url"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="https://api.example.com/webhooks/nostr"
+                className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                required
+              />
             </div>
 
-            <form onSubmit={handleCreate} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Target Endpoint URL (HTTPS) *
-                </label>
-                <input
-                  type="url"
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  placeholder="https://api.example.com/webhooks/nostr"
-                  className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
-                  required
-                />
-              </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                Description (Optional)
+              </label>
+              <input
+                type="text"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Zapier or Slack Integration"
+                className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+              />
+            </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Description (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Zapier or Slack Integration"
-                  className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
-                />
-              </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                Subscribed Topics
+              </label>
+              <EventCheckboxes selected={selectedEvents} onChange={setSelectedEvents} />
+            </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Subscribed Topics
-                </label>
-                <EventCheckboxes selected={selectedEvents} onChange={setSelectedEvents} />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full rounded-xl bg-purple-600 py-2.5 text-xs font-semibold text-white hover:bg-purple-500"
-              >
-                Save Endpoint
-              </button>
-            </form>
-          </div>
-        </div>
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-purple-600 py-2.5 text-xs font-semibold text-white hover:bg-purple-500"
+            >
+              Save Endpoint
+            </button>
+          </form>
+        </Modal>
       )}
 
       {/* Edit Subscribed Events Modal */}
       {editingWebhook && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <h3 className="font-bold text-white text-base">Edit Subscribed Events</h3>
-              <button
-                onClick={() => setEditingWebhook(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
-              >
-                <X className="size-4" />
-              </button>
+        <Modal title="Edit Subscribed Events" onClose={() => setEditingWebhook(null)}>
+
+          <form onSubmit={handleSaveEvents} className="mt-4 space-y-4">
+            <p className="font-mono text-[11px] text-slate-400 break-all">{editingWebhook.url}</p>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                Subscribed Topics
+              </label>
+              <EventCheckboxes selected={editEvents} onChange={setEditEvents} />
             </div>
 
-            <form onSubmit={handleSaveEvents} className="mt-4 space-y-4">
-              <p className="font-mono text-[11px] text-slate-400 break-all">{editingWebhook.url}</p>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Subscribed Topics
-                </label>
-                <EventCheckboxes selected={editEvents} onChange={setEditEvents} />
-              </div>
-
-              <button
-                type="submit"
-                disabled={editEvents.length === 0}
-                className="w-full rounded-xl bg-purple-600 py-2.5 text-xs font-semibold text-white hover:bg-purple-500 disabled:opacity-50"
-              >
-                Save Events
-              </button>
-            </form>
-          </div>
-        </div>
+            <button
+              type="submit"
+              disabled={editEvents.length === 0}
+              className="w-full rounded-xl bg-purple-600 py-2.5 text-xs font-semibold text-white hover:bg-purple-500 disabled:opacity-50"
+            >
+              Save Events
+            </button>
+          </form>
+        </Modal>
       )}
     </div>
   );

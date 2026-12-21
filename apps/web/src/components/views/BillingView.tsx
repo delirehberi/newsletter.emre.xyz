@@ -14,6 +14,10 @@ import { CUSTOM_CREDIT_PRICE_SATS } from '@nostr-newsletter/core';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from '../../context/RouterContext';
 import { TopUpModal } from '../billing/TopUpModal';
+import { Alert } from '../ui/Alert';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { PageHeader } from '../ui/PageHeader';
+import { formatDate } from '../ui/formatDate';
 import type { CreditLedgerData } from '../../lib/api';
 
 const LEDGER_PAGE_SIZE = 20;
@@ -34,6 +38,7 @@ export function BillingView() {
   const [nwcUri, setNwcUri] = useState<string>('');
   const [isConnectingNwc, setIsConnectingNwc] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [isNwcDisconnectPending, setIsNwcDisconnectPending] = useState<boolean>(false);
 
   // Starter credits (one-time, requires a verified NIP-05)
   const [starter, setStarter] = useState<{ claimed: boolean; credits: number } | null>(null);
@@ -134,7 +139,7 @@ export function BillingView() {
   };
 
   const handleDisconnectNwc = async () => {
-    if (!confirm('Disconnect NWC wallet?')) return;
+    setIsNwcDisconnectPending(false);
     try {
       const res = await client.disconnectNwc();
       if (!res.success) {
@@ -151,12 +156,10 @@ export function BillingView() {
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-white">Lightning & Billing</h1>
-          <p className="text-xs text-slate-400">
-            Prepaid credit balance, BOLT-11 invoices, and NIP-47 (NWC) automated top-ups.
-          </p>
-        </div>
+        <PageHeader
+          title="Lightning & Billing"
+          description="Prepaid credit balance, BOLT-11 invoices, and NIP-47 (NWC) automated top-ups."
+        />
 
         <button
           onClick={() => setIsTopUpOpen(true)}
@@ -167,21 +170,16 @@ export function BillingView() {
         </button>
       </div>
 
-      {statusMessage && (
-        <div
-          className={`flex items-center gap-2 rounded-xl p-3 text-xs ${
-            statusMessage.type === 'success'
-              ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-              : 'border border-rose-500/30 bg-rose-500/10 text-rose-300'
-          }`}
-        >
-          {statusMessage.type === 'success' ? (
-            <CheckCircle2 className="size-4 shrink-0" />
-          ) : (
-            <AlertCircle className="size-4 shrink-0" />
-          )}
-          <span>{statusMessage.text}</span>
-        </div>
+      {statusMessage && <Alert tone={statusMessage.type}>{statusMessage.text}</Alert>}
+
+      {isNwcDisconnectPending && (
+        <ConfirmDialog
+          title="Disconnect NWC wallet"
+          message="Disconnect NWC wallet?"
+          confirmLabel="Disconnect"
+          onConfirm={handleDisconnectNwc}
+          onCancel={() => setIsNwcDisconnectPending(false)}
+        />
       )}
 
       {starter && !starter.claimed && (
@@ -277,7 +275,7 @@ export function BillingView() {
               </code>
             </div>
             <button
-              onClick={handleDisconnectNwc}
+              onClick={() => setIsNwcDisconnectPending(true)}
               className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-rose-400 hover:bg-rose-950/30"
             >
               Disconnect Wallet
@@ -375,7 +373,7 @@ export function BillingView() {
                     </td>
                     <td className="px-4 py-3 text-slate-400">{tx.balanceAfter}</td>
                     <td className="px-4 py-3 text-right text-slate-500">
-                      {new Date(tx.createdAt * 1000).toLocaleDateString()}
+                      {formatDate(tx.createdAt)}
                     </td>
                   </tr>
                 ))
