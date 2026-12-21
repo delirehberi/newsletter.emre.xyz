@@ -25,12 +25,20 @@ describe('resolveTrappedTabIndex', () => {
     expect(resolveTrappedTabIndex(-1, 3, true)).toBe(2);
   });
 
-  it('does nothing when the dialog has no focusable elements', () => {
-    expect(resolveTrappedTabIndex(-1, 0, false)).toBeNull();
+  it('keeps focus on the panel when pending work disables every control', () => {
+    expect(resolveTrappedTabIndex(-1, 0, false)).toBe(-1);
+    expect(resolveTrappedTabIndex(-1, 0, true)).toBe(-1);
   });
 });
 
 describe('Modal', () => {
+  it('disables the header close button during pending deletion', () => {
+    const markup = renderToStaticMarkup(
+      createElement(Modal, { title: 'Deleting draft', onClose: () => {}, closeDisabled: true, children: 'body' })
+    );
+    expect(markup).toContain('disabled=""');
+  });
+
   it('renders an accessible dialog labelled by its title', () => {
     const markup = renderToStaticMarkup(
       createElement(Modal, { title: 'Add New Subscriber', onClose: () => {}, children: 'body' })

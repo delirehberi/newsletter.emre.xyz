@@ -492,6 +492,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
             </div>
           }
           onClose={() => setDeleteTarget(null)}
+          closeDisabled={isDeleting}
         >
           <p className="mt-4 text-xs text-slate-400">
             Are you sure you want to delete <strong className="text-white">"{deleteTarget.title}"</strong>?

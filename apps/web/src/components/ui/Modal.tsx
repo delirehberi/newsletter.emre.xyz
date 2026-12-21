@@ -19,10 +19,11 @@ const DEFAULT_SIZE_CLASS = 'max-w-md';
 
 /**
  * Returns the index to focus when Tab should wrap inside the dialog, or null when the browser's
- * default Tab movement is already inside the dialog. `currentIndex` is -1 when focus is outside.
+ * default Tab movement is already inside the dialog. -1 targets the panel when no controls are
+ * enabled. `currentIndex` is -1 when focus is outside.
  */
 export function resolveTrappedTabIndex(currentIndex: number, focusableCount: number, shiftKey: boolean): number | null {
-  if (focusableCount === 0) return null;
+  if (focusableCount === 0) return -1;
   if (currentIndex < 0) return shiftKey ? focusableCount - 1 : 0;
   if (shiftKey && currentIndex === 0) return focusableCount - 1;
   if (!shiftKey && currentIndex === focusableCount - 1) return 0;
@@ -40,6 +41,7 @@ interface ModalProps {
   leading?: ReactNode;
   actions?: ReactNode;
   onClose: () => void;
+  closeDisabled?: boolean;
   sizeClass?: string;
   children: ReactNode;
 }
@@ -50,6 +52,7 @@ export function Modal({
   leading,
   actions,
   onClose,
+  closeDisabled = false,
   sizeClass = DEFAULT_SIZE_CLASS,
   children,
 }: ModalProps) {
@@ -76,7 +79,7 @@ export function Modal({
   const handlePanelKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === ESCAPE_KEY) {
       event.stopPropagation();
-      onClose();
+      if (!closeDisabled) onClose();
       return;
     }
     if (event.key !== TAB_KEY) return;
@@ -87,7 +90,11 @@ export function Modal({
     if (nextIndex === null) return;
 
     event.preventDefault();
-    focusables[nextIndex]?.focus();
+    if (nextIndex < 0) {
+      panelRef.current?.focus();
+    } else {
+      focusables[nextIndex]?.focus();
+    }
   };
 
   return (
@@ -116,6 +123,7 @@ export function Modal({
             <button
               type="button"
               onClick={onClose}
+              disabled={closeDisabled}
               aria-label={CLOSE_LABEL}
               className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
             >

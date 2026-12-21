@@ -1630,6 +1630,7 @@ export function StudioView({ initialNewsletterId }: StudioViewProps = {}) {
             </div>
           }
           onClose={() => setDeleteDraftTarget(null)}
+          closeDisabled={isDeletingDraft}
         >
           <p className="mt-4 text-xs text-slate-400">
             Are you sure you want to delete <strong className="text-white">"{deleteDraftTarget.title}"</strong>?
