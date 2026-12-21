@@ -51,6 +51,7 @@ import {
   type NewsletterContent,
 } from '@nostr-newsletter/templates';
 import type { NewsletterItem } from '../../lib/api';
+import { LANGUAGES } from '../../lib/languages';
 
 /** Relay permissions reported by a NIP-07 extension's `getRelays()` (NIP-07 spec). */
 interface Nip07RelayPermissions {
@@ -315,17 +316,6 @@ const SAMPLE_NEWSLETTER_CONTENT: NewsletterContent = {
   closingThought:
     'The future of the web belongs to open protocols where creators own their identity, data, and direct relationship with their audience. See you in the next edition!',
 };
-
-export const LANGUAGES = [
-  { code: 'en', name: 'English (US)' },
-  { code: 'tr', name: 'Turkish (Türkçe)' },
-  { code: 'es', name: 'Spanish (Español)' },
-  { code: 'de', name: 'German (Deutsch)' },
-  { code: 'fr', name: 'French (Français)' },
-  { code: 'pt', name: 'Portuguese (Português)' },
-  { code: 'ja', name: 'Japanese (日本語)' },
-  { code: 'zh', name: 'Chinese (中文)' },
-];
 
 interface StudioViewProps {
   initialNewsletterId?: string | null;

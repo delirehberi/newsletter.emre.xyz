@@ -43,6 +43,7 @@ import { CampaignsView } from './components/views/CampaignsView';
 import { WebhooksView } from './components/views/WebhooksView';
 import { BillingView } from './components/views/BillingView';
 import { SettingsView } from './components/views/SettingsView';
+import { LANGUAGES } from './lib/languages';
 
 const SYNTHESIS_CREDIT_COST = calculateAiGenerationCost(DEFAULT_FREE_MODEL);
 const LANDING_MODEL_FREE_LABEL = GEMINI_MODELS[DEFAULT_FREE_MODEL].name;
@@ -515,7 +516,7 @@ function AppContent() {
                 Gemini 3 Curation
               </h3>
               <p className="text-xs leading-relaxed text-[var(--color-ink-2)]">
-                Uses Google Gemini models to synthesize high-signal digests. Customize your publication voice, generate structured key takeaways, and translate into EN, ES, DE, FR, JA, PT, TR, and ZH.
+                Uses Google Gemini models to synthesize high-signal digests. Customize your publication voice, generate structured key takeaways, and translate into {LANGUAGES.map((language) => language.code.toUpperCase()).join(', ')}.
               </p>
               <div className="pt-2 flex items-center gap-2 text-[11px] font-mono text-[var(--color-accent)] font-medium">
                 <span>{LANDING_MODEL_FREE_LABEL} / {LANDING_MODEL_PREMIUM_LABEL}</span>
@@ -712,7 +713,7 @@ function AppContent() {
                   </div>
                   <div className="p-3 rounded-lg bg-[var(--color-paper-2)] border border-[var(--color-rule)]">
                     <div className="text-xs font-bold text-[var(--color-ink)]">Gemini 3 Curation</div>
-                    <div className="text-[11px] text-[var(--color-ink-2)] mt-0.5">Custom prompt tone instructions, takeaways, and 6-language translation.</div>
+                    <div className="text-[11px] text-[var(--color-ink-2)] mt-0.5">Custom prompt tone instructions, takeaways, and {LANGUAGES.length}-language translation.</div>
                   </div>
                   <div className="p-3 rounded-lg bg-[var(--color-paper-2)] border border-[var(--color-rule)]">
                     <div className="text-xs font-bold text-[var(--color-ink)]">Inlined CSS Engine</div>

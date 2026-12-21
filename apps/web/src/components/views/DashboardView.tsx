@@ -10,7 +10,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import type { DashboardTab } from '../layout/AppShell';
 import type { NewsletterItem, CampaignItem, NostrNewsletterClient } from '../../lib/api';
-import { LANGUAGES } from './StudioView';
+import { LANGUAGES } from '../../lib/languages';
 
 interface DashboardViewProps {
   onNavigate: (tab: DashboardTab, newsletterId?: string) => void;
@@ -94,8 +94,11 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-            Welcome back, {profile?.displayName || profile?.name || profile?.nip05 || 'Creator'} 👋
+            Dashboard
           </h1>
+          <p className="mt-1 text-sm text-slate-400">
+            Welcome back, {profile?.displayName || profile?.name || profile?.nip05 || 'Creator'} 👋
+          </p>
           <p className="mt-1 text-sm text-slate-400">
             Synthesize Nostr activity into curated email newsletters and dispatch globally on local subscriber time.
           </p>
