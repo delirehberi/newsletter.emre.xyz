@@ -14,7 +14,7 @@ function StatCell({ value, label, active, valueClassName = 'font-bold text-white
   return (
     <div className={active ? '' : 'opacity-35'}>
       <div className={valueClassName}>{value}</div>
-      <div className="text-slate-500 text-[10px]">{label}</div>
+      <div className="text-fg-subtle text-[10px]">{label}</div>
     </div>
   );
 }
@@ -31,7 +31,7 @@ export function ActivityStatsGrid({ stats, selectedContentTypes }: ActivityStats
 
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-slate-800 bg-slate-950 p-2 text-center text-[11px]">
+      <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-line bg-app p-2 text-center text-[11px]">
         <StatCell value={stats.totalNotes} label="Notes" active={isSelected('notes')} />
         <StatCell value={stats.totalArticles} label="Articles" active={isSelected('articles')} />
         <StatCell value={stats.totalHighlights ?? 0} label="Quotes" active={isSelected('highlights')} />

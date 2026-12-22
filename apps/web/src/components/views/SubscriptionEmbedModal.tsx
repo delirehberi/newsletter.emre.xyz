@@ -283,7 +283,7 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
           className={`flex items-start gap-2.5 rounded-xl p-3 text-xs leading-relaxed ${
             providerReadiness.blocked
               ? 'border border-amber-500/30 bg-amber-500/10 text-amber-200'
-              : 'border border-slate-800 bg-slate-950/70 text-slate-300'
+              : 'border border-line bg-app/70 text-fg-body'
           }`}
         >
           <AlertCircle
@@ -305,7 +305,7 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
               <Globe className="w-4 h-4 text-indigo-400" />
               Authorized Website Domains
             </div>
-            <p className="text-[11px] text-slate-400 leading-relaxed">
+            <p className="text-[11px] text-fg-muted leading-relaxed">
               What website will you embed this form on? Only authorized domains can submit subscriptions to your list.
             </p>
             <div className="space-y-2">
@@ -314,7 +314,7 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
                 value={allowedOriginsInput}
                 onChange={(e) => setAllowedOriginsInput(e.target.value)}
                 placeholder="e.g. https://delirehberi.com, https://workouse.com"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-indigo-500 transition-colors font-mono"
+                className="w-full px-3 py-2 bg-app border border-line rounded-lg text-xs text-fg-soft focus:outline-none focus:border-indigo-500 transition-colors font-mono"
               />
               <button
                 type="button"
@@ -354,8 +354,8 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
 
           {/* Theme Selector */}
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5 flex items-center gap-1.5">
-              <Palette className="w-3.5 h-3.5 text-slate-400" /> Form Theme
+            <label className="block text-xs font-medium text-fg-body mb-1.5 flex items-center gap-1.5">
+              <Palette className="w-3.5 h-3.5 text-fg-muted" /> Form Theme
             </label>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -363,8 +363,8 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
                 onClick={() => setTheme('dark')}
                 className={`px-3 py-2 text-xs font-medium rounded-lg border transition-all flex items-center justify-center gap-2 ${
                   theme === 'dark'
-                    ? 'bg-slate-800 border-indigo-500 text-indigo-300 shadow-sm'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-300'
+                    ? 'bg-raised border-indigo-500 text-indigo-300 shadow-sm'
+                    : 'bg-app border-line text-fg-muted hover:text-fg-body'
                 }`}
               >
                 <span className="w-2 h-2 rounded-full bg-indigo-400"></span> Dark Mode
@@ -374,8 +374,8 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
                 onClick={() => setTheme('light')}
                 className={`px-3 py-2 text-xs font-medium rounded-lg border transition-all flex items-center justify-center gap-2 ${
                   theme === 'light'
-                    ? 'bg-slate-800 border-indigo-500 text-indigo-300 shadow-sm'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-300'
+                    ? 'bg-raised border-indigo-500 text-indigo-300 shadow-sm'
+                    : 'bg-app border-line text-fg-muted hover:text-fg-body'
                 }`}
               >
                 <span className="w-2 h-2 rounded-full bg-amber-300"></span> Light Mode
@@ -386,50 +386,50 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
           {/* Form Labels & Text */}
           <div className="space-y-3 pt-1">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-fg-body mb-1">
                 Heading Title
               </label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-indigo-500 transition-colors"
+                className="w-full px-3 py-2 bg-app border border-line rounded-lg text-xs text-fg-soft focus:outline-none focus:border-indigo-500 transition-colors"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-fg-body mb-1">
                 Description / Subtitle
               </label>
               <textarea
                 rows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-indigo-500 transition-colors resize-none"
+                className="w-full px-3 py-2 bg-app border border-line rounded-lg text-xs text-fg-soft focus:outline-none focus:border-indigo-500 transition-colors resize-none"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-fg-body mb-1">
                   Button Label
                 </label>
                 <input
                   type="text"
                   value={buttonText}
                   onChange={(e) => setButtonText(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 bg-app border border-line rounded-lg text-xs text-fg-soft focus:outline-none focus:border-indigo-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-fg-body mb-1">
                   Placeholder
                 </label>
                 <input
                   type="text"
                   value={placeholder}
                   onChange={(e) => setPlaceholder(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 bg-app border border-line rounded-lg text-xs text-fg-soft focus:outline-none focus:border-indigo-500"
                 />
               </div>
             </div>
@@ -440,28 +440,28 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
         <div className="lg:col-span-7 flex flex-col space-y-4">
           {/* Live Interactive Preview */}
           <div>
-            <div className="flex items-center justify-between pb-1 mb-2 border-b border-slate-800">
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+            <div className="flex items-center justify-between pb-1 mb-2 border-b border-line">
+              <span className="text-xs font-semibold text-fg-muted uppercase tracking-wider flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-amber-400" /> Live Interactive Preview
               </span>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-[11px] text-fg-subtle">
                 {theme === 'dark' ? 'Dark Theme' : 'Light Theme'}
               </span>
             </div>
 
-            <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/80 flex items-center justify-center min-h-[160px]">
+            <div className="p-4 rounded-xl border border-line bg-app/80 flex items-center justify-center min-h-[160px]">
               <div
                 className={`w-full max-w-md p-5 rounded-xl border shadow-lg transition-colors ${
                   theme === 'dark'
-                    ? 'bg-slate-900 border-slate-800 text-slate-100'
-                    : 'bg-white border-slate-200 text-slate-900'
+                    ? 'bg-surface border-line text-fg'
+                    : 'bg-preview border-preview-line-soft text-preview-fg'
                 }`}
               >
                 {title && <div className="font-bold text-base mb-1">{title}</div>}
                 {description && (
                   <p
                     className={`text-xs mb-4 leading-relaxed ${
-                      theme === 'dark' ? 'text-slate-400' : 'text-slate-600'
+                      theme === 'dark' ? 'text-fg-muted' : 'text-preview-fg-muted'
                     }`}
                   >
                     {description}
@@ -474,8 +474,8 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
                     placeholder={placeholder}
                     className={`flex-1 px-3 py-2 text-xs rounded-lg border ${
                       theme === 'dark'
-                        ? 'bg-slate-950 border-slate-700 text-slate-200'
-                        : 'bg-slate-50 border-slate-300 text-slate-800'
+                        ? 'bg-app border-line-strong text-fg-soft'
+                        : 'bg-preview-subtle border-preview-line text-preview-fg-soft'
                     }`}
                   />
                   <button
@@ -492,7 +492,7 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
 
           {/* Code Snippets Box */}
           <div className="flex-1 flex flex-col">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-1">
+            <div className="flex items-center justify-between border-b border-line pb-1">
               {/* Tabs */}
               <div className="flex items-center gap-1">
                 <button
@@ -500,7 +500,7 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
                   className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
                     activeTab === 'web-component'
                       ? 'bg-indigo-600/20 text-indigo-400 border border-indigo-500/30'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                      : 'text-fg-muted hover:text-fg-soft hover:bg-raised/60'
                   }`}
                 >
                   <Code2 className="w-3.5 h-3.5" /> Web Component
@@ -510,7 +510,7 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
                   className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
                     activeTab === 'html-form'
                       ? 'bg-indigo-600/20 text-indigo-400 border border-indigo-500/30'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                      : 'text-fg-muted hover:text-fg-soft hover:bg-raised/60'
                   }`}
                 >
                   <FileCode className="w-3.5 h-3.5" /> HTML Form
@@ -520,7 +520,7 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
                   className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
                     activeTab === 'rest-api'
                       ? 'bg-indigo-600/20 text-indigo-400 border border-indigo-500/30'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                      : 'text-fg-muted hover:text-fg-soft hover:bg-raised/60'
                   }`}
                 >
                   <Terminal className="w-3.5 h-3.5" /> REST API / cURL
@@ -550,7 +550,7 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
             </div>
 
             {/* Code Pre Box */}
-            <div className="mt-2 flex-1 relative bg-slate-950 border border-slate-800 rounded-xl p-3.5 font-mono text-xs text-slate-300 overflow-x-auto select-all">
+            <div className="mt-2 flex-1 relative bg-app border border-line rounded-xl p-3.5 font-mono text-xs text-fg-body overflow-x-auto select-all">
               <pre className="whitespace-pre">{activeSnippet}</pre>
             </div>
           </div>
@@ -558,14 +558,14 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
       </div>
 
       {/* Footer */}
-      <div className="px-6 py-4 border-t border-slate-800 flex items-center justify-between bg-slate-900/60 text-xs text-slate-400">
+      <div className="px-6 py-4 border-t border-line flex items-center justify-between bg-surface/60 text-xs text-fg-muted">
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
           <span>Origin checking & double opt-in protection active.</span>
         </div>
         <button
           onClick={onClose}
-          className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg font-medium transition-colors"
+          className="px-4 py-2 bg-raised hover:bg-surface-strong text-fg-soft rounded-lg font-medium transition-colors"
         >
           Close
         </button>

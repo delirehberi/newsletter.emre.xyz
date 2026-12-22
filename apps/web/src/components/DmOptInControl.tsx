@@ -42,7 +42,7 @@ export function DmOptInControl({ contact, onChanged }: { contact: ContactItem; o
       <button
         type="button"
         onClick={() => setIsEditing(true)}
-        className={`mt-1 inline-flex items-center gap-1 text-[11px] ${optedIn ? 'text-purple-400' : 'text-slate-500 hover:text-slate-300'}`}
+        className={`mt-1 inline-flex items-center gap-1 text-[11px] ${optedIn ? 'text-brand-text' : 'text-fg-subtle hover:text-fg-body'}`}
       >
         {optedIn ? <Check className="size-3" /> : <MessageSquareLock className="size-3" />}
         <span>{contact.nostrPubkey ? (optedIn ? 'Nostr DM on' : 'Nostr DM off') : 'Link Nostr pubkey'}</span>
@@ -57,14 +57,14 @@ export function DmOptInControl({ contact, onChanged }: { contact: ContactItem; o
         onChange={(event) => setIdentity(event.target.value)}
         placeholder={contact.nostrPubkey ? 'Replace npub (optional)' : 'npub1… or hex pubkey'}
         aria-label="Subscriber Nostr pubkey"
-        className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-[11px] text-white"
+        className="w-full rounded-lg border border-line bg-app px-2 py-1 text-[11px] text-white"
       />
       <div className="flex gap-2 text-[11px]">
-        <button type="button" disabled={isSaving} onClick={() => save(true)} className="text-purple-400 hover:text-purple-300 disabled:opacity-50">
+        <button type="button" disabled={isSaving} onClick={() => save(true)} className="text-brand-text hover:text-brand-soft disabled:opacity-50">
           Opt in
         </button>
         {!optedIn && identity.trim() && (
-          <button type="button" disabled={isSaving} onClick={() => save(false)} className="text-slate-300 hover:text-white disabled:opacity-50">
+          <button type="button" disabled={isSaving} onClick={() => save(false)} className="text-fg-body hover:text-white disabled:opacity-50">
             Save pubkey
           </button>
         )}
@@ -73,7 +73,7 @@ export function DmOptInControl({ contact, onChanged }: { contact: ContactItem; o
             Opt out
           </button>
         )}
-        <button type="button" onClick={() => setIsEditing(false)} className="text-slate-500 hover:text-slate-300">
+        <button type="button" onClick={() => setIsEditing(false)} className="text-fg-subtle hover:text-fg-body">
           Cancel
         </button>
       </div>

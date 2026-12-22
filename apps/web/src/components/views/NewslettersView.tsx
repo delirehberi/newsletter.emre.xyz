@@ -222,11 +222,11 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold text-white">Newsletters</h1>
-            <span className="rounded-full bg-purple-500/20 px-2.5 py-0.5 text-xs font-semibold text-purple-300 border border-purple-500/30">
+            <span className="rounded-full bg-brand/20 px-2.5 py-0.5 text-xs font-semibold text-brand-soft border border-brand/30">
               {totalCount} total
             </span>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-fg-muted mt-1">
             Browse all AI-synthesized newsletter editions, manage drafts, inspect previews, and launch campaigns.
           </p>
         </div>
@@ -234,7 +234,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
         <div className="flex items-center gap-3">
           <button
             onClick={() => onNavigate('studio')}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-purple-600/30 transition-all hover:opacity-95 active:translate-y-px"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-brand-strong to-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-brand-strong/30 transition-all hover:opacity-95 active:translate-y-px"
           >
             <Sparkles className="size-4" />
             <span>New AI Newsletter</span>
@@ -250,7 +250,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
       )}
 
       {/* Filters & Search Toolbar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface/60 p-4 sm:flex-row sm:items-center sm:justify-between">
         {/* Filter Pills */}
         <div className="flex flex-wrap items-center gap-1.5">
           {[
@@ -267,16 +267,16 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
               }}
               className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all ${
                 statusFilter === tab.id
-                  ? 'border border-purple-500 bg-purple-500/20 text-purple-300'
-                  : 'border border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                  ? 'border border-brand bg-brand/20 text-brand-soft'
+                  : 'border border-line bg-app text-fg-muted hover:border-line-strong hover:text-fg-soft'
               }`}
             >
               <span>{tab.label}</span>
               <span
                 className={`rounded-full px-1.5 py-0.2 text-[10px] ${
                   statusFilter === tab.id
-                    ? 'bg-purple-500/40 text-purple-200'
-                    : 'bg-slate-800 text-slate-400'
+                    ? 'bg-brand/40 text-brand-faint'
+                    : 'bg-raised text-fg-muted'
                 }`}
               >
                 {tab.count}
@@ -287,18 +287,18 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
 
         {/* Search Input */}
         <div className="relative min-w-[240px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-slate-500" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-fg-subtle" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by title or topic..."
-            className="w-full rounded-xl border border-slate-800 bg-slate-950 pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
+            className="w-full rounded-xl border border-line bg-app pl-9 pr-3 py-1.5 text-xs text-white placeholder-fg-subtle focus:border-brand focus:outline-none"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-fg-subtle hover:text-white"
             >
               <X className="size-3.5" />
             </button>
@@ -308,20 +308,20 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
 
       {/* Newsletters List / Cards */}
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center py-20 rounded-2xl border border-slate-800 bg-slate-900/40 text-slate-400 space-y-3">
-          <Loader2 className="size-6 animate-spin text-purple-400" />
+        <div className="flex flex-col items-center justify-center py-20 rounded-2xl border border-line bg-surface/40 text-fg-muted space-y-3">
+          <Loader2 className="size-6 animate-spin text-brand-text" />
           <p className="text-xs">Loading newsletter editions...</p>
         </div>
       ) : newsletters.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 rounded-2xl border border-slate-800 bg-slate-900/40 text-center p-6 space-y-4">
-          <div className="flex size-14 items-center justify-center rounded-2xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
+        <div className="flex flex-col items-center justify-center py-20 rounded-2xl border border-line bg-surface/40 text-center p-6 space-y-4">
+          <div className="flex size-14 items-center justify-center rounded-2xl bg-brand/10 text-brand-text border border-brand/20">
             <Newspaper className="size-7" />
           </div>
           <div className="max-w-md space-y-1">
             <h3 className="font-bold text-white text-base">
               {searchQuery ? 'No matching newsletters found' : 'No newsletters created yet'}
             </h3>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-fg-muted">
               {searchQuery
                 ? `No editions matched "${searchQuery}". Try clearing search filters.`
                 : 'Synthesize Nostr notes and NIP-23 longform articles into AI curated email publications.'}
@@ -329,7 +329,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
           </div>
           <button
             onClick={() => onNavigate('studio')}
-            className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-500 transition-colors"
+            className="inline-flex items-center gap-2 rounded-xl bg-brand-strong px-4 py-2 text-xs font-semibold text-white hover:bg-brand transition-colors"
           >
             <Sparkles className="size-3.5" />
             <span>Launch Studio &amp; Synthesize</span>
@@ -340,7 +340,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
           {newsletters.map((item) => (
             <div
               key={item.id}
-              className="group rounded-2xl border border-slate-800 bg-slate-900/60 p-4 transition-all hover:border-slate-700 hover:bg-slate-900/90 shadow-sm"
+              className="group rounded-2xl border border-line bg-surface/60 p-4 transition-all hover:border-line-strong hover:bg-surface/90 shadow-sm"
             >
               <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                 {/* Left metadata info */}
@@ -354,24 +354,24 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
                           ? 'border-amber-500/30 bg-amber-500/10 text-amber-400'
                           : item.status === 'synthesizing'
                           ? 'border-sky-500/30 bg-sky-500/10 text-sky-400'
-                          : 'border-slate-700 bg-slate-800 text-slate-400'
+                          : 'border-line-strong bg-raised text-fg-muted'
                       }`}
                     >
                       {item.status.toUpperCase()}
                     </span>
 
-                    <span className="rounded-md bg-purple-500/10 px-2 py-0.5 text-[10px] font-mono font-semibold text-purple-300 border border-purple-500/20">
+                    <span className="rounded-md bg-brand/10 px-2 py-0.5 text-[10px] font-mono font-semibold text-brand-soft border border-brand/20">
                       Edition #{item.editionNumber}
                     </span>
 
                     {item.modelTier && (
-                      <span className="flex items-center gap-1 rounded-md bg-slate-800/80 px-2 py-0.5 text-[10px] font-mono text-slate-300 border border-slate-700">
-                        <Cpu className="size-3 text-purple-400" />
+                      <span className="flex items-center gap-1 rounded-md bg-raised/80 px-2 py-0.5 text-[10px] font-mono text-fg-body border border-line-strong">
+                        <Cpu className="size-3 text-brand-text" />
                         <span>{item.modelTier}</span>
                       </span>
                     )}
 
-                    <span className="flex items-center gap-1 rounded-md bg-slate-800/80 px-2 py-0.5 text-[10px] font-mono text-slate-300 border border-slate-700">
+                    <span className="flex items-center gap-1 rounded-md bg-raised/80 px-2 py-0.5 text-[10px] font-mono text-fg-body border border-line-strong">
                       <Globe className="size-3 text-sky-400" />
                       <span>{item.targetLanguage.toUpperCase()}</span>
                     </span>
@@ -379,20 +379,20 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
 
                   {/* Title & Subtitle */}
                   <div>
-                    <h3 className="text-base font-bold text-white group-hover:text-purple-300 transition-colors">
+                    <h3 className="text-base font-bold text-white group-hover:text-brand-soft transition-colors">
                       {item.title}
                     </h3>
                     {item.subtitle && (
-                      <p className="text-xs text-slate-400 mt-0.5 line-clamp-1">
+                      <p className="text-xs text-fg-muted mt-0.5 line-clamp-1">
                         {item.subtitle}
                       </p>
                     )}
                   </div>
 
                   {/* Date & Extracted Count Info */}
-                  <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-500 font-mono">
+                  <div className="flex flex-wrap items-center gap-4 text-[11px] text-fg-subtle font-mono">
                     <span className="flex items-center gap-1">
-                      <Calendar className="size-3 text-slate-400" />
+                      <Calendar className="size-3 text-fg-muted" />
                       <span>
                         {formatDate(item.createdAt)}
                       </span>
@@ -400,7 +400,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
 
                     {item.extractedItemsCount !== undefined && item.extractedItemsCount !== null && (
                       <span className="flex items-center gap-1">
-                        <Layers className="size-3 text-slate-400" />
+                        <Layers className="size-3 text-fg-muted" />
                         <span>{item.extractedItemsCount} Nostr items synthesized</span>
                       </span>
                     )}
@@ -408,21 +408,21 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
                 </div>
 
                 {/* Right action buttons */}
-                <div className="flex items-center gap-2 shrink-0 border-t border-slate-800 pt-3 md:border-t-0 md:pt-0">
+                <div className="flex items-center gap-2 shrink-0 border-t border-line pt-3 md:border-t-0 md:pt-0">
                   {/* Preview Button */}
                   <button
                     onClick={() => handleOpenPreview(item)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-slate-700 hover:text-white transition-colors"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-app px-3 py-2 text-xs font-semibold text-fg-body hover:border-line-strong hover:text-white transition-colors"
                     title="Quick Preview"
                   >
-                    <Eye className="size-3.5 text-slate-400" />
+                    <Eye className="size-3.5 text-fg-muted" />
                     <span>Preview</span>
                   </button>
 
                   {/* Edit in Studio */}
                   <button
                     onClick={() => onNavigate('studio', item.id)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/30 bg-purple-500/10 px-3 py-2 text-xs font-semibold text-purple-300 hover:bg-purple-500/20 transition-colors"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-brand/30 bg-brand/10 px-3 py-2 text-xs font-semibold text-brand-soft hover:bg-brand/20 transition-colors"
                     title="Open in Newsletter Studio"
                   >
                     <Edit3 className="size-3.5" />
@@ -442,7 +442,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
                   {/* Delete Draft Button */}
                   <button
                     onClick={() => setDeleteTarget(item)}
-                    className="inline-flex items-center justify-center size-8 rounded-xl border border-slate-800 bg-slate-950 text-slate-400 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300 transition-colors"
+                    className="inline-flex items-center justify-center size-8 rounded-xl border border-line bg-app text-fg-muted hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300 transition-colors"
                     title="Delete Draft"
                   >
                     <Trash2 className="size-3.5" />
@@ -454,7 +454,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
 
           {/* Pagination Bar */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-between rounded-2xl border border-slate-800 bg-slate-900/60 px-4 py-3 text-xs text-slate-400">
+            <div className="flex items-center justify-between rounded-2xl border border-line bg-surface/60 px-4 py-3 text-xs text-fg-muted">
               <div>
                 Showing page <strong className="text-white">{currentPage}</strong> of{' '}
                 <strong className="text-white">{totalPages}</strong> ({totalCount} items)
@@ -463,7 +463,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
                 <button
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                   disabled={currentPage === 1}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-slate-300 hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-slate-950"
+                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-app px-2.5 py-1 text-fg-body hover:bg-raised disabled:opacity-40 disabled:hover:bg-app"
                 >
                   <ChevronLeft className="size-3.5" />
                   <span>Previous</span>
@@ -471,7 +471,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
                 <button
                   onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                   disabled={currentPage === totalPages}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-slate-300 hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-slate-950"
+                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-app px-2.5 py-1 text-fg-body hover:bg-raised disabled:opacity-40 disabled:hover:bg-app"
                 >
                   <span>Next</span>
                   <ChevronRight className="size-3.5" />
@@ -494,12 +494,12 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
           onClose={() => setDeleteTarget(null)}
           closeDisabled={isDeleting}
         >
-          <p className="mt-4 text-xs text-slate-400">
+          <p className="mt-4 text-xs text-fg-muted">
             Are you sure you want to delete <strong className="text-white">"{deleteTarget.title}"</strong>?
             This action cannot be undone and will permanently remove this edition.
           </p>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs space-y-1 text-slate-400">
+          <div className="rounded-xl border border-line bg-app p-3 text-xs space-y-1 text-fg-muted">
             <div className="flex justify-between">
               <span>Edition:</span>
               <span className="text-white font-mono">#{deleteTarget.editionNumber}</span>
@@ -521,7 +521,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
               type="button"
               onClick={() => setDeleteTarget(null)}
               disabled={isDeleting}
-              className="rounded-xl border border-slate-800 bg-slate-950 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 transition-colors"
+              className="rounded-xl border border-line bg-app px-4 py-2 text-xs font-semibold text-fg-body hover:bg-raised transition-colors"
             >
               Cancel
             </button>
@@ -544,7 +544,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
           title={previewTarget.title}
           description={`Edition #${previewTarget.editionNumber} • ${previewTarget.targetLanguage.toUpperCase()} • ${previewTarget.modelTier || 'Gemini'}`}
           leading={
-            <div className="flex size-9 items-center justify-center rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
+            <div className="flex size-9 items-center justify-center rounded-xl bg-brand/10 text-brand-text border border-brand/20">
               <Newspaper className="size-4.5" />
             </div>
           }
@@ -554,11 +554,11 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
           {/* Controls */}
           <div className="flex items-center gap-3">
             {/* Tabs */}
-            <div className="flex items-center gap-1 rounded-xl bg-slate-900 p-1 border border-slate-800 text-xs">
+            <div className="flex items-center gap-1 rounded-xl bg-surface p-1 border border-line text-xs">
               <button
                 onClick={() => setPreviewTab('preview')}
                 className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold transition-all ${
-                  previewTab === 'preview' ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-white'
+                  previewTab === 'preview' ? 'bg-brand-strong text-white' : 'text-fg-muted hover:text-white'
                 }`}
               >
                 <Eye className="size-3.5" />
@@ -567,7 +567,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
               <button
                 onClick={() => setPreviewTab('html')}
                 className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold transition-all ${
-                  previewTab === 'html' ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-white'
+                  previewTab === 'html' ? 'bg-brand-strong text-white' : 'text-fg-muted hover:text-white'
                 }`}
               >
                 <Code className="size-3.5" />
@@ -576,7 +576,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
               <button
                 onClick={() => setPreviewTab('text')}
                 className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold transition-all ${
-                  previewTab === 'text' ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-white'
+                  previewTab === 'text' ? 'bg-brand-strong text-white' : 'text-fg-muted hover:text-white'
                 }`}
               >
                 <FileText className="size-3.5" />
@@ -586,11 +586,11 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
 
             {/* Device Switcher */}
             {previewTab === 'preview' && (
-              <div className="flex items-center gap-1 rounded-xl bg-slate-900 p-1 border border-slate-800">
+              <div className="flex items-center gap-1 rounded-xl bg-surface p-1 border border-line">
                 <button
                   onClick={() => setPreviewDevice('desktop')}
                   className={`p-1.5 rounded-lg ${
-                    previewDevice === 'desktop' ? 'bg-slate-800 text-white' : 'text-slate-400'
+                    previewDevice === 'desktop' ? 'bg-raised text-white' : 'text-fg-muted'
                   }`}
                   title="Desktop"
                 >
@@ -599,7 +599,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
                 <button
                   onClick={() => setPreviewDevice('mobile')}
                   className={`p-1.5 rounded-lg ${
-                    previewDevice === 'mobile' ? 'bg-slate-800 text-white' : 'text-slate-400'
+                    previewDevice === 'mobile' ? 'bg-raised text-white' : 'text-fg-muted'
                   }`}
                   title="Mobile"
                 >
@@ -611,7 +611,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
           </div>
 
           {/* Modal Body */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-950/40 flex items-center justify-center">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-app/40 flex items-center justify-center">
             {previewTab === 'preview' ? (
               <div
                 className={`bg-white rounded-xl shadow-2xl overflow-hidden transition-all duration-300 ${
@@ -629,18 +629,18 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
               <textarea
                 readOnly
                 value={previewHtml}
-                className="w-full h-full min-h-[500px] rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-slate-200 focus:outline-none"
+                className="w-full h-full min-h-[500px] rounded-xl border border-line bg-app p-4 font-mono text-xs text-fg-soft focus:outline-none"
               />
             ) : (
-              <pre className="w-full h-full min-h-[500px] overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-slate-300 whitespace-pre-wrap">
+              <pre className="w-full h-full min-h-[500px] overflow-auto rounded-xl border border-line bg-app p-4 font-mono text-xs text-fg-body whitespace-pre-wrap">
                 {previewText}
               </pre>
             )}
           </div>
 
           {/* Modal Footer */}
-          <div className="flex items-center justify-between border-t border-slate-800 px-6 py-3 bg-slate-950/80">
-            <div className="text-xs text-slate-500">
+          <div className="flex items-center justify-between border-t border-line px-6 py-3 bg-app/80">
+            <div className="text-xs text-fg-subtle">
               Created on {formatDate(previewTarget.createdAt, DATE_TIME_OPTIONS)}
             </div>
             <div className="flex items-center gap-2">
@@ -650,7 +650,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
                   setPreviewTarget(null);
                   onNavigate('studio', id);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/30 bg-purple-500/10 px-3.5 py-1.5 text-xs font-semibold text-purple-300 hover:bg-purple-500/20"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-brand/30 bg-brand/10 px-3.5 py-1.5 text-xs font-semibold text-brand-soft hover:bg-brand/20"
               >
                 <Edit3 className="size-3.5" />
                 <span>Open in Studio</span>
@@ -661,7 +661,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
                   setPreviewTarget(null);
                   onNavigate('campaigns', id);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-purple-500"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-strong px-3.5 py-1.5 text-xs font-bold text-white hover:bg-brand"
               >
                 <Send className="size-3.5" />
                 <span>Launch Campaign</span>

@@ -3,7 +3,7 @@ import { MAX_SUBSCRIPTION_TIER_DURATION_DAYS, MAX_SUBSCRIPTION_TIER_NAME_LENGTH,
 import { useAuth } from '../context/AuthContext';
 import { createSubscriptionTier, type SubscriptionTier } from '../lib/subscriptions-api';
 
-const INPUT = 'min-w-0 rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white';
+const INPUT = 'min-w-0 rounded-lg border border-line bg-app px-3 py-2 text-xs text-white';
 
 export function PaidTierForm({ onCreated }: { onCreated: (tier: SubscriptionTier) => void }) {
   const { client } = useAuth();
@@ -37,7 +37,7 @@ export function PaidTierForm({ onCreated }: { onCreated: (tier: SubscriptionTier
         <input className={INPUT} name="name" aria-label="Tier name" placeholder="Tier name" required maxLength={MAX_SUBSCRIPTION_TIER_NAME_LENGTH} />
         <input className={INPUT} name="priceSats" aria-label="Price in sats" placeholder="Price in sats" type="number" required min={1} max={MAX_SUBSCRIPTION_TIER_PRICE_SATS} />
         <input className={INPUT} name="durationDays" aria-label="Term in days" placeholder="Term in days" type="number" required min={1} max={MAX_SUBSCRIPTION_TIER_DURATION_DAYS} />
-        <button className="rounded-lg bg-purple-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50" type="submit">
+        <button className="rounded-lg bg-brand-strong px-3 py-2 text-xs font-semibold text-white disabled:opacity-50" type="submit">
           {saving ? 'Creating…' : 'Create tier'}
         </button>
       </fieldset>

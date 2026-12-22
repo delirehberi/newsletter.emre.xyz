@@ -87,28 +87,28 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-      <div className="relative w-full max-w-lg rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-6 shadow-2xl sm:p-8">
+      <div className="relative w-full max-w-lg rounded-xl border border-line bg-surface p-6 shadow-2xl sm:p-8">
         {/* Header */}
-        <div className="flex items-center justify-between pb-5 border-b border-[var(--color-rule)]">
+        <div className="flex items-center justify-between pb-5 border-b border-line">
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-[var(--color-paper)] border border-[var(--color-rule)] text-[var(--color-accent)]">
+            <div className="flex size-10 items-center justify-center rounded-lg bg-app border border-line text-brand">
               <Key className="size-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-[var(--color-ink)]">Nostr Authentication</h2>
-              <p className="text-xs text-[var(--color-ink-2)]">Decentralized, passwordless cryptographic sign-in</p>
+              <h2 className="text-lg font-bold text-fg">Nostr Authentication</h2>
+              <p className="text-xs text-fg-muted">Decentralized, passwordless cryptographic sign-in</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[var(--color-ink-3)] transition-colors hover:bg-[var(--color-paper)] hover:text-[var(--color-ink)]"
+            className="rounded-lg p-1.5 text-fg-subtle transition-colors hover:bg-app hover:text-fg"
           >
             <X className="size-5" />
           </button>
         </div>
 
         {/* Tab Selection */}
-        <div className="mt-5 grid grid-cols-4 gap-1 rounded-lg bg-[var(--color-paper)] p-1 border border-[var(--color-rule)]">
+        <div className="mt-5 grid grid-cols-4 gap-1 rounded-lg bg-app p-1 border border-line">
           <button
             onClick={() => {
               setActiveTab('nip07');
@@ -116,8 +116,8 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
             }}
             className={`rounded-md py-2 text-xs font-semibold font-mono transition-all ${
               activeTab === 'nip07'
-                ? 'bg-[var(--color-paper-2)] text-[var(--color-accent)] border border-[var(--color-rule)] shadow-sm'
-                : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)]'
+                ? 'bg-surface text-brand border border-line shadow-sm'
+                : 'text-fg-muted hover:text-fg'
             }`}
           >
             Extension
@@ -129,8 +129,8 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
             }}
             className={`rounded-md py-2 text-xs font-semibold font-mono transition-all ${
               activeTab === 'nsec'
-                ? 'bg-[var(--color-paper-2)] text-[var(--color-accent)] border border-[var(--color-rule)] shadow-sm'
-                : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)]'
+                ? 'bg-surface text-brand border border-line shadow-sm'
+                : 'text-fg-muted hover:text-fg'
             }`}
           >
             Secret Key
@@ -142,8 +142,8 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
             }}
             className={`rounded-md py-2 text-xs font-semibold font-mono transition-all ${
               activeTab === 'register'
-                ? 'bg-[var(--color-paper-2)] text-[var(--color-accent)] border border-[var(--color-rule)] shadow-sm'
-                : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)]'
+                ? 'bg-surface text-brand border border-line shadow-sm'
+                : 'text-fg-muted hover:text-fg'
             }`}
           >
             New Keypair
@@ -155,8 +155,8 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
             }}
             className={`rounded-md py-2 text-xs font-semibold font-mono transition-all ${
               activeTab === 'bunker'
-                ? 'bg-[var(--color-paper-2)] text-[var(--color-accent)] border border-[var(--color-rule)] shadow-sm'
-                : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)]'
+                ? 'bg-surface text-brand border border-line shadow-sm'
+                : 'text-fg-muted hover:text-fg'
             }`}
           >
             NIP-46
@@ -174,10 +174,10 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
         {/* Tab 1: Extension Login */}
         {activeTab === 'nip07' && (
           <div className="mt-6 space-y-4">
-            <div className="rounded-lg border border-[var(--color-rule)] bg-[var(--color-paper)] p-4 text-center">
+            <div className="rounded-lg border border-line bg-app p-4 text-center">
               <ShieldCheck className="mx-auto size-9 text-[var(--color-success)] mb-2" />
-              <h3 className="font-semibold text-[var(--color-ink)] text-sm">NIP-07 Browser Extension</h3>
-              <p className="mt-1 text-xs text-[var(--color-ink-2)]">
+              <h3 className="font-semibold text-fg text-sm">NIP-07 Browser Extension</h3>
+              <p className="mt-1 text-xs text-fg-muted">
                 Sign in securely with Alby, nos2x, Amber, or any NIP-07 compatible Nostr browser extension.
               </p>
             </div>
@@ -185,9 +185,9 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
             <button
               onClick={handleExtensionLogin}
               disabled={isLoading}
-              className="w-full flex items-center justify-center gap-2 rounded-lg bg-[var(--color-accent)] py-3 text-xs font-bold text-[var(--color-accent-ink)] transition-all hover:bg-[var(--color-accent-hover)] active:translate-y-px disabled:opacity-50"
+              className="w-full flex items-center justify-center gap-2 rounded-lg bg-brand py-3 text-xs font-bold text-brand-ink transition-all hover:bg-brand-strong active:translate-y-px disabled:opacity-50"
             >
-              <Zap className="size-4 fill-[var(--color-accent-ink)]" />
+              <Zap className="size-4 fill-brand-ink" />
               <span>{isLoading ? 'Connecting Extension...' : 'Connect with Extension'}</span>
             </button>
 
@@ -196,7 +196,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
                 href="https://getalby.com"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs text-[var(--color-accent)] hover:underline"
+                className="inline-flex items-center gap-1 text-xs text-brand hover:underline"
               >
                 <span>Don&apos;t have a Nostr extension? Get Alby</span>
                 <ExternalLink className="size-3" />
@@ -216,7 +216,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
                   setActiveTab('nip07');
                   clearError();
                 }}
-                className="underline font-semibold text-[var(--color-accent)] hover:text-amber-100"
+                className="underline font-semibold text-brand hover:text-amber-100"
               >
                 NIP-07 Browser Extension
               </button>{' '}
@@ -227,7 +227,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
                   setActiveTab('bunker');
                   clearError();
                 }}
-                className="underline font-semibold text-[var(--color-accent)] hover:text-amber-100"
+                className="underline font-semibold text-brand hover:text-amber-100"
               >
                 NIP-46 Bunker
               </button>{' '}
@@ -235,8 +235,8 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1.5 font-mono">
-                Nostr Secret Key (<span className="text-[var(--color-accent)]">nsec1...</span> or 64-char Hex)
+              <label className="block text-xs font-semibold text-fg mb-1.5 font-mono">
+                Nostr Secret Key (<span className="text-brand">nsec1...</span> or 64-char Hex)
               </label>
               <div className="relative">
                 <input
@@ -244,18 +244,18 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
                   value={nsecInput}
                   onChange={(e) => setNsecInput(e.target.value)}
                   placeholder="nsec1xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                  className="w-full rounded-lg border border-[var(--color-rule)] bg-[var(--color-paper)] px-3.5 py-2.5 pr-10 text-xs font-mono text-[var(--color-ink)] placeholder-[var(--color-ink-3)] focus:border-[var(--color-accent)] focus:outline-none"
+                  className="w-full rounded-lg border border-line bg-app px-3.5 py-2.5 pr-10 text-xs font-mono text-fg placeholder-fg-subtle focus:border-brand focus:outline-none"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowNsec(!showNsec)}
-                  className="absolute right-3 top-2.5 text-[var(--color-ink-3)] hover:text-[var(--color-ink)]"
+                  className="absolute right-3 top-2.5 text-fg-subtle hover:text-fg"
                 >
                   {showNsec ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </button>
               </div>
-              <p className="mt-1.5 text-[11px] text-[var(--color-ink-3)]">
+              <p className="mt-1.5 text-[11px] text-fg-subtle">
                 Your key is encrypted with a non-extractable WebCrypto AES-GCM key for this browser tab only and wiped on sign-out.
               </p>
             </div>
@@ -263,7 +263,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
             <button
               type="submit"
               disabled={isLoading || !nsecInput.trim()}
-              className="w-full flex items-center justify-center gap-2 rounded-lg bg-[var(--color-accent)] py-3 text-xs font-bold text-[var(--color-accent-ink)] transition-all hover:bg-[var(--color-accent-hover)] active:translate-y-px disabled:opacity-50"
+              className="w-full flex items-center justify-center gap-2 rounded-lg bg-brand py-3 text-xs font-bold text-brand-ink transition-all hover:bg-brand-strong active:translate-y-px disabled:opacity-50"
             >
               <Lock className="size-4" />
               <span>{isLoading ? 'Verifying & Signing In...' : 'Log In with Secret Key'}</span>
@@ -276,10 +276,10 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
           <div className="mt-6 space-y-4">
             {!generatedCreds ? (
               <div className="space-y-4 text-center">
-                <div className="rounded-lg border border-[var(--color-rule)] bg-[var(--color-paper)] p-5">
-                  <Sparkles className="mx-auto size-9 text-[var(--color-accent)] mb-2" />
-                  <h3 className="font-semibold text-[var(--color-ink)] text-sm">Generate Nostr Keypair</h3>
-                  <p className="mt-1 text-xs text-[var(--color-ink-2)]">
+                <div className="rounded-lg border border-line bg-app p-5">
+                  <Sparkles className="mx-auto size-9 text-brand mb-2" />
+                  <h3 className="font-semibold text-fg text-sm">Generate Nostr Keypair</h3>
+                  <p className="mt-1 text-xs text-fg-muted">
                     Generates a cryptographic keypair locally. You own your public key and subscribers with zero platform lock-in.
                   </p>
                 </div>
@@ -287,7 +287,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
                 <button
                   onClick={handleGenerateAccount}
                   disabled={isLoading}
-                  className="w-full flex items-center justify-center gap-2 rounded-lg bg-[var(--color-accent)] py-3 text-xs font-bold text-[var(--color-accent-ink)] transition-all hover:bg-[var(--color-accent-hover)] active:translate-y-px disabled:opacity-50"
+                  className="w-full flex items-center justify-center gap-2 rounded-lg bg-brand py-3 text-xs font-bold text-brand-ink transition-all hover:bg-brand-strong active:translate-y-px disabled:opacity-50"
                 >
                   <Key className="size-4" />
                   <span>{isLoading ? 'Generating Keypair...' : 'Generate New Keypair'}</span>
@@ -295,22 +295,22 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="rounded-lg border border-[var(--color-accent)]/40 bg-[var(--color-accent)]/10 p-3.5 text-xs text-amber-200">
+                <div className="rounded-lg border border-brand/40 bg-brand/10 p-3.5 text-xs text-amber-200">
                   <span className="font-bold">⚠️ Backup Required:</span> Copy and save your secret key (<code className="font-mono">nsec</code>) safely. It cannot be recovered if lost!
                 </div>
 
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-[11px] font-semibold text-[var(--color-ink-2)] mb-1 font-mono">
+                    <label className="block text-[11px] font-semibold text-fg-muted mb-1 font-mono">
                       Public Key (npub - Shareable)
                     </label>
-                    <div className="flex items-center gap-2 rounded-lg border border-[var(--color-rule)] bg-[var(--color-paper)] p-2.5">
-                      <span className="flex-1 truncate font-mono text-xs text-[var(--color-ink)]">
+                    <div className="flex items-center gap-2 rounded-lg border border-line bg-app p-2.5">
+                      <span className="flex-1 truncate font-mono text-xs text-fg">
                         {generatedCreds.npub}
                       </span>
                       <button
                         onClick={() => copyToClipboard(generatedCreds.npub, 'npub')}
-                        className="rounded bg-[var(--color-paper-2)] p-1.5 text-[var(--color-ink-2)] hover:text-[var(--color-ink)]"
+                        className="rounded bg-surface p-1.5 text-fg-muted hover:text-fg"
                       >
                         {copiedKey === 'npub' ? <Check className="size-3.5 text-[var(--color-success)]" /> : <Copy className="size-3.5" />}
                       </button>
@@ -318,16 +318,16 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-[var(--color-ink-2)] mb-1 font-mono">
+                    <label className="block text-[11px] font-semibold text-fg-muted mb-1 font-mono">
                       Secret Key (nsec - Keep Private!)
                     </label>
-                    <div className="flex items-center gap-2 rounded-lg border border-[var(--color-accent)]/50 bg-[var(--color-paper)] p-2.5">
-                      <span className="flex-1 truncate font-mono text-xs text-[var(--color-accent)]">
+                    <div className="flex items-center gap-2 rounded-lg border border-brand/50 bg-app p-2.5">
+                      <span className="flex-1 truncate font-mono text-xs text-brand">
                         {generatedCreds.nsec}
                       </span>
                       <button
                         onClick={() => copyToClipboard(generatedCreds.nsec, 'nsec')}
-                        className="rounded bg-[var(--color-paper-2)] p-1.5 text-[var(--color-accent)] hover:text-white"
+                        className="rounded bg-surface p-1.5 text-brand hover:text-white"
                       >
                         {copiedKey === 'nsec' ? <Check className="size-3.5 text-[var(--color-success)]" /> : <Copy className="size-3.5" />}
                       </button>
@@ -341,17 +341,17 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
                     id="backupConfirm"
                     checked={hasBackedUp}
                     onChange={(e) => setHasBackedUp(e.target.checked)}
-                    className="size-4 rounded border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-accent)] focus:ring-[var(--color-accent)]"
+                    className="size-4 rounded border-line bg-app text-brand focus:ring-brand"
                   />
-                  <label htmlFor="backupConfirm" className="text-xs text-[var(--color-ink-2)] cursor-pointer">
-                    I have safely backed up my secret key (<code className="font-mono text-[var(--color-accent)]">nsec</code>)
+                  <label htmlFor="backupConfirm" className="text-xs text-fg-muted cursor-pointer">
+                    I have safely backed up my secret key (<code className="font-mono text-brand">nsec</code>)
                   </label>
                 </div>
 
                 <button
                   onClick={onClose}
                   disabled={!hasBackedUp}
-                  className="w-full flex items-center justify-center gap-2 rounded-lg bg-[var(--color-accent)] py-3 text-xs font-bold text-[var(--color-accent-ink)] transition-all hover:bg-[var(--color-accent-hover)] active:translate-y-px disabled:opacity-40"
+                  className="w-full flex items-center justify-center gap-2 rounded-lg bg-brand py-3 text-xs font-bold text-brand-ink transition-all hover:bg-brand-strong active:translate-y-px disabled:opacity-40"
                 >
                   <span>Enter Dashboard</span>
                 </button>
@@ -364,7 +364,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
         {activeTab === 'bunker' && (
           <form onSubmit={handleBunkerLogin} className="mt-6 space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1.5 font-mono">
+              <label className="block text-xs font-semibold text-fg mb-1.5 font-mono">
                 NIP-46 Nostr Connect URI
               </label>
               <input
@@ -372,24 +372,24 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
                 value={bunkerInput}
                 onChange={(e) => setBunkerInput(e.target.value)}
                 placeholder="bunker://... or nostrconnect://..."
-                className="w-full rounded-lg border border-[var(--color-rule)] bg-[var(--color-paper)] px-3.5 py-2.5 text-xs font-mono text-[var(--color-ink)] placeholder-[var(--color-ink-3)] focus:border-[var(--color-accent)] focus:outline-none"
+                className="w-full rounded-lg border border-line bg-app px-3.5 py-2.5 text-xs font-mono text-fg placeholder-fg-subtle focus:border-brand focus:outline-none"
                 required
               />
-              <p className="mt-1.5 text-[11px] text-[var(--color-ink-3)]">
+              <p className="mt-1.5 text-[11px] text-fg-subtle">
                 Connect via remote signer Bunker (Amber, nsec.app, Coracle).
               </p>
             </div>
 
             {bunkerAuthUrl && (
-              <div className="flex items-start gap-2.5 rounded-lg border border-[var(--color-accent)]/40 bg-[var(--color-accent)]/10 p-3 text-xs text-[var(--color-ink)]">
-                <ExternalLink className="size-4 shrink-0 mt-0.5 text-[var(--color-accent)]" />
+              <div className="flex items-start gap-2.5 rounded-lg border border-brand/40 bg-brand/10 p-3 text-xs text-fg">
+                <ExternalLink className="size-4 shrink-0 mt-0.5 text-brand" />
                 <div className="flex-1 space-y-2">
                   <p>Your bunker needs approval. Open it to approve this login, then return here.</p>
                   <a
                     href={bunkerAuthUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 font-bold text-[var(--color-accent)] underline underline-offset-2"
+                    className="inline-flex items-center gap-1.5 font-bold text-brand underline underline-offset-2"
                   >
                     Open to approve
                   </a>
@@ -400,7 +400,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
             <button
               type="submit"
               disabled={isLoading || !bunkerInput.trim()}
-              className="w-full flex items-center justify-center gap-2 rounded-lg bg-[var(--color-accent)] py-3 text-xs font-bold text-[var(--color-accent-ink)] transition-all hover:bg-[var(--color-accent-hover)] active:translate-y-px disabled:opacity-50"
+              className="w-full flex items-center justify-center gap-2 rounded-lg bg-brand py-3 text-xs font-bold text-brand-ink transition-all hover:bg-brand-strong active:translate-y-px disabled:opacity-50"
             >
               <Radio className="size-4" />
               <span>{isLoading ? 'Connecting to Bunker...' : 'Connect via Bunker'}</span>

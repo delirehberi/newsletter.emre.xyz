@@ -205,12 +205,12 @@ function AppContent() {
   // Loading Screen while restoring session
   if (isLoading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950 text-slate-100">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-app text-fg">
         <div className="flex flex-col items-center gap-4">
-          <div className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 shadow-lg shadow-purple-500/20 animate-pulse">
+          <div className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-brand-strong to-indigo-600 shadow-lg shadow-brand/20 animate-pulse">
             <Radio className="size-6 text-white" />
           </div>
-          <p className="text-xs font-mono text-slate-400">Restoring cryptographic session...</p>
+          <p className="text-xs font-mono text-fg-muted">Restoring cryptographic session...</p>
         </div>
       </div>
     );
@@ -237,16 +237,16 @@ function AppContent() {
 
         {routeName === 'not_found' && (
           <div className="flex flex-col items-center justify-center py-24 text-center">
-            <div className="flex size-14 items-center justify-center rounded-2xl bg-slate-900 border border-slate-800 text-slate-400 mb-4">
+            <div className="flex size-14 items-center justify-center rounded-2xl bg-surface border border-line text-fg-muted mb-4">
               <Compass className="size-7" />
             </div>
             <h2 className="text-xl font-bold text-white">Page Not Found</h2>
-            <p className="text-xs text-slate-400 mt-1.5 max-w-sm">
-              The requested route <span className="font-mono text-purple-400">{pathname}</span> does not exist or has been moved.
+            <p className="text-xs text-fg-muted mt-1.5 max-w-sm">
+              The requested route <span className="font-mono text-brand-text">{pathname}</span> does not exist or has been moved.
             </p>
             <button
               onClick={() => handleNavigate('dashboard')}
-              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-purple-500 transition-colors"
+              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand-strong px-4 py-2.5 text-xs font-semibold text-white hover:bg-brand transition-colors"
             >
               Return to Dashboard
             </button>
@@ -258,7 +258,7 @@ function AppContent() {
 
   // Clean, Beautiful Light Mode Landing Page
   return (
-    <div className="min-h-screen bg-[var(--color-paper)] text-[var(--color-ink)] selection:bg-amber-100 selection:text-amber-900">
+    <div className="min-h-screen bg-app text-fg selection:bg-amber-100 selection:text-amber-900">
       {/* Sticky Hallmark Navbar */}
       <Navbar
         onOpenAuth={handleOpenAuth}
@@ -266,24 +266,24 @@ function AppContent() {
       />
 
       {/* Hero Section: Split-Rail Layout with Live Telemetry Workbench */}
-      <section className="relative border-b border-[var(--color-rule)] pt-14 pb-16 lg:pt-20 lg:pb-24 bg-gradient-to-b from-[var(--color-paper)] to-[var(--color-paper-2)]">
+      <section className="relative border-b border-line pt-14 pb-16 lg:pt-20 lg:pb-24 bg-gradient-to-b from-app to-surface">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-center">
             {/* Left Column: Heading & Value Proposition */}
             <div className="lg:col-span-6 space-y-6">
               {/* Protocol Spec Badge */}
-              <div className="inline-flex items-center gap-2 rounded-full border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-3.5 py-1 text-xs font-mono text-[var(--color-ink-2)] shadow-xs">
-                <span className="size-2 rounded-full bg-[var(--color-accent)] animate-pulse" />
+              <div className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1 text-xs font-mono text-fg-muted shadow-xs">
+                <span className="size-2 rounded-full bg-brand animate-pulse" />
                 <span>Nostr NIP-23 · Google Gemini 3 · Bitcoin Lightning</span>
               </div>
 
               {/* Main Headline */}
-              <h1 className="text-4xl font-bold tracking-tight text-[var(--color-ink)] sm:text-5xl lg:text-6xl leading-[1.08]">
+              <h1 className="text-4xl font-bold tracking-tight text-fg sm:text-5xl lg:text-6xl leading-[1.08]">
                 Turn Nostr notes into curated newsletters.
               </h1>
 
               {/* Honest Subtitle */}
-              <p className="text-base text-[var(--color-ink-2)] sm:text-lg leading-relaxed max-w-xl">
+              <p className="text-base text-fg-muted sm:text-lg leading-relaxed max-w-xl">
                 Autonomous AI digests synthesized from your Kind 1 notes and NIP-23 articles.
                 Formatted in responsive HTML layouts, dispatched on recipient local time, monetized in Satoshis.
               </p>
@@ -292,74 +292,74 @@ function AppContent() {
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
                 <button
                   onClick={() => handleOpenAuth('nip07')}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--color-accent)] px-6 py-3.5 text-sm font-bold text-[var(--color-accent-ink)] transition-all hover:bg-[var(--color-accent-hover)] active:translate-y-px shadow-sm hover:shadow-md"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-6 py-3.5 text-sm font-bold text-brand-ink transition-all hover:bg-brand-strong active:translate-y-px shadow-sm hover:shadow-md"
                 >
-                  <Zap className="size-4 fill-[var(--color-accent-ink)]" />
+                  <Zap className="size-4 fill-brand-ink" />
                   <span>Connect with Nostr</span>
                   <ArrowRight className="size-4" />
                 </button>
 
                 <button
                   onClick={() => handleOpenAuth('register')}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-6 py-3.5 text-sm font-semibold text-[var(--color-ink)] transition-colors hover:bg-[var(--color-paper-3)] hover:border-[var(--color-ink-2)] active:translate-y-px shadow-xs"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-surface px-6 py-3.5 text-sm font-semibold text-fg transition-colors hover:bg-raised hover:border-fg-muted active:translate-y-px shadow-xs"
                 >
-                  <Shield className="size-4 text-[var(--color-ink-2)]" />
+                  <Shield className="size-4 text-fg-muted" />
                   <span>Generate Keypair</span>
                 </button>
               </div>
 
               {/* Verified Technical Guarantees */}
-              <div className="pt-6 border-t border-[var(--color-rule-subtle)] grid grid-cols-3 gap-4 text-left">
-                <div className="rounded-lg bg-[var(--color-paper)] p-3 border border-[var(--color-rule)]">
-                  <div className="text-xs font-mono font-bold text-[var(--color-accent)]">24 Windows</div>
-                  <div className="text-[11px] text-[var(--color-ink-2)] mt-0.5">Local timezone queues</div>
+              <div className="pt-6 border-t border-line-subtle grid grid-cols-3 gap-4 text-left">
+                <div className="rounded-lg bg-app p-3 border border-line">
+                  <div className="text-xs font-mono font-bold text-brand">24 Windows</div>
+                  <div className="text-[11px] text-fg-muted mt-0.5">Local timezone queues</div>
                 </div>
-                <div className="rounded-lg bg-[var(--color-paper)] p-3 border border-[var(--color-rule)]">
-                  <div className="text-xs font-mono font-bold text-[var(--color-ink)]">4 Layouts</div>
-                  <div className="text-[11px] text-[var(--color-ink-2)] mt-0.5">Inlined responsive CSS</div>
+                <div className="rounded-lg bg-app p-3 border border-line">
+                  <div className="text-xs font-mono font-bold text-fg">4 Layouts</div>
+                  <div className="text-[11px] text-fg-muted mt-0.5">Inlined responsive CSS</div>
                 </div>
-                <div className="rounded-lg bg-[var(--color-paper)] p-3 border border-[var(--color-rule)]">
+                <div className="rounded-lg bg-app p-3 border border-line">
                   <div className="text-xs font-mono font-bold text-[var(--color-success)]">AES-256-GCM</div>
-                  <div className="text-[11px] text-[var(--color-ink-2)] mt-0.5">Encrypted secrets</div>
+                  <div className="text-[11px] text-fg-muted mt-0.5">Encrypted secrets</div>
                 </div>
               </div>
             </div>
 
             {/* Right Column: Interactive Synthesis Workbench */}
             <div className="lg:col-span-6">
-              <div className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper-2)] overflow-hidden shadow-xl">
+              <div className="rounded-xl border border-line bg-surface overflow-hidden shadow-xl">
                 {/* Workbench Top Bar */}
-                <div className="flex items-center justify-between border-b border-[var(--color-rule)] bg-[var(--color-paper)] px-4 py-3">
+                <div className="flex items-center justify-between border-b border-line bg-app px-4 py-3">
                   <div className="flex items-center gap-2">
-                    <Terminal className="size-4 text-[var(--color-accent)]" />
-                    <span className="text-xs font-mono font-semibold text-[var(--color-ink)]">
+                    <Terminal className="size-4 text-brand" />
+                    <span className="text-xs font-mono font-semibold text-fg">
                       pipeline.nostr-synthesis.engine
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="size-2 rounded-full bg-[var(--color-success)] animate-pulse" />
-                    <span className="text-[11px] font-mono text-[var(--color-ink-2)] font-medium">wss://relay.damus.io</span>
+                    <span className="text-[11px] font-mono text-fg-muted font-medium">wss://relay.damus.io</span>
                   </div>
                 </div>
 
                 {/* Pipeline Step Selector Tabs */}
-                <div className="grid grid-cols-3 border-b border-[var(--color-rule)] bg-[var(--color-paper-3)] text-xs font-mono">
+                <div className="grid grid-cols-3 border-b border-line bg-raised text-xs font-mono">
                   <button
                     onClick={() => setWorkbenchStep('ingest')}
-                    className={`py-2.5 px-3 border-r border-[var(--color-rule)] text-center transition-colors ${
+                    className={`py-2.5 px-3 border-r border-line text-center transition-colors ${
                       workbenchStep === 'ingest'
-                        ? 'bg-[var(--color-paper-2)] text-[var(--color-accent)] font-bold border-b-2 border-b-[var(--color-accent)]'
-                        : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)]'
+                        ? 'bg-surface text-brand font-bold border-b-2 border-b-brand'
+                        : 'text-fg-muted hover:text-fg'
                     }`}
                   >
                     1. Ingest (Kind 30023)
                   </button>
                   <button
                     onClick={() => setWorkbenchStep('synthesis')}
-                    className={`py-2.5 px-3 border-r border-[var(--color-rule)] text-center transition-colors ${
+                    className={`py-2.5 px-3 border-r border-line text-center transition-colors ${
                       workbenchStep === 'synthesis'
-                        ? 'bg-[var(--color-paper-2)] text-[var(--color-accent)] font-bold border-b-2 border-b-[var(--color-accent)]'
-                        : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)]'
+                        ? 'bg-surface text-brand font-bold border-b-2 border-b-brand'
+                        : 'text-fg-muted hover:text-fg'
                     }`}
                   >
                     2. Gemini AI
@@ -368,8 +368,8 @@ function AppContent() {
                     onClick={() => setWorkbenchStep('preview')}
                     className={`py-2.5 px-3 text-center transition-colors ${
                       workbenchStep === 'preview'
-                        ? 'bg-[var(--color-paper-2)] text-[var(--color-accent)] font-bold border-b-2 border-b-[var(--color-accent)]'
-                        : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)]'
+                        ? 'bg-surface text-brand font-bold border-b-2 border-b-brand'
+                        : 'text-fg-muted hover:text-fg'
                     }`}
                   >
                     3. Inlined HTML
@@ -380,15 +380,15 @@ function AppContent() {
                 <div className="p-5 font-mono text-xs">
                   {workbenchStep === 'ingest' && (
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between text-[11px] text-[var(--color-ink-2)] font-medium">
+                      <div className="flex items-center justify-between text-[11px] text-fg-muted font-medium">
                         <span>EVENT_ID: 9a7b...82f1</span>
-                        <span className="rounded bg-[var(--color-paper-3)] px-1.5 py-0.5 text-[var(--color-ink)]">KIND: 30023 (Longform)</span>
+                        <span className="rounded bg-raised px-1.5 py-0.5 text-fg">KIND: 30023 (Longform)</span>
                       </div>
-                      <div className="rounded-lg bg-[var(--color-paper)] p-3.5 border border-[var(--color-rule)] text-[var(--color-ink)] space-y-1.5 overflow-x-auto text-[11px]">
-                        <div><span className="text-[var(--color-accent)] font-bold">pubkey:</span> "npub1der...92z"</div>
-                        <div><span className="text-[var(--color-accent)] font-bold">title:</span> "Decentralized Publishing & Sovereign Cash"</div>
-                        <div><span className="text-[var(--color-accent)] font-bold">content:</span> "Nostr removes the platform layer between writers and readers..."</div>
-                        <div><span className="text-[var(--color-accent)] font-bold">tags:</span> [["t", "bitcoin"], ["t", "nostr"], ["zap", "90%"]]</div>
+                      <div className="rounded-lg bg-app p-3.5 border border-line text-fg space-y-1.5 overflow-x-auto text-[11px]">
+                        <div><span className="text-brand font-bold">pubkey:</span> "npub1der...92z"</div>
+                        <div><span className="text-brand font-bold">title:</span> "Decentralized Publishing & Sovereign Cash"</div>
+                        <div><span className="text-brand font-bold">content:</span> "Nostr removes the platform layer between writers and readers..."</div>
+                        <div><span className="text-brand font-bold">tags:</span> [["t", "bitcoin"], ["t", "nostr"], ["zap", "90%"]]</div>
                       </div>
                       <div className="flex items-center justify-between text-[11px] pt-1">
                         <span className="text-[var(--color-success)] font-medium flex items-center gap-1">
@@ -396,7 +396,7 @@ function AppContent() {
                         </span>
                         <button
                           onClick={() => setWorkbenchStep('synthesis')}
-                          className="text-[var(--color-accent)] font-bold hover:underline flex items-center gap-1"
+                          className="text-brand font-bold hover:underline flex items-center gap-1"
                         >
                           Next: Run AI synthesis &rarr;
                         </button>
@@ -406,27 +406,27 @@ function AppContent() {
 
                   {workbenchStep === 'synthesis' && (
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between text-[11px] text-[var(--color-ink-2)]">
-                        <span className="flex items-center gap-1.5 text-[var(--color-accent)] font-bold">
+                      <div className="flex items-center justify-between text-[11px] text-fg-muted">
+                        <span className="flex items-center gap-1.5 text-brand font-bold">
                           <Cpu className="size-3.5" /> Model: {LANDING_MODEL_FREE_LABEL}
                         </span>
-                        <span className="font-sans font-medium text-[var(--color-ink-3)]">Prompt: Editorial Synthesis</span>
+                        <span className="font-sans font-medium text-fg-subtle">Prompt: Editorial Synthesis</span>
                       </div>
-                      <div className="rounded-lg bg-[var(--color-paper)] p-3.5 border border-[var(--color-rule)] space-y-2 text-[11px]">
-                        <div className="text-[var(--color-ink)] font-bold font-sans text-xs">
+                      <div className="rounded-lg bg-app p-3.5 border border-line space-y-2 text-[11px]">
+                        <div className="text-fg font-bold font-sans text-xs">
                           Weekly Decentralized Dispatch #42
                         </div>
-                        <p className="font-sans text-[11px] leading-relaxed text-[var(--color-ink-2)]">
+                        <p className="font-sans text-[11px] leading-relaxed text-fg-muted">
                           • Nostr NIP-23 architecture establishes censorship-resistant content distribution without centralized host lock-in.<br />
                           • Recipient timezone routing optimizes email engagement across global reader hubs.<br />
                           • Pay-per-dispatch satoshi micropayments eliminate SaaS credit card subscriptions.
                         </p>
                       </div>
                       <div className="flex items-center justify-between text-[11px] pt-1">
-                        <span className="text-[var(--color-ink-3)] font-mono">Cost: {SYNTHESIS_CREDIT_COST} credits</span>
+                        <span className="text-fg-subtle font-mono">Cost: {SYNTHESIS_CREDIT_COST} credits</span>
                         <button
                           onClick={() => setWorkbenchStep('preview')}
-                          className="text-[var(--color-accent)] font-bold hover:underline flex items-center gap-1"
+                          className="text-brand font-bold hover:underline flex items-center gap-1"
                         >
                           Next: Inspect inlined email &rarr;
                         </button>
@@ -436,27 +436,27 @@ function AppContent() {
 
                   {workbenchStep === 'preview' && (
                     <div className="space-y-3 font-sans">
-                      <div className="rounded-lg bg-white p-4 text-slate-900 border border-slate-300 shadow-xs space-y-2.5 text-xs">
-                        <div className="border-b border-slate-200 pb-2 flex justify-between items-center text-[10px] text-slate-500 font-mono">
+                      <div className="rounded-lg bg-preview p-4 text-preview-fg border border-preview-line shadow-xs space-y-2.5 text-xs">
+                        <div className="border-b border-preview-line-soft pb-2 flex justify-between items-center text-[10px] text-preview-fg-subtle font-mono">
                           <span>FROM: newsletter@relay-edge.net</span>
                           <span className="text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">Inlined CSS (Universal)</span>
                         </div>
-                        <h4 className="font-bold text-sm text-slate-900 font-serif">
+                        <h4 className="font-bold text-sm text-preview-fg font-serif">
                           Weekly Decentralized Dispatch #42
                         </h4>
-                        <p className="text-[11px] leading-relaxed text-slate-700">
+                        <p className="text-[11px] leading-relaxed text-preview-fg-body">
                           Welcome to this week's curated notes from the Nostr network. Here are the key developments in sovereign publishing...
                         </p>
-                        <div className="pt-2 border-t border-slate-100 flex justify-between items-center text-[10px] text-slate-500">
+                        <div className="pt-2 border-t border-preview-line-soft flex justify-between items-center text-[10px] text-preview-fg-subtle">
                           <span className="font-medium text-amber-700">⚡ 21 sats zap attached</span>
-                          <span className="font-mono text-slate-400">Unsubscribe via NIP-01</span>
+                          <span className="font-mono text-fg-muted">Unsubscribe via NIP-01</span>
                         </div>
                       </div>
-                      <div className="flex items-center justify-between text-[11px] font-mono text-[var(--color-ink-2)]">
+                      <div className="flex items-center justify-between text-[11px] font-mono text-fg-muted">
                         <span>Dispatch: Cloudflare Queues</span>
                         <button
                           onClick={() => setWorkbenchStep('ingest')}
-                          className="text-[var(--color-accent)] font-bold hover:underline"
+                          className="text-brand font-bold hover:underline"
                         >
                           Restart simulation
                         </button>
@@ -471,65 +471,65 @@ function AppContent() {
       </section>
 
       {/* Capabilities Section: 3 Tactile Feature Pillars */}
-      <section id="features" className="border-b border-[var(--color-rule)] py-20 bg-[var(--color-paper)]">
+      <section id="features" className="border-b border-line py-20 bg-app">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
-            <div className="text-xs font-mono font-bold text-[var(--color-accent)] uppercase tracking-wider">
+            <div className="text-xs font-mono font-bold text-brand uppercase tracking-wider">
               Core Capabilities
             </div>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-[var(--color-ink)] sm:text-4xl">
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-fg sm:text-4xl">
               Engineered for writers, curators, and protocol builders.
             </h2>
-            <p className="mt-3 text-sm text-[var(--color-ink-2)] leading-relaxed">
+            <p className="mt-3 text-sm text-fg-muted leading-relaxed">
               No bloated CRM interfaces or recurring credit card lock-ins. A clean, sovereign newsletter engine designed around Nostr and Bitcoin.
             </p>
           </div>
 
           <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
             {/* Pillar 1: Nostr Ingestion */}
-            <div className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-6 space-y-4 hover:border-[var(--color-accent)] hover:shadow-md transition-all">
-              <div className="flex size-10 items-center justify-center rounded-lg bg-[var(--color-paper-3)] text-[var(--color-accent)] border border-[var(--color-rule)]">
+            <div className="rounded-xl border border-line bg-surface p-6 space-y-4 hover:border-brand hover:shadow-md transition-all">
+              <div className="flex size-10 items-center justify-center rounded-lg bg-raised text-brand border border-line">
                 <Radio className="size-5" />
               </div>
-              <h3 className="text-lg font-bold text-[var(--color-ink)]">
+              <h3 className="text-lg font-bold text-fg">
                 Multi-Relay Ingestion
               </h3>
-              <p className="text-xs leading-relaxed text-[var(--color-ink-2)]">
+              <p className="text-xs leading-relaxed text-fg-muted">
                 Directly queries user-configured Nostr relays for Kind 1 notes and NIP-23 articles. Automatically dedupes events and checks Schnorr signatures client-side and at the edge.
               </p>
-              <div className="pt-2 flex items-center gap-2 text-[11px] font-mono text-[var(--color-accent)] font-medium">
+              <div className="pt-2 flex items-center gap-2 text-[11px] font-mono text-brand font-medium">
                 <span>NIP-01 · NIP-23 · NIP-65</span>
               </div>
             </div>
 
             {/* Pillar 2: AI Curation & Synthesis */}
-            <div id="synthesis" className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-6 space-y-4 hover:border-[var(--color-accent)] hover:shadow-md transition-all">
-              <div className="flex size-10 items-center justify-center rounded-lg bg-[var(--color-paper-3)] text-[var(--color-accent)] border border-[var(--color-rule)]">
+            <div id="synthesis" className="rounded-xl border border-line bg-surface p-6 space-y-4 hover:border-brand hover:shadow-md transition-all">
+              <div className="flex size-10 items-center justify-center rounded-lg bg-raised text-brand border border-line">
                 <Cpu className="size-5" />
               </div>
-              <h3 className="text-lg font-bold text-[var(--color-ink)]">
+              <h3 className="text-lg font-bold text-fg">
                 Gemini 3 Curation
               </h3>
-              <p className="text-xs leading-relaxed text-[var(--color-ink-2)]">
+              <p className="text-xs leading-relaxed text-fg-muted">
                 Uses Google Gemini models to synthesize high-signal digests. Customize your publication voice, generate structured key takeaways, and translate into {LANGUAGES.map((language) => language.code.toUpperCase()).join(', ')}.
               </p>
-              <div className="pt-2 flex items-center gap-2 text-[11px] font-mono text-[var(--color-accent)] font-medium">
+              <div className="pt-2 flex items-center gap-2 text-[11px] font-mono text-brand font-medium">
                 <span>{LANDING_MODEL_FREE_LABEL} / {LANDING_MODEL_PREMIUM_LABEL}</span>
               </div>
             </div>
 
             {/* Pillar 3: Distributed Timezone Queues */}
-            <div className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-6 space-y-4 hover:border-[var(--color-accent)] hover:shadow-md transition-all">
-              <div className="flex size-10 items-center justify-center rounded-lg bg-[var(--color-paper-3)] text-[var(--color-accent)] border border-[var(--color-rule)]">
+            <div className="rounded-xl border border-line bg-surface p-6 space-y-4 hover:border-brand hover:shadow-md transition-all">
+              <div className="flex size-10 items-center justify-center rounded-lg bg-raised text-brand border border-line">
                 <Clock className="size-5" />
               </div>
-              <h3 className="text-lg font-bold text-[var(--color-ink)]">
+              <h3 className="text-lg font-bold text-fg">
                 24-Hour Timezone Dispatch
               </h3>
-              <p className="text-xs leading-relaxed text-[var(--color-ink-2)]">
+              <p className="text-xs leading-relaxed text-fg-muted">
                 Recipients receive digests at their optimal local reading hour (e.g. 08:00 AM in Tokyo, Berlin, or New York) via Cloudflare Queues and hourly cron triggers.
               </p>
-              <div className="pt-2 flex items-center gap-2 text-[11px] font-mono text-[var(--color-accent)] font-medium">
+              <div className="pt-2 flex items-center gap-2 text-[11px] font-mono text-brand font-medium">
                 <span>Edge Queues · Native Cloudflare Email</span>
               </div>
             </div>
@@ -538,29 +538,29 @@ function AppContent() {
       </section>
 
       {/* Product Experience Tour: Real Dashboard & Studio Previews */}
-      <section id="product-tour" className="border-b border-[var(--color-rule)] py-20 bg-[var(--color-paper-2)]">
+      <section id="product-tour" className="border-b border-line py-20 bg-surface">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="max-w-2xl space-y-2">
-              <div className="text-xs font-mono font-bold text-[var(--color-accent)] uppercase tracking-wider">
+              <div className="text-xs font-mono font-bold text-brand uppercase tracking-wider">
                 Product Experience
               </div>
-              <h2 className="text-3xl font-bold tracking-tight text-[var(--color-ink)] sm:text-4xl">
+              <h2 className="text-3xl font-bold tracking-tight text-fg sm:text-4xl">
                 A sovereign publishing workspace designed for speed.
               </h2>
-              <p className="text-sm text-[var(--color-ink-2)] leading-relaxed">
+              <p className="text-sm text-fg-muted leading-relaxed">
                 Experience end-to-end decentralized newsletter creation. Direct relay queries, Gemini AI synthesis, automated timezone routing, and Lightning satoshi balance telemetry.
               </p>
             </div>
 
             {/* Tour Switcher Tabs */}
-            <div className="inline-flex rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] p-1 text-xs font-mono shadow-xs shrink-0 self-start md:self-auto">
+            <div className="inline-flex rounded-xl border border-line bg-app p-1 text-xs font-mono shadow-xs shrink-0 self-start md:self-auto">
               <button
                 onClick={() => setActiveTourTab('studio')}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-medium transition-all ${
                   activeTourTab === 'studio'
-                    ? 'bg-[var(--color-accent)] text-[var(--color-accent-ink)] font-bold shadow-xs'
-                    : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)]'
+                    ? 'bg-brand text-brand-ink font-bold shadow-xs'
+                    : 'text-fg-muted hover:text-fg'
                 }`}
               >
                 <Sparkles className="size-3.5" />
@@ -570,8 +570,8 @@ function AppContent() {
                 onClick={() => setActiveTourTab('dashboard')}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-medium transition-all ${
                   activeTourTab === 'dashboard'
-                    ? 'bg-[var(--color-accent)] text-[var(--color-accent-ink)] font-bold shadow-xs'
-                    : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)]'
+                    ? 'bg-brand text-brand-ink font-bold shadow-xs'
+                    : 'text-fg-muted hover:text-fg'
                 }`}
               >
                 <Layers className="size-3.5" />
@@ -581,8 +581,8 @@ function AppContent() {
                 onClick={() => setActiveTourTab('providers')}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-medium transition-all ${
                   activeTourTab === 'providers'
-                    ? 'bg-[var(--color-accent)] text-[var(--color-accent-ink)] font-bold shadow-xs'
-                    : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)]'
+                    ? 'bg-brand text-brand-ink font-bold shadow-xs'
+                    : 'text-fg-muted hover:text-fg'
                 }`}
               >
                 <Sliders className="size-3.5" />
@@ -592,13 +592,13 @@ function AppContent() {
           </div>
 
           {/* Active Preview Frame */}
-          <div className="mt-10 rounded-2xl border border-[var(--color-rule)] bg-[var(--color-paper)] p-2 sm:p-4 shadow-xl overflow-hidden">
-            <div className="flex items-center justify-between border-b border-[var(--color-rule)] px-3 py-2.5 bg-[var(--color-paper-2)] rounded-t-xl mb-3">
+          <div className="mt-10 rounded-2xl border border-line bg-app p-2 sm:p-4 shadow-xl overflow-hidden">
+            <div className="flex items-center justify-between border-b border-line px-3 py-2.5 bg-surface rounded-t-xl mb-3">
               <div className="flex items-center gap-2">
                 <span className="size-3 rounded-full bg-rose-400/80 inline-block" />
                 <span className="size-3 rounded-full bg-amber-400/80 inline-block" />
                 <span className="size-3 rounded-full bg-emerald-400/80 inline-block" />
-                <span className="ml-2 text-xs font-mono text-[var(--color-ink-3)] hidden sm:inline-block">
+                <span className="ml-2 text-xs font-mono text-fg-subtle hidden sm:inline-block">
                   {activeTourTab === 'studio' && 'workspace.nostr-newsletter.app/studio'}
                   {activeTourTab === 'dashboard' && 'workspace.nostr-newsletter.app/dashboard'}
                   {activeTourTab === 'providers' && 'workspace.nostr-newsletter.app/settings'}
@@ -629,7 +629,7 @@ function AppContent() {
                     });
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--color-paper-3)] hover:bg-[var(--color-rule-subtle)] text-[11px] font-mono text-[var(--color-ink-2)] transition-colors"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-raised hover:bg-line-subtle text-[11px] font-mono text-fg-muted transition-colors"
                 title="Expand full resolution"
               >
                 <Maximize2 className="size-3.5" />
@@ -638,7 +638,7 @@ function AppContent() {
             </div>
 
             <div
-              className="relative group cursor-pointer overflow-hidden rounded-xl bg-slate-950 border border-[var(--color-rule)]"
+              className="relative group cursor-pointer overflow-hidden rounded-xl bg-app border border-line"
               onClick={() => {
                 if (activeTourTab === 'studio') {
                   setLightboxImage({
@@ -690,61 +690,61 @@ function AppContent() {
               )}
 
               {/* Hover Overlay Hint */}
-              <div className="absolute inset-0 bg-slate-950/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-                <div className="bg-slate-900/90 text-white text-xs font-mono px-3.5 py-1.5 rounded-full border border-slate-700 shadow-lg flex items-center gap-2">
-                  <Maximize2 className="size-3.5 text-[var(--color-accent)]" />
+              <div className="absolute inset-0 bg-app/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
+                <div className="bg-surface/90 text-white text-xs font-mono px-3.5 py-1.5 rounded-full border border-line-strong shadow-lg flex items-center gap-2">
+                  <Maximize2 className="size-3.5 text-brand" />
                   <span>Click to expand high-resolution preview</span>
                 </div>
               </div>
             </div>
 
             {/* Feature Callouts under active preview */}
-            <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-[var(--color-rule-subtle)] text-left">
+            <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-line-subtle text-left">
               {activeTourTab === 'studio' && (
                 <>
-                  <div className="p-3 rounded-lg bg-[var(--color-paper-2)] border border-[var(--color-rule)]">
-                    <div className="text-xs font-bold text-[var(--color-ink)]">Browser Relay Queries</div>
-                    <div className="text-[11px] text-[var(--color-ink-2)] mt-0.5">Queries user relays directly via WebSocket without backend relay bottlenecks.</div>
+                  <div className="p-3 rounded-lg bg-surface border border-line">
+                    <div className="text-xs font-bold text-fg">Browser Relay Queries</div>
+                    <div className="text-[11px] text-fg-muted mt-0.5">Queries user relays directly via WebSocket without backend relay bottlenecks.</div>
                   </div>
-                  <div className="p-3 rounded-lg bg-[var(--color-paper-2)] border border-[var(--color-rule)]">
-                    <div className="text-xs font-bold text-[var(--color-ink)]">Gemini 3 Curation</div>
-                    <div className="text-[11px] text-[var(--color-ink-2)] mt-0.5">Custom prompt tone instructions, takeaways, and {LANGUAGES.length}-language translation.</div>
+                  <div className="p-3 rounded-lg bg-surface border border-line">
+                    <div className="text-xs font-bold text-fg">Gemini 3 Curation</div>
+                    <div className="text-[11px] text-fg-muted mt-0.5">Custom prompt tone instructions, takeaways, and {LANGUAGES.length}-language translation.</div>
                   </div>
-                  <div className="p-3 rounded-lg bg-[var(--color-paper-2)] border border-[var(--color-rule)]">
-                    <div className="text-xs font-bold text-[var(--color-ink)]">Inlined CSS Engine</div>
-                    <div className="text-[11px] text-[var(--color-ink-2)] mt-0.5">Compiles responsive HTML & text fallbacks ready for 40+ email clients.</div>
+                  <div className="p-3 rounded-lg bg-surface border border-line">
+                    <div className="text-xs font-bold text-fg">Inlined CSS Engine</div>
+                    <div className="text-[11px] text-fg-muted mt-0.5">Compiles responsive HTML & text fallbacks ready for 40+ email clients.</div>
                   </div>
                 </>
               )}
               {activeTourTab === 'dashboard' && (
                 <>
-                  <div className="p-3 rounded-lg bg-[var(--color-paper-2)] border border-[var(--color-rule)]">
-                    <div className="text-xs font-bold text-[var(--color-ink)]">Live Reader Growth</div>
-                    <div className="text-[11px] text-[var(--color-ink-2)] mt-0.5">Track active subscriber counts, engagement rates, and unsubscribe NIPs.</div>
+                  <div className="p-3 rounded-lg bg-surface border border-line">
+                    <div className="text-xs font-bold text-fg">Live Reader Growth</div>
+                    <div className="text-[11px] text-fg-muted mt-0.5">Track active subscriber counts, engagement rates, and unsubscribe NIPs.</div>
                   </div>
-                  <div className="p-3 rounded-lg bg-[var(--color-paper-2)] border border-[var(--color-rule)]">
-                    <div className="text-xs font-bold text-[var(--color-ink)]">24 Timezone Windows</div>
-                    <div className="text-[11px] text-[var(--color-ink-2)] mt-0.5">Hourly queue dispatches deliver digests at 08:00 AM recipient local time.</div>
+                  <div className="p-3 rounded-lg bg-surface border border-line">
+                    <div className="text-xs font-bold text-fg">24 Timezone Windows</div>
+                    <div className="text-[11px] text-fg-muted mt-0.5">Hourly queue dispatches deliver digests at 08:00 AM recipient local time.</div>
                   </div>
-                  <div className="p-3 rounded-lg bg-[var(--color-paper-2)] border border-[var(--color-rule)]">
-                    <div className="text-xs font-bold text-[var(--color-ink)]">Pay-As-You-Go Credits</div>
-                    <div className="text-[11px] text-[var(--color-ink-2)] mt-0.5">Real-time Satoshi balance with one-click Lightning invoice top-ups.</div>
+                  <div className="p-3 rounded-lg bg-surface border border-line">
+                    <div className="text-xs font-bold text-fg">Pay-As-You-Go Credits</div>
+                    <div className="text-[11px] text-fg-muted mt-0.5">Real-time Satoshi balance with one-click Lightning invoice top-ups.</div>
                   </div>
                 </>
               )}
               {activeTourTab === 'providers' && (
                 <>
-                  <div className="p-3 rounded-lg bg-[var(--color-paper-2)] border border-[var(--color-rule)]">
-                    <div className="text-xs font-bold text-[var(--color-ink)]">Cloudflare Email & Resend</div>
-                    <div className="text-[11px] text-[var(--color-ink-2)] mt-0.5">Native worker sending or dedicated Resend/Mailchimp integration endpoints.</div>
+                  <div className="p-3 rounded-lg bg-surface border border-line">
+                    <div className="text-xs font-bold text-fg">Cloudflare Email & Resend</div>
+                    <div className="text-[11px] text-fg-muted mt-0.5">Native worker sending or dedicated Resend/Mailchimp integration endpoints.</div>
                   </div>
-                  <div className="p-3 rounded-lg bg-[var(--color-paper-2)] border border-[var(--color-rule)]">
-                    <div className="text-xs font-bold text-[var(--color-ink)]">Nostr Wallet Connect</div>
-                    <div className="text-[11px] text-[var(--color-ink-2)] mt-0.5">Automated satoshi top-ups via NIP-47 remote Lightning wallets.</div>
+                  <div className="p-3 rounded-lg bg-surface border border-line">
+                    <div className="text-xs font-bold text-fg">Nostr Wallet Connect</div>
+                    <div className="text-[11px] text-fg-muted mt-0.5">Automated satoshi top-ups via NIP-47 remote Lightning wallets.</div>
                   </div>
-                  <div className="p-3 rounded-lg bg-[var(--color-paper-2)] border border-[var(--color-rule)]">
-                    <div className="text-xs font-bold text-[var(--color-ink)]">AES-256-GCM Vault</div>
-                    <div className="text-[11px] text-[var(--color-ink-2)] mt-0.5">All API keys, secrets, and connection strings encrypted at rest at the edge.</div>
+                  <div className="p-3 rounded-lg bg-surface border border-line">
+                    <div className="text-xs font-bold text-fg">AES-256-GCM Vault</div>
+                    <div className="text-[11px] text-fg-muted mt-0.5">All API keys, secrets, and connection strings encrypted at rest at the edge.</div>
                   </div>
                 </>
               )}
@@ -754,21 +754,21 @@ function AppContent() {
       </section>
 
       {/* Templates Showcase: Inlined Email Layouts */}
-      <section id="templates" className="border-b border-[var(--color-rule)] py-20 bg-[var(--color-paper)]">
+      <section id="templates" className="border-b border-line py-20 bg-app">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="max-w-2xl">
-              <div className="text-xs font-mono font-bold text-[var(--color-accent)] uppercase tracking-wider">
+              <div className="text-xs font-mono font-bold text-brand uppercase tracking-wider">
                 Layout Engine
               </div>
-              <h2 className="mt-2 text-3xl font-bold tracking-tight text-[var(--color-ink)] sm:text-4xl">
+              <h2 className="mt-2 text-3xl font-bold tracking-tight text-fg sm:text-4xl">
                 4 Universal Email Templates
               </h2>
-              <p className="mt-3 text-sm text-[var(--color-ink-2)]">
+              <p className="mt-3 text-sm text-fg-muted">
                 Tested against 40+ mail clients with pre-inlined styles, high-contrast typography, and ASCII fallbacks.
               </p>
             </div>
-            <div className="text-xs font-mono text-[var(--color-ink-3)] font-medium">
+            <div className="text-xs font-mono text-fg-subtle font-medium">
               40+ mail clients tested • Zero tracking pixels
             </div>
           </div>
@@ -777,11 +777,11 @@ function AppContent() {
             {TEMPLATE_SHOWCASE.map((tmpl) => (
               <div
                 key={tmpl.slug}
-                className="group flex flex-col rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper-2)] overflow-hidden hover:border-[var(--color-accent)] hover:shadow-lg transition-all"
+                className="group flex flex-col rounded-xl border border-line bg-surface overflow-hidden hover:border-brand hover:shadow-lg transition-all"
               >
                 {/* Template Thumbnail with Zoom Trigger */}
                 <div
-                  className="relative h-48 bg-slate-950 overflow-hidden cursor-pointer border-b border-[var(--color-rule)]"
+                  className="relative h-48 bg-app overflow-hidden cursor-pointer border-b border-line"
                   onClick={() =>
                     setLightboxImage({
                       url: tmpl.image,
@@ -798,13 +798,13 @@ function AppContent() {
                     loading="lazy"
                   />
                   <div className="absolute top-2.5 right-2.5">
-                    <span className="rounded-full bg-slate-900/85 backdrop-blur-xs px-2.5 py-0.5 text-[10px] font-mono font-semibold text-white border border-slate-700 shadow-xs">
+                    <span className="rounded-full bg-surface/85 backdrop-blur-xs px-2.5 py-0.5 text-[10px] font-mono font-semibold text-white border border-line-strong shadow-xs">
                       {tmpl.badge}
                     </span>
                   </div>
-                  <div className="absolute inset-0 bg-slate-950/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/90 text-white text-[11px] font-mono border border-slate-700 shadow-md">
-                      <Maximize2 className="size-3 text-[var(--color-accent)]" />
+                  <div className="absolute inset-0 bg-app/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface/90 text-white text-[11px] font-mono border border-line-strong shadow-md">
+                      <Maximize2 className="size-3 text-brand" />
                       <span>Inspect Template</span>
                     </span>
                   </div>
@@ -814,19 +814,19 @@ function AppContent() {
                 <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
                   <div>
                     <div className="flex items-center justify-between">
-                      <h4 className="font-bold text-sm text-[var(--color-ink)]">{tmpl.name}</h4>
-                      <span className="text-[10px] font-mono text-[var(--color-accent)] font-semibold">{tmpl.category}</span>
+                      <h4 className="font-bold text-sm text-fg">{tmpl.name}</h4>
+                      <span className="text-[10px] font-mono text-brand font-semibold">{tmpl.category}</span>
                     </div>
-                    <p className="text-xs text-[var(--color-ink-2)] mt-1.5 leading-relaxed">
+                    <p className="text-xs text-fg-muted mt-1.5 leading-relaxed">
                       {tmpl.description}
                     </p>
                   </div>
 
-                  <div className="pt-3 border-t border-[var(--color-rule-subtle)] flex flex-wrap gap-1.5">
+                  <div className="pt-3 border-t border-line-subtle flex flex-wrap gap-1.5">
                     {tmpl.features.map((feat) => (
                       <span
                         key={feat}
-                        className="rounded bg-[var(--color-paper-3)] px-2 py-0.5 text-[10px] font-mono text-[var(--color-ink-2)]"
+                        className="rounded bg-raised px-2 py-0.5 text-[10px] font-mono text-fg-muted"
                       >
                         {feat}
                       </span>
@@ -840,33 +840,33 @@ function AppContent() {
       </section>
 
       {/* Sat-Based Pricing Section */}
-      <section id="pricing" className="border-b border-[var(--color-rule)] py-20 bg-[var(--color-paper)]">
+      <section id="pricing" className="border-b border-line py-20 bg-app">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto">
-            <div className="text-xs font-mono font-bold text-[var(--color-accent)] uppercase tracking-wider">
+            <div className="text-xs font-mono font-bold text-brand uppercase tracking-wider">
               Monetization
             </div>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-[var(--color-ink)] sm:text-4xl">
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-fg sm:text-4xl">
               Pay in Satoshis. No credit card subscriptions.
             </h2>
-            <p className="mt-3 text-sm text-[var(--color-ink-2)]">
+            <p className="mt-3 text-sm text-fg-muted">
               Top up credits on-demand via BOLT-11 Lightning invoices or automated NIP-47 Nostr Wallet Connect.
             </p>
           </div>
 
           <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-3">
             {/* Tier 1: Starter */}
-            <div className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-6 space-y-4 text-left shadow-xs hover:shadow-md transition-all">
-              <div className="text-xs font-mono font-bold text-[var(--color-ink-3)] uppercase">{STARTER_PACKAGE.name}</div>
+            <div className="rounded-xl border border-line bg-surface p-6 space-y-4 text-left shadow-xs hover:shadow-md transition-all">
+              <div className="text-xs font-mono font-bold text-fg-subtle uppercase">{STARTER_PACKAGE.name}</div>
               <div className="flex items-baseline gap-1">
-                <span className="text-3xl font-bold text-[var(--color-ink)]">{formatLandingNumber(STARTER_PACKAGE.priceSats)}</span>
-                <span className="text-xs font-mono font-bold text-[var(--color-accent)]">SATS</span>
+                <span className="text-3xl font-bold text-fg">{formatLandingNumber(STARTER_PACKAGE.priceSats)}</span>
+                <span className="text-xs font-mono font-bold text-brand">SATS</span>
               </div>
-              <p className="text-xs text-[var(--color-ink-2)]">
+              <p className="text-xs text-fg-muted">
                 {formatLandingNumber(STARTER_PACKAGE.credits)} Credits · {synthesesForCredits(STARTER_PACKAGE.credits)} AI syntheses or{' '}
                 {formatLandingNumber(deliveriesForCredits(STARTER_PACKAGE.credits))} email deliveries. Perfect for testing and individual dispatches.
               </p>
-              <ul className="text-xs text-[var(--color-ink-2)] space-y-2 pt-2 border-t border-[var(--color-rule-subtle)]">
+              <ul className="text-xs text-fg-muted space-y-2 pt-2 border-t border-line-subtle">
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="size-3.5 text-[var(--color-success)]" />
                   <span>4 Standard Email Templates</span>
@@ -878,62 +878,62 @@ function AppContent() {
               </ul>
               <button
                 onClick={() => handleOpenAuth('register')}
-                className="w-full rounded-lg border border-[var(--color-rule)] bg-[var(--color-paper)] py-2.5 text-xs font-bold text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors"
+                className="w-full rounded-lg border border-line bg-app py-2.5 text-xs font-bold text-fg hover:bg-raised transition-colors"
               >
                 Get Started
               </button>
             </div>
 
             {/* Tier 2: Creator Pro (Featured) */}
-            <div className="rounded-xl border-2 border-[var(--color-accent)] bg-[var(--color-paper-2)] p-6 space-y-4 text-left relative shadow-lg">
+            <div className="rounded-xl border-2 border-brand bg-surface p-6 space-y-4 text-left relative shadow-lg">
               {GROWTH_PACKAGE.popular && (
-                <div className="absolute -top-3 right-4 rounded-full bg-[var(--color-accent)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--color-accent-ink)] font-mono">
+                <div className="absolute -top-3 right-4 rounded-full bg-brand px-2.5 py-0.5 text-[10px] font-bold text-brand-ink font-mono">
                   POPULAR
                 </div>
               )}
-              <div className="text-xs font-mono font-bold text-[var(--color-accent)] uppercase">{GROWTH_PACKAGE.name}</div>
+              <div className="text-xs font-mono font-bold text-brand uppercase">{GROWTH_PACKAGE.name}</div>
               <div className="flex items-baseline gap-1">
-                <span className="text-3xl font-bold text-[var(--color-ink)]">{formatLandingNumber(GROWTH_PACKAGE.priceSats)}</span>
-                <span className="text-xs font-mono font-bold text-[var(--color-accent)]">SATS</span>
+                <span className="text-3xl font-bold text-fg">{formatLandingNumber(GROWTH_PACKAGE.priceSats)}</span>
+                <span className="text-xs font-mono font-bold text-brand">SATS</span>
               </div>
-              <p className="text-xs text-[var(--color-ink-2)]">
+              <p className="text-xs text-fg-muted">
                 {formatLandingNumber(GROWTH_PACKAGE.credits)} Credits · {synthesesForCredits(GROWTH_PACKAGE.credits)} AI syntheses or{' '}
                 {formatLandingNumber(deliveriesForCredits(GROWTH_PACKAGE.credits))} email deliveries. Designed for growing publications.
               </p>
-              <ul className="text-xs text-[var(--color-ink-2)] space-y-2 pt-2 border-t border-[var(--color-rule-subtle)]">
+              <ul className="text-xs text-fg-muted space-y-2 pt-2 border-t border-line-subtle">
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="size-3.5 text-[var(--color-accent)]" />
+                  <CheckCircle2 className="size-3.5 text-brand" />
                   <span>Multi-Lingual AI Translation</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="size-3.5 text-[var(--color-accent)]" />
+                  <CheckCircle2 className="size-3.5 text-brand" />
                   <span>24 Timezone Distribution</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="size-3.5 text-[var(--color-accent)]" />
+                  <CheckCircle2 className="size-3.5 text-brand" />
                   <span>Custom Outgoing Webhooks</span>
                 </li>
               </ul>
               <button
                 onClick={() => handleOpenAuth('nip07')}
-                className="w-full rounded-lg bg-[var(--color-accent)] py-2.5 text-xs font-bold text-[var(--color-accent-ink)] hover:bg-[var(--color-accent-hover)] transition-all shadow-sm"
+                className="w-full rounded-lg bg-brand py-2.5 text-xs font-bold text-brand-ink hover:bg-brand-strong transition-all shadow-sm"
               >
                 Top Up with Lightning
               </button>
             </div>
 
             {/* Tier 3: Scale Publisher */}
-            <div className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-6 space-y-4 text-left shadow-xs hover:shadow-md transition-all">
-              <div className="text-xs font-mono font-bold text-[var(--color-ink-3)] uppercase">{PRO_PACKAGE.name}</div>
+            <div className="rounded-xl border border-line bg-surface p-6 space-y-4 text-left shadow-xs hover:shadow-md transition-all">
+              <div className="text-xs font-mono font-bold text-fg-subtle uppercase">{PRO_PACKAGE.name}</div>
               <div className="flex items-baseline gap-1">
-                <span className="text-3xl font-bold text-[var(--color-ink)]">{formatLandingNumber(PRO_PACKAGE.priceSats)}</span>
-                <span className="text-xs font-mono font-bold text-[var(--color-accent)]">SATS</span>
+                <span className="text-3xl font-bold text-fg">{formatLandingNumber(PRO_PACKAGE.priceSats)}</span>
+                <span className="text-xs font-mono font-bold text-brand">SATS</span>
               </div>
-              <p className="text-xs text-[var(--color-ink-2)]">
+              <p className="text-xs text-fg-muted">
                 {formatLandingNumber(PRO_PACKAGE.credits)} Credits · {synthesesForCredits(PRO_PACKAGE.credits)} AI syntheses or{' '}
                 {formatLandingNumber(deliveriesForCredits(PRO_PACKAGE.credits))} email deliveries. Dedicated relay priority and custom Resend/Mailchimp integration endpoints.
               </p>
-              <ul className="text-xs text-[var(--color-ink-2)] space-y-2 pt-2 border-t border-[var(--color-rule-subtle)]">
+              <ul className="text-xs text-fg-muted space-y-2 pt-2 border-t border-line-subtle">
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="size-3.5 text-[var(--color-success)]" />
                   <span>Unlimited Relay Subscriptions</span>
@@ -945,7 +945,7 @@ function AppContent() {
               </ul>
               <button
                 onClick={() => handleOpenAuth('register')}
-                className="w-full rounded-lg border border-[var(--color-rule)] bg-[var(--color-paper)] py-2.5 text-xs font-bold text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors"
+                className="w-full rounded-lg border border-line bg-app py-2.5 text-xs font-bold text-fg hover:bg-raised transition-colors"
               >
                 Get Started
               </button>
@@ -955,26 +955,26 @@ function AppContent() {
       </section>
 
       {/* Ft5 Statement Footer */}
-      <footer className="py-12 bg-[var(--color-paper)] text-xs text-[var(--color-ink-2)]">
+      <footer className="py-12 bg-app text-xs text-fg-muted">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-4 pb-8 border-b border-[var(--color-rule)]">
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-4 pb-8 border-b border-line">
             {/* Col 1 */}
             <div className="space-y-3">
               <div className="flex items-center gap-2">
-                <div className="flex size-7 items-center justify-center rounded bg-[var(--color-paper-2)] border border-[var(--color-rule)] text-[var(--color-accent)]">
+                <div className="flex size-7 items-center justify-center rounded bg-surface border border-line text-brand">
                   <Radio className="size-4" />
                 </div>
-                <span className="font-bold text-[var(--color-ink)]">NostrLetter</span>
+                <span className="font-bold text-fg">NostrLetter</span>
               </div>
-              <p className="text-xs text-[var(--color-ink-2)] leading-relaxed">
+              <p className="text-xs text-fg-muted leading-relaxed">
                 Autonomous AI newsletter digests synthesized from Nostr notes. Decentralized identity, Lightning monetization.
               </p>
             </div>
 
             {/* Col 2: Supported NIPs */}
             <div className="space-y-2">
-              <div className="font-mono text-xs font-bold text-[var(--color-ink)]">Supported NIPs</div>
-              <ul className="space-y-1 font-mono text-[11px] text-[var(--color-ink-2)]">
+              <div className="font-mono text-xs font-bold text-fg">Supported NIPs</div>
+              <ul className="space-y-1 font-mono text-[11px] text-fg-muted">
                 <li>• NIP-01: Base Protocol & Signatures</li>
                 <li>• NIP-07: Browser Extension Auth</li>
                 <li>• NIP-23: Long-Form Content</li>
@@ -986,8 +986,8 @@ function AppContent() {
 
             {/* Col 3: Architecture & Edge */}
             <div className="space-y-2">
-              <div className="font-mono text-xs font-bold text-[var(--color-ink)]">Edge Infrastructure</div>
-              <ul className="space-y-1 text-[11px] text-[var(--color-ink-2)]">
+              <div className="font-mono text-xs font-bold text-fg">Edge Infrastructure</div>
+              <ul className="space-y-1 text-[11px] text-fg-muted">
                 <li>• Cloudflare Workers & D1 Database</li>
                 <li>• Cloudflare Queues (24 TZ Windows)</li>
                 <li>• Google Gemini 3 Multi-Lingual AI</li>
@@ -997,15 +997,15 @@ function AppContent() {
 
             {/* Col 4: Open Source */}
             <div className="space-y-2">
-              <div className="font-mono text-xs font-bold text-[var(--color-ink)]">Open Source</div>
-              <p className="text-[11px] text-[var(--color-ink-2)]">
+              <div className="font-mono text-xs font-bold text-fg">Open Source</div>
+              <p className="text-[11px] text-fg-muted">
                 MIT Licensed. Built for the global Nostr & Bitcoin developer community.
               </p>
               <a
                 href="https://github.com/delirehberi/nostr-newsletter"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[var(--color-accent)] hover:underline pt-1 font-medium"
+                className="inline-flex items-center gap-1 text-brand hover:underline pt-1 font-medium"
               >
                 <span>View on GitHub</span>
                 <ExternalLink className="size-3" />
@@ -1013,17 +1013,17 @@ function AppContent() {
             </div>
           </div>
 
-          <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-[var(--color-ink-3)]">
+          <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-fg-subtle">
             <div>
               &copy; {new Date().getFullYear()} Nostr Newsletter. Zero tracking pixels. Zero telemetry sellouts.
             </div>
             <div className="flex items-center gap-4">
-              <span className="flex items-center gap-1 text-[var(--color-ink-2)]">
+              <span className="flex items-center gap-1 text-fg-muted">
                 <Lock className="size-3 text-[var(--color-success)]" /> Encrypted at rest
               </span>
               <span>•</span>
-              <span className="flex items-center gap-1 text-[var(--color-ink-2)]">
-                <Zap className="size-3 text-[var(--color-accent)]" /> Bitcoin Lightning Native
+              <span className="flex items-center gap-1 text-fg-muted">
+                <Zap className="size-3 text-brand" /> Bitcoin Lightning Native
               </span>
             </div>
           </div>
@@ -1040,21 +1040,21 @@ function AppContent() {
       {/* High-Resolution Template & App Screenshot Lightbox Modal */}
       {lightboxImage && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-sm animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-app/85 backdrop-blur-sm animate-in fade-in duration-200"
           onClick={() => setLightboxImage(null)}
           role="dialog"
           aria-modal="true"
         >
           <div
-            className="relative flex flex-col max-h-[92vh] max-w-5xl w-full rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden"
+            className="relative flex flex-col max-h-[92vh] max-w-5xl w-full rounded-2xl bg-surface border border-line-strong shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-800 bg-slate-950/90">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-line bg-app/90">
               <div className="flex items-center gap-3">
                 <h3 className="text-sm font-bold text-white">{lightboxImage.title}</h3>
                 {lightboxImage.category && (
-                  <span className="rounded-full bg-slate-800 px-2.5 py-0.5 text-[10px] font-mono text-[var(--color-accent)] border border-slate-700">
+                  <span className="rounded-full bg-raised px-2.5 py-0.5 text-[10px] font-mono text-brand border border-line-strong">
                     {lightboxImage.category}
                   </span>
                 )}
@@ -1064,14 +1064,14 @@ function AppContent() {
                   href={lightboxImage.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono text-slate-400 hover:text-white transition-colors"
+                  className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono text-fg-muted hover:text-white transition-colors"
                 >
                   <span>Open Full Size</span>
                   <ExternalLink className="size-3" />
                 </a>
                 <button
                   onClick={() => setLightboxImage(null)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                  className="rounded-lg p-1.5 text-fg-muted hover:text-white hover:bg-raised transition-colors"
                   aria-label="Close modal"
                 >
                   <X className="size-4" />
@@ -1080,19 +1080,19 @@ function AppContent() {
             </div>
 
             {/* Modal Image Container */}
-            <div className="flex-1 overflow-auto p-4 bg-slate-950/50 flex items-center justify-center">
+            <div className="flex-1 overflow-auto p-4 bg-app/50 flex items-center justify-center">
               <img
                 src={lightboxImage.url}
                 alt={lightboxImage.title}
-                className="max-h-[68vh] w-auto max-w-full object-contain rounded-lg border border-slate-800 shadow-lg"
+                className="max-h-[68vh] w-auto max-w-full object-contain rounded-lg border border-line shadow-lg"
               />
             </div>
 
             {/* Modal Footer Description */}
             {lightboxImage.description && (
-              <div className="px-5 py-3 border-t border-slate-800 bg-slate-950/80 text-xs text-slate-300 leading-relaxed flex items-center justify-between">
+              <div className="px-5 py-3 border-t border-line bg-app/80 text-xs text-fg-body leading-relaxed flex items-center justify-between">
                 <span>{lightboxImage.description}</span>
-                <span className="text-[10px] font-mono text-slate-500 shrink-0 ml-4 hidden sm:inline">
+                <span className="text-[10px] font-mono text-fg-subtle shrink-0 ml-4 hidden sm:inline">
                   ESC or click outside to dismiss
                 </span>
               </div>

@@ -163,9 +163,9 @@ export function BillingView() {
 
         <button
           onClick={() => setIsTopUpOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2 text-xs font-bold text-slate-950 shadow-md shadow-amber-500/20 hover:opacity-95"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2 text-xs font-bold text-fg-inverse shadow-md shadow-amber-500/20 hover:opacity-95"
         >
-          <Zap className="size-3.5 fill-slate-950" />
+          <Zap className="size-3.5 fill-app" />
           <span>Top Up Credits</span>
         </button>
       </div>
@@ -192,7 +192,7 @@ export function BillingView() {
               <Gift className="size-4" />
               Claim {starter.credits} free starter credits
             </div>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-fg-muted">
               Verify a NIP-05 identifier that points to your pubkey. Each account and each identifier can claim once.
             </p>
             <input
@@ -201,7 +201,7 @@ export function BillingView() {
               onChange={(e) => setStarterNip05(e.target.value)}
               placeholder="name@yourdomain.com"
               aria-label="NIP-05 identifier"
-              className="mt-3 w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+              className="mt-3 w-full rounded-lg border border-line bg-app px-3 py-2 font-mono text-xs text-fg-soft focus:border-emerald-500 focus:outline-none"
             />
           </div>
           <button
@@ -217,43 +217,43 @@ export function BillingView() {
 
       {/* Balance Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-amber-500/30 bg-gradient-to-b from-amber-500/10 to-slate-900/60 p-5">
+        <div className="rounded-2xl border border-amber-500/30 bg-gradient-to-b from-amber-500/10 to-surface/60 p-5">
           <span className="text-xs font-semibold text-amber-400">Available Credits</span>
           <div className="mt-2 text-3xl font-bold text-white">
             {balanceCredits.toLocaleString()}
           </div>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-fg-muted">
             ≈ {Math.round(balanceCredits * CUSTOM_CREDIT_PRICE_SATS).toLocaleString()} Satoshis
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
-          <span className="text-xs font-semibold text-slate-400">Total Credits Purchased</span>
+        <div className="rounded-2xl border border-line bg-surface/60 p-5">
+          <span className="text-xs font-semibold text-fg-muted">Total Credits Purchased</span>
           <div className="mt-2 text-2xl font-bold text-white">
             {ledger?.totalPurchased?.toLocaleString() || 0}
           </div>
-          <p className="mt-1 text-xs text-slate-500">Lifetime purchases</p>
+          <p className="mt-1 text-xs text-fg-subtle">Lifetime purchases</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
-          <span className="text-xs font-semibold text-slate-400">Total Credits Consumed</span>
+        <div className="rounded-2xl border border-line bg-surface/60 p-5">
+          <span className="text-xs font-semibold text-fg-muted">Total Credits Consumed</span>
           <div className="mt-2 text-2xl font-bold text-white">
             {ledger?.totalConsumed?.toLocaleString() || 0}
           </div>
-          <p className="mt-1 text-xs text-slate-500">AI generation & email dispatches</p>
+          <p className="mt-1 text-xs text-fg-subtle">AI generation & email dispatches</p>
         </div>
       </div>
 
       {/* NIP-47 (NWC) Card */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 space-y-4">
+      <div className="rounded-2xl border border-line bg-surface/60 p-6 space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
+            <div className="flex size-9 items-center justify-center rounded-xl bg-brand/10 text-brand-text border border-brand/20">
               <Radio className="size-4.5" />
             </div>
             <div>
               <h3 className="font-bold text-white text-sm">Nostr Wallet Connect (NIP-47)</h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-fg-muted">
                 Connect your Lightning wallet (Alby Hub, Umbrel, Mutiny) for 1-click automatic refills.
               </p>
             </div>
@@ -267,16 +267,16 @@ export function BillingView() {
         </div>
 
         {ledger?.nwcConnected ? (
-          <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950 p-4">
+          <div className="flex items-center justify-between rounded-xl border border-line bg-app p-4">
             <div className="text-xs">
-              <span className="text-slate-400">Wallet Pubkey: </span>
-              <code className="font-mono text-purple-300">
+              <span className="text-fg-muted">Wallet Pubkey: </span>
+              <code className="font-mono text-brand-soft">
                 {ledger.nwcWalletPubkey ? `${ledger.nwcWalletPubkey.slice(0, 16)}...` : 'Connected'}
               </code>
             </div>
             <button
               onClick={() => setIsNwcDisconnectPending(true)}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-rose-400 hover:bg-rose-950/30"
+              className="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-rose-400 hover:bg-rose-950/30"
             >
               Disconnect Wallet
             </button>
@@ -288,12 +288,12 @@ export function BillingView() {
               value={nwcUri}
               onChange={(e) => setNwcUri(e.target.value)}
               placeholder="nostr+walletconnect://... or nostrconnect://..."
-              className="flex-1 rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 text-xs font-mono text-white placeholder-slate-600 focus:border-purple-500 focus:outline-none"
+              className="flex-1 rounded-xl border border-line bg-app px-3.5 py-2 text-xs font-mono text-white placeholder-fg-faint focus:border-brand focus:outline-none"
             />
             <button
               type="submit"
               disabled={isConnectingNwc || !nwcUri.trim()}
-              className="rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-500 disabled:opacity-50"
+              className="rounded-xl bg-brand-strong px-4 py-2 text-xs font-semibold text-white hover:bg-brand disabled:opacity-50"
             >
               {isConnectingNwc ? 'Connecting...' : 'Connect NWC'}
             </button>
@@ -302,15 +302,15 @@ export function BillingView() {
       </div>
 
       {/* Credit Ledger History */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 space-y-4">
+      <div className="rounded-2xl border border-line bg-surface/60 p-6 space-y-4">
         <div className="flex items-center gap-2">
-          <History className="size-4.5 text-purple-400" />
+          <History className="size-4.5 text-brand-text" />
           <h3 className="font-bold text-white text-base">Transaction Ledger</h3>
         </div>
 
-        <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950/60">
+        <div className="overflow-hidden rounded-xl border border-line bg-app/60">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-800 bg-slate-950 text-slate-400 font-semibold">
+            <thead className="border-b border-line bg-app text-fg-muted font-semibold">
               <tr>
                 <th className="px-4 py-3">Type</th>
                 <th className="px-4 py-3">Description</th>
@@ -319,11 +319,11 @@ export function BillingView() {
                 <th className="px-4 py-3 text-right">Date</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody className="divide-y divide-line/60">
               {isLoading ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-500">
-                    <Loader2 className="mx-auto size-5 animate-spin text-purple-400 mb-1" />
+                  <td colSpan={5} className="py-8 text-center text-fg-subtle">
+                    <Loader2 className="mx-auto size-5 animate-spin text-brand-text mb-1" />
                     <span>Loading transactions...</span>
                   </td>
                 </tr>
@@ -343,13 +343,13 @@ export function BillingView() {
                 </tr>
               ) : !ledger?.transactions || ledger.transactions.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-500">
+                  <td colSpan={5} className="py-8 text-center text-fg-subtle">
                     No transactions recorded yet.
                   </td>
                 </tr>
               ) : (
                 ledger.transactions.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-slate-800/30">
+                  <tr key={tx.id} className="hover:bg-raised/30">
                     <td className="px-4 py-3">
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
@@ -361,18 +361,18 @@ export function BillingView() {
                         {tx.type}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-slate-300">{tx.description}</td>
+                    <td className="px-4 py-3 text-fg-body">{tx.description}</td>
                     <td className="px-4 py-3 font-bold">
                       <span
                         className={
-                          tx.amountCredits > 0 ? 'text-emerald-400' : 'text-slate-300'
+                          tx.amountCredits > 0 ? 'text-emerald-400' : 'text-fg-body'
                         }
                       >
                         {tx.amountCredits > 0 ? `+${tx.amountCredits}` : tx.amountCredits}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-slate-400">{tx.balanceAfter}</td>
-                    <td className="px-4 py-3 text-right text-slate-500">
+                    <td className="px-4 py-3 text-fg-muted">{tx.balanceAfter}</td>
+                    <td className="px-4 py-3 text-right text-fg-subtle">
                       {formatDate(tx.createdAt)}
                     </td>
                   </tr>
@@ -382,7 +382,7 @@ export function BillingView() {
           </table>
         </div>
         {ledgerTotalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-slate-800 px-4 py-3 text-xs text-slate-400">
+          <div className="flex items-center justify-between border-t border-line px-4 py-3 text-xs text-fg-muted">
             <div>
               Showing page <strong className="text-white">{ledgerPage}</strong> of{' '}
               <strong className="text-white">{ledgerTotalPages}</strong> ({ledger?.transactionTotal ?? 0} transactions)
@@ -392,7 +392,7 @@ export function BillingView() {
                 type="button"
                 onClick={() => setLedgerPage((current) => Math.max(1, current - 1))}
                 disabled={ledgerPage === 1}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-slate-300 hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-slate-950"
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-app px-2.5 py-1 text-fg-body hover:bg-raised disabled:opacity-40 disabled:hover:bg-app"
               >
                 <ChevronLeft className="size-3.5" />
                 <span>Previous</span>
@@ -401,7 +401,7 @@ export function BillingView() {
                 type="button"
                 onClick={() => setLedgerPage((current) => Math.min(ledgerTotalPages, current + 1))}
                 disabled={ledgerPage === ledgerTotalPages}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-slate-300 hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-slate-950"
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-app px-2.5 py-1 text-fg-body hover:bg-raised disabled:opacity-40 disabled:hover:bg-app"
               >
                 <span>Next</span>
                 <ChevronRight className="size-3.5" />

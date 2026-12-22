@@ -247,7 +247,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
             setIsWizardOpen(true);
             setWizardStep(1);
           }}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-500 shadow-md shadow-purple-600/30"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-strong px-4 py-2 text-xs font-semibold text-white hover:bg-brand shadow-md shadow-brand-strong/30"
         >
           <Plus className="size-3.5" />
           <span>New Campaign</span>
@@ -259,8 +259,8 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
       {/* Campaigns List */}
       <div className="space-y-4">
         {isLoading ? (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-12 text-center text-slate-500">
-            <Loader2 className="mx-auto size-6 animate-spin text-purple-400 mb-2" />
+          <div className="rounded-2xl border border-line bg-surface/60 p-12 text-center text-fg-subtle">
+            <Loader2 className="mx-auto size-6 animate-spin text-brand-text mb-2" />
             <span>Loading campaigns...</span>
           </div>
         ) : loadError ? (
@@ -279,8 +279,8 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
             </button>
           </div>
         ) : campaigns.length === 0 ? (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-12 text-center text-slate-500">
-            <Send className="mx-auto size-8 text-slate-700 mb-2" />
+          <div className="rounded-2xl border border-line bg-surface/60 p-12 text-center text-fg-subtle">
+            <Send className="mx-auto size-8 text-fg-dim mb-2" />
             <div className="font-semibold text-white">No campaigns scheduled</div>
             <p className="mt-1 text-xs">
               Click &quot;New Campaign&quot; to launch an edition to your subscriber list.
@@ -290,13 +290,13 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
           campaigns.map((camp) => (
             <div
               key={camp.id}
-              className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4"
+              className="rounded-2xl border border-line bg-surface/60 p-5 space-y-4"
             >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h3 className="font-bold text-white text-base">{camp.name}</h3>
-                  <div className="text-xs text-slate-400 mt-0.5">
-                    {camp.newsletter?.title || 'Edition'} • Mode: <span className="text-purple-300">{camp.dispatchMode}</span>
+                  <div className="text-xs text-fg-muted mt-0.5">
+                    {camp.newsletter?.title || 'Edition'} • Mode: <span className="text-brand-soft">{camp.dispatchMode}</span>
                   </div>
                 </div>
 
@@ -306,7 +306,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                   {(camp.status === 'scheduled' || camp.status === 'dispatching') && (
                     <button
                       onClick={() => setCampaignIdPendingCancel(camp.id)}
-                      className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-medium text-rose-400 hover:bg-rose-950/40"
+                      className="rounded-lg border border-line-strong bg-app px-2.5 py-1 text-xs font-medium text-rose-400 hover:bg-rose-950/40"
                     >
                       Cancel
                     </button>
@@ -315,21 +315,21 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
               </div>
 
               {/* Progress & Stats Bar */}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 rounded-xl border border-line bg-app p-3 text-xs">
                 <div>
-                  <span className="text-slate-500">Recipients</span>
+                  <span className="text-fg-subtle">Recipients</span>
                   <div className="font-bold text-white mt-0.5">{camp.recipientCount}</div>
                 </div>
                 <div>
-                  <span className="text-slate-500">Dispatched</span>
+                  <span className="text-fg-subtle">Dispatched</span>
                   <div className="font-bold text-indigo-400 mt-0.5">{camp.sentCount}</div>
                 </div>
                 <div>
-                  <span className="text-slate-500">Delivered</span>
+                  <span className="text-fg-subtle">Delivered</span>
                   <div className="font-bold text-emerald-400 mt-0.5">{camp.deliveredCount}</div>
                 </div>
                 <div>
-                  <span className="text-slate-500">Credits</span>
+                  <span className="text-fg-subtle">Credits</span>
                   <div className="font-bold text-amber-400 mt-0.5">{camp.creditCost}</div>
                 </div>
               </div>
@@ -337,7 +337,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
           ))
         )}
         {campaignTotalPages > 1 && (
-          <div className="flex items-center justify-between rounded-2xl border border-slate-800 bg-slate-900/60 px-4 py-3 text-xs text-slate-400">
+          <div className="flex items-center justify-between rounded-2xl border border-line bg-surface/60 px-4 py-3 text-xs text-fg-muted">
             <div>
               Showing page <strong className="text-white">{campaignPage}</strong> of{' '}
               <strong className="text-white">{campaignTotalPages}</strong> ({campaignTotal} campaigns)
@@ -347,7 +347,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                 type="button"
                 onClick={() => setCampaignPage((current) => Math.max(1, current - 1))}
                 disabled={campaignPage === 1}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-slate-300 hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-slate-950"
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-app px-2.5 py-1 text-fg-body hover:bg-raised disabled:opacity-40 disabled:hover:bg-app"
               >
                 <ChevronLeft className="size-3.5" />
                 <span>Previous</span>
@@ -356,7 +356,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                 type="button"
                 onClick={() => setCampaignPage((current) => Math.min(campaignTotalPages, current + 1))}
                 disabled={campaignPage === campaignTotalPages}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-slate-300 hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-slate-950"
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-app px-2.5 py-1 text-fg-body hover:bg-raised disabled:opacity-40 disabled:hover:bg-app"
               >
                 <span>Next</span>
                 <ChevronRight className="size-3.5" />
@@ -388,7 +388,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
               : 'Step 3: Review & Schedule'
           }
           leading={
-            <span className="flex size-6 items-center justify-center rounded-full bg-purple-600 text-xs font-bold text-white">
+            <span className="flex size-6 items-center justify-center rounded-full bg-brand-strong text-xs font-bold text-white">
               {wizardStep}
             </span>
           }
@@ -404,7 +404,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
           {wizardStep === 1 && (
             <div className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-fg-body mb-1">
                   Campaign Name *
                 </label>
                 <input
@@ -412,17 +412,17 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                   value={campaignName}
                   onChange={(e) => setCampaignName(e.target.value)}
                   placeholder="Weekly Nostr Digest #42"
-                  className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                  className="w-full rounded-xl border border-line bg-app px-3 py-2 text-xs text-white focus:border-brand focus:outline-none"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-fg-body mb-1">
                   Select Newsletter Draft / Edition *
                 </label>
                 {newsletters.length === 0 ? (
-                  <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-xs text-slate-400 text-center">
+                  <div className="rounded-xl border border-line bg-app p-4 text-xs text-fg-muted text-center">
                     No ready newsletters found. Create an edition in Studio first.
                   </div>
                 ) : (
@@ -436,14 +436,14 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                           setSelectedNewsletterId(n.id);
                           if (!subject) setSubject(n.title);
                         }}
-                        className={`block w-full cursor-pointer rounded-xl border p-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 ${
+                        className={`block w-full cursor-pointer rounded-xl border p-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-text focus-visible:ring-offset-2 focus-visible:ring-offset-app ${
                           selectedNewsletterId === n.id
-                            ? 'border-purple-500 bg-purple-500/10'
-                            : 'border-slate-800 bg-slate-950 hover:border-slate-700'
+                            ? 'border-brand bg-brand/10'
+                            : 'border-line bg-app hover:border-line-strong'
                         }`}
                       >
                         <span className="block text-xs font-semibold text-white">{n.title}</span>
-                        <span className="mt-0.5 block text-[10px] text-slate-400">
+                        <span className="mt-0.5 block text-[10px] text-fg-muted">
                           Edition #{n.editionNumber} • {n.templateSlug}
                         </span>
                       </button>
@@ -459,7 +459,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                   setWizardStep(2);
                 }}
                 disabled={!campaignName.trim() || !selectedNewsletterId}
-                className="w-full rounded-xl bg-purple-600 py-2.5 text-xs font-semibold text-white hover:bg-purple-500 disabled:opacity-50"
+                className="w-full rounded-xl bg-brand-strong py-2.5 text-xs font-semibold text-white hover:bg-brand disabled:opacity-50"
               >
                 Next: Schedule Settings
               </button>
@@ -470,7 +470,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
           {wizardStep === 2 && (
             <div className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-fg-body mb-1">
                   Delivery Driver & Configuration
                 </label>
                 {providers.length > 0 ? (
@@ -488,7 +488,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                           setReplyTo(matched.replyTo || '');
                         }
                       }}
-                      className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                      className="w-full rounded-xl border border-line bg-app px-3 py-2 text-xs text-white focus:border-brand focus:outline-none"
                     >
                       {providers.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -507,15 +507,15 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                         </span>
                       </div>
                     ) : (
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-fg-muted">
                         Only verified Resend or Mailchimp keys can send. Changing a key&apos;s From Email address in Settings resets verification until you verify it again.
                       </p>
                     )}
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] text-slate-300 leading-relaxed">
+                  <div className="rounded-xl border border-line bg-app p-3 text-[11px] text-fg-body leading-relaxed">
                     <div className="font-semibold text-white">Built-in Platform Delivery</div>
-                    <p className="mt-1 text-slate-400">
+                    <p className="mt-1 text-fg-muted">
                       No Resend or Mailchimp provider key is connected, so this campaign will use your built-in platform sender address (charged email delivery credits). To send from your own domain, connect and <strong>verify</strong> a Resend or Mailchimp key in <strong>Settings</strong>.
                     </p>
                   </div>
@@ -523,13 +523,13 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
               </div>
 
               {/* Sender Identity Section */}
-              <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 space-y-3">
-                <div className="text-xs font-semibold text-slate-300">
+              <div className="rounded-xl border border-line bg-app/60 p-3.5 space-y-3">
+                <div className="text-xs font-semibold text-fg-body">
                   Sender Identity & Subject Line
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                  <label className="block text-[11px] font-medium text-fg-muted mb-1">
                     Subject Line *
                   </label>
                   <input
@@ -537,14 +537,14 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
                     placeholder="Weekly Nostr Digest #42"
-                    className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-white placeholder-slate-600 focus:border-purple-500 focus:outline-none"
+                    className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-white placeholder-fg-faint focus:border-brand focus:outline-none"
                     required
                   />
                 </div>
 
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                    <label className="block text-[11px] font-medium text-fg-muted mb-1">
                       From / Sender Name
                     </label>
                     <input
@@ -552,12 +552,12 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                       value={fromName}
                       onChange={(e) => setFromName(e.target.value)}
                       placeholder="Nostr Digest"
-                      className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-white placeholder-slate-600 focus:border-purple-500 focus:outline-none"
+                      className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-white placeholder-fg-faint focus:border-brand focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                    <label className="block text-[11px] font-medium text-fg-muted mb-1">
                       {providers.length > 0 ? 'From Email Address *' : 'From Email Address'}
                     </label>
                     <input
@@ -570,14 +570,14 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                           : 'Managed by built-in platform sender'
                       }
                       disabled={providers.length === 0}
-                      className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-white placeholder-slate-600 focus:border-purple-500 focus:outline-none disabled:opacity-60"
+                      className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-white placeholder-fg-faint focus:border-brand focus:outline-none disabled:opacity-60"
                       required={providers.length > 0}
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                  <label className="block text-[11px] font-medium text-fg-muted mb-1">
                     Reply-To Email (Optional)
                   </label>
                   <input
@@ -585,21 +585,21 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                     value={replyTo}
                     onChange={(e) => setReplyTo(e.target.value)}
                     placeholder="contact@yourdomain.com"
-                    className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-white placeholder-slate-600 focus:border-purple-500 focus:outline-none"
+                    className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-white placeholder-fg-faint focus:border-brand focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                <label className="block text-xs font-semibold text-fg-body mb-1.5">
                   Dispatch Mode
                 </label>
                 <div className="space-y-2">
                   <label
-                    className={`block cursor-pointer rounded-xl border p-3 transition-all has-focus-visible:ring-2 has-focus-visible:ring-purple-400 has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-slate-950 ${
+                    className={`block cursor-pointer rounded-xl border p-3 transition-all has-focus-visible:ring-2 has-focus-visible:ring-brand-text has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-app ${
                       dispatchMode === 'timezone_window'
-                        ? 'border-purple-500 bg-purple-500/10'
-                        : 'border-slate-800 bg-slate-950 hover:border-slate-700'
+                        ? 'border-brand bg-brand/10'
+                        : 'border-line bg-app hover:border-line-strong'
                     }`}
                   >
                     <input
@@ -614,16 +614,16 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                       <Globe className="size-4 text-emerald-400" />
                       <span className="text-xs font-bold text-white">Timezone Windowed</span>
                     </span>
-                    <span className="mt-1 block text-[11px] text-slate-400">
+                    <span className="mt-1 block text-[11px] text-fg-muted">
                       Hourly edge queues send at 08:00 AM in each subscriber&apos;s local timezone.
                     </span>
                   </label>
 
                   <label
-                    className={`block cursor-pointer rounded-xl border p-3 transition-all has-focus-visible:ring-2 has-focus-visible:ring-purple-400 has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-slate-950 ${
+                    className={`block cursor-pointer rounded-xl border p-3 transition-all has-focus-visible:ring-2 has-focus-visible:ring-brand-text has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-app ${
                       dispatchMode === 'immediate'
-                        ? 'border-purple-500 bg-purple-500/10'
-                        : 'border-slate-800 bg-slate-950 hover:border-slate-700'
+                        ? 'border-brand bg-brand/10'
+                        : 'border-line bg-app hover:border-line-strong'
                     }`}
                   >
                     <input
@@ -638,7 +638,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                       <Send className="size-4 text-indigo-400" />
                       <span className="text-xs font-bold text-white">Immediate Dispatch</span>
                     </span>
-                    <span className="mt-1 block text-[11px] text-slate-400">
+                    <span className="mt-1 block text-[11px] text-fg-muted">
                       Dispatch to all subscribers concurrently right now.
                     </span>
                   </label>
@@ -651,14 +651,14 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                     setStatusMessage(null);
                     setWizardStep(1);
                   }}
-                  className="flex-1 rounded-xl border border-slate-800 bg-slate-950 py-2.5 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                  className="flex-1 rounded-xl border border-line bg-app py-2.5 text-xs font-semibold text-fg-body hover:bg-raised"
                 >
                   Back
                 </button>
                 <button
                   onClick={handleEstimate}
                   disabled={isEstimating}
-                  className="flex-1 rounded-xl bg-purple-600 py-2.5 text-xs font-semibold text-white hover:bg-purple-500 disabled:opacity-50"
+                  className="flex-1 rounded-xl bg-brand-strong py-2.5 text-xs font-semibold text-white hover:bg-brand disabled:opacity-50"
                 >
                   {isEstimating ? 'Estimating...' : 'Review Cost'}
                 </button>
@@ -669,33 +669,33 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
           {/* Step 3: Review & Schedule */}
           {wizardStep === 3 && estimation && (
             <div className="mt-4 space-y-4">
-              <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 space-y-3 text-xs">
+              <div className="rounded-xl border border-line bg-app p-4 space-y-3 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-slate-400">From / Sender:</span>
+                  <span className="text-fg-muted">From / Sender:</span>
                   <span className="font-semibold text-white font-mono">
                     {fromName ? `${fromName} <${resolvedReviewFrom}>` : resolvedReviewFrom}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Subject:</span>
+                  <span className="text-fg-muted">Subject:</span>
                   <span className="font-semibold text-white truncate max-w-[200px]">
                     {subject || campaignName}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Audience:</span>
+                  <span className="text-fg-muted">Audience:</span>
                   <span className="font-bold text-white">
                     {estimation.totalEligibleSubscribers} {paidTierIds ? 'paid subscribers' : 'subscribers'}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Credit Cost:</span>
+                  <span className="text-fg-muted">Credit Cost:</span>
                   <span className="font-bold text-amber-400">
                     {estimation.estimatedCreditCost} Credits
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Available Balance:</span>
+                  <span className="text-fg-muted">Available Balance:</span>
                   <span className="font-bold text-white">
                     {balanceCredits.toLocaleString()} Credits
                   </span>
@@ -708,14 +708,14 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                     setStatusMessage(null);
                     setWizardStep(2);
                   }}
-                  className="flex-1 rounded-xl border border-slate-800 bg-slate-950 py-2.5 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                  className="flex-1 rounded-xl border border-line bg-app py-2.5 text-xs font-semibold text-fg-body hover:bg-raised"
                 >
                   Back
                 </button>
                 <button
                   onClick={handleScheduleCampaign}
                   disabled={isSubmitting || !estimation.hasSufficientCredits}
-                  className="flex-1 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 py-2.5 text-xs font-bold text-white hover:opacity-95 disabled:opacity-40"
+                  className="flex-1 rounded-xl bg-gradient-to-r from-brand-strong to-indigo-600 py-2.5 text-xs font-bold text-white hover:opacity-95 disabled:opacity-40"
                 >
                   {isSubmitting ? 'Scheduling...' : 'Confirm & Dispatch'}
                 </button>

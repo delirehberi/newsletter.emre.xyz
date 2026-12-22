@@ -28,7 +28,7 @@ export function Alert({ tone, children, onDismiss }: AlertProps) {
         <span>{children}</span>
       </div>
       {onDismiss && (
-        <button type="button" onClick={onDismiss} aria-label={DISMISS_LABEL} className="text-slate-400 hover:text-white">
+        <button type="button" onClick={onDismiss} aria-label={DISMISS_LABEL} className="text-fg-muted hover:text-white">
           <X className="size-4" />
         </button>
       )}

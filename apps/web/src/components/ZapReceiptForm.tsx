@@ -5,7 +5,7 @@ import type { ContactItem } from '../lib/api';
 import { recordSubscriptionZap, type SubscriptionTier } from '../lib/subscriptions-api';
 import { DATE_TIME_OPTIONS, formatDate } from './ui/formatDate';
 
-const INPUT = 'min-w-0 rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white';
+const INPUT = 'min-w-0 rounded-lg border border-line bg-app px-3 py-2 text-xs text-white';
 
 export function ZapReceiptForm({ contacts, tiers }: { contacts: ContactItem[]; tiers: SubscriptionTier[] }) {
   const { client } = useAuth();
@@ -50,7 +50,7 @@ export function ZapReceiptForm({ contacts, tiers }: { contacts: ContactItem[]; t
           {tiers.map((tier) => <option key={tier.id} value={tier.id}>{tier.name} · {tier.priceSats} sats / {tier.durationDays} days</option>)}
         </select>
         <textarea className={`${INPUT} sm:col-span-2`} name="receipt" aria-label="Zap receipt JSON" placeholder="Paste kind 9735 zap receipt JSON" required rows={3} maxLength={MAX_ZAP_RECEIPT_BYTES} />
-        <button type="submit" className="justify-self-start rounded-lg bg-purple-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+        <button type="submit" className="justify-self-start rounded-lg bg-brand-strong px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
           {saving ? 'Verifying…' : 'Verify payment'}
         </button>
       </fieldset>

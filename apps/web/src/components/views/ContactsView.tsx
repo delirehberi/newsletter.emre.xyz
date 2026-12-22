@@ -190,14 +190,14 @@ export function ContactsView() {
           </button>
           <button
             onClick={() => setIsImportModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3.5 py-2 text-xs font-semibold text-fg-soft hover:bg-raised"
           >
             <Upload className="size-3.5" />
             <span>Import CSV</span>
           </button>
           <button
             onClick={() => setIsAddModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-500 shadow-md shadow-purple-600/30"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-strong px-4 py-2 text-xs font-semibold text-white hover:bg-brand shadow-md shadow-brand-strong/30"
           >
             <UserPlus className="size-3.5" />
             <span>Add Subscriber</span>
@@ -211,15 +211,15 @@ export function ContactsView() {
       <PaidSubscriptionsPanel contacts={contacts} />
 
       {/* Filter Toolbar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center justify-between rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center justify-between rounded-2xl border border-line bg-surface/60 p-3">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-2.5 size-4 text-slate-500" />
+          <Search className="absolute left-3 top-2.5 size-4 text-fg-subtle" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by email..."
-            className="w-full rounded-xl border border-slate-800 bg-slate-950 pl-9 pr-4 py-2 text-xs text-white placeholder-slate-600 focus:border-purple-500 focus:outline-none"
+            className="w-full rounded-xl border border-line bg-app pl-9 pr-4 py-2 text-xs text-white placeholder-fg-faint focus:border-brand focus:outline-none"
           />
         </div>
 
@@ -230,7 +230,7 @@ export function ContactsView() {
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+            className="rounded-xl border border-line bg-app px-3 py-2 text-xs text-white focus:border-brand focus:outline-none"
           >
             <option value="">All Statuses</option>
             <option value="subscribed">Subscribed</option>
@@ -242,10 +242,10 @@ export function ContactsView() {
       </div>
 
       {/* Subscribers Table */}
-      <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60">
+      <div className="overflow-hidden rounded-2xl border border-line bg-surface/60">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-800 bg-slate-950/60 text-slate-400 font-semibold">
+            <thead className="border-b border-line bg-app/60 text-fg-muted font-semibold">
               <tr>
                 <th className="px-4 py-3">Subscriber</th>
                 <th className="px-4 py-3">Timezone</th>
@@ -253,11 +253,11 @@ export function ContactsView() {
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody className="divide-y divide-line/60">
               {isLoading ? (
                 <tr>
-                  <td colSpan={4} className="py-12 text-center text-slate-500">
-                    <Loader2 className="mx-auto size-6 animate-spin text-purple-400 mb-2" />
+                  <td colSpan={4} className="py-12 text-center text-fg-subtle">
+                    <Loader2 className="mx-auto size-6 animate-spin text-brand-text mb-2" />
                     <span>Loading audience...</span>
                   </td>
                 </tr>
@@ -277,24 +277,24 @@ export function ContactsView() {
                 </tr>
               ) : contacts.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-12 text-center text-slate-500">
+                  <td colSpan={4} className="py-12 text-center text-fg-subtle">
                     No subscribers found. Click &quot;Add Subscriber&quot; or &quot;Import CSV&quot; to build your list.
                   </td>
                 </tr>
               ) : (
                 contacts.map((contact) => (
-                  <tr key={contact.id} className="hover:bg-slate-800/30">
+                  <tr key={contact.id} className="hover:bg-raised/30">
                     <td className="px-4 py-3">
                       <div className="font-medium text-white">{contact.email}</div>
                       {(contact.name || contact.firstName || contact.lastName) && (
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-[11px] text-fg-muted">
                           {contact.name || [contact.firstName, contact.lastName].filter(Boolean).join(' ')}
                         </div>
                       )}
                       <DmOptInControl contact={contact} onChanged={loadContacts} />
                     </td>
                     <td className="px-4 py-3">
-                      <div className="inline-flex items-center gap-1 rounded-full bg-slate-950 border border-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
+                      <div className="inline-flex items-center gap-1 rounded-full bg-app border border-line px-2 py-0.5 text-[11px] text-fg-body">
                         <Globe className="size-3 text-emerald-400" />
                         <span>{contact.timezone || 'UTC'}</span>
                       </div>
@@ -307,7 +307,7 @@ export function ContactsView() {
                     <td className="px-4 py-3 text-right">
                       <button
                         onClick={() => setContactIdPendingDelete(contact.id)}
-                        className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/10 hover:text-rose-400"
+                        className="rounded-lg p-1.5 text-fg-subtle hover:bg-rose-500/10 hover:text-rose-400"
                         title="Delete contact"
                       >
                         <Trash2 className="size-4" />
@@ -320,7 +320,7 @@ export function ContactsView() {
           </table>
         </div>
         {totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-slate-800 px-4 py-3 text-xs text-slate-400">
+          <div className="flex items-center justify-between border-t border-line px-4 py-3 text-xs text-fg-muted">
             <div>
               Showing page <strong className="text-white">{page}</strong> of{' '}
               <strong className="text-white">{totalPages}</strong> ({totalCount} subscribers)
@@ -330,7 +330,7 @@ export function ContactsView() {
                 type="button"
                 onClick={() => setPage((current) => Math.max(1, current - 1))}
                 disabled={page === 1}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-slate-300 hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-slate-950"
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-app px-2.5 py-1 text-fg-body hover:bg-raised disabled:opacity-40 disabled:hover:bg-app"
               >
                 <ChevronLeft className="size-3.5" />
                 <span>Previous</span>
@@ -339,7 +339,7 @@ export function ContactsView() {
                 type="button"
                 onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
                 disabled={page === totalPages}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-slate-300 hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-slate-950"
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-app px-2.5 py-1 text-fg-body hover:bg-raised disabled:opacity-40 disabled:hover:bg-app"
               >
                 <span>Next</span>
                 <ChevronRight className="size-3.5" />
@@ -364,7 +364,7 @@ export function ContactsView() {
         <Modal title="Add New Subscriber" onClose={() => setIsAddModalOpen(false)}>
           <form onSubmit={handleAddContact} className="mt-4 space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-fg-body mb-1">
                 Email Address *
               </label>
               <input
@@ -372,14 +372,14 @@ export function ContactsView() {
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
                 placeholder="subscriber@domain.com"
-                className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                className="w-full rounded-xl border border-line bg-app px-3 py-2 text-xs text-white focus:border-brand focus:outline-none"
                 required
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-fg-body mb-1">
                   First Name
                 </label>
                 <input
@@ -387,11 +387,11 @@ export function ContactsView() {
                   value={newFirstName}
                   onChange={(e) => setNewFirstName(e.target.value)}
                   placeholder="Satoshi"
-                  className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                  className="w-full rounded-xl border border-line bg-app px-3 py-2 text-xs text-white focus:border-brand focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-fg-body mb-1">
                   Last Name
                 </label>
                 <input
@@ -399,19 +399,19 @@ export function ContactsView() {
                   value={newLastName}
                   onChange={(e) => setNewLastName(e.target.value)}
                   placeholder="Nakamoto"
-                  className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                  className="w-full rounded-xl border border-line bg-app px-3 py-2 text-xs text-white focus:border-brand focus:outline-none"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-fg-body mb-1">
                 Recipient Timezone
               </label>
               <select
                 value={newTimezone}
                 onChange={(e) => setNewTimezone(e.target.value)}
-                className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                className="w-full rounded-xl border border-line bg-app px-3 py-2 text-xs text-white focus:border-brand focus:outline-none"
               >
                 {TIMEZONES.map((tz) => (
                   <option key={tz} value={tz}>
@@ -423,7 +423,7 @@ export function ContactsView() {
 
             <button
               type="submit"
-              className="w-full rounded-xl bg-purple-600 py-2.5 text-xs font-semibold text-white hover:bg-purple-500"
+              className="w-full rounded-xl bg-brand-strong py-2.5 text-xs font-semibold text-white hover:bg-brand"
             >
               Save Subscriber
             </button>
@@ -436,7 +436,7 @@ export function ContactsView() {
         <Modal
           sizeClass="max-w-lg"
           title="Import Contacts CSV"
-          leading={<FileSpreadsheet className="size-5 text-purple-400" />}
+          leading={<FileSpreadsheet className="size-5 text-brand-text" />}
           onClose={() => {
             setIsImportModalOpen(false);
             setImportResults(null);
@@ -445,15 +445,15 @@ export function ContactsView() {
           {importResults ? (
             <div className="mt-4 space-y-4 text-center py-4">
               <div className="text-emerald-400 font-bold text-base">Import Completed!</div>
-              <p className="text-xs text-slate-300">
-                Imported: <span className="font-bold text-white">{importResults.imported}</span> | Skipped / Duplicates: <span className="font-bold text-slate-400">{importResults.skipped}</span>
+              <p className="text-xs text-fg-body">
+                Imported: <span className="font-bold text-white">{importResults.imported}</span> | Skipped / Duplicates: <span className="font-bold text-fg-muted">{importResults.skipped}</span>
               </p>
               <button
                 onClick={() => {
                   setIsImportModalOpen(false);
                   setImportResults(null);
                 }}
-                className="rounded-xl bg-purple-600 px-6 py-2 text-xs font-semibold text-white"
+                className="rounded-xl bg-brand-strong px-6 py-2 text-xs font-semibold text-white"
               >
                 Done
               </button>
@@ -461,7 +461,7 @@ export function ContactsView() {
           ) : (
             <form onSubmit={handleCsvImport} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-fg-body mb-1">
                   Paste CSV Data (Format: email, firstName, timezone)
                 </label>
                 <textarea
@@ -469,14 +469,14 @@ export function ContactsView() {
                   onChange={(e) => setCsvText(e.target.value)}
                   rows={6}
                   placeholder="alice@example.com, Alice, Europe/London&#10;bob@example.com, Bob, America/New_York"
-                  className="w-full rounded-xl border border-slate-800 bg-slate-950 p-3 font-mono text-xs text-white placeholder-slate-600 focus:border-purple-500 focus:outline-none"
+                  className="w-full rounded-xl border border-line bg-app p-3 font-mono text-xs text-white placeholder-fg-faint focus:border-brand focus:outline-none"
                   required
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full rounded-xl bg-purple-600 py-2.5 text-xs font-semibold text-white hover:bg-purple-500"
+                className="w-full rounded-xl bg-brand-strong py-2.5 text-xs font-semibold text-white hover:bg-brand"
               >
                 Process & Import Subscribers
               </button>

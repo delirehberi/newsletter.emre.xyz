@@ -31,7 +31,7 @@ export function AppShell({ activeTab, onSelectTab, onTopUp, children }: AppShell
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-950 text-slate-100">
+    <div className="flex min-h-screen bg-app text-fg">
       {/* Mobile Sidebar Overlay */}
       {isSidebarOpen && (
         <div
@@ -42,23 +42,23 @@ export function AppShell({ activeTab, onSelectTab, onTopUp, children }: AppShell
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-800 bg-slate-900/95 backdrop-blur-md transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-line bg-surface/95 backdrop-blur-md transition-transform duration-200 lg:static lg:translate-x-0 ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Sidebar Header */}
-        <div className="flex h-16 items-center justify-between px-5 border-b border-slate-800">
+        <div className="flex h-16 items-center justify-between px-5 border-b border-line">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white shadow-md shadow-purple-500/20">
+            <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-tr from-brand-strong to-indigo-600 text-white shadow-md shadow-brand/20">
               <Sparkles className="size-4.5" />
             </div>
             <div>
-              <span className="font-bold tracking-tight text-white">Nostr<span className="text-purple-400">Letter</span></span>
+              <span className="font-bold tracking-tight text-white">Nostr<span className="text-brand-text">Letter</span></span>
             </div>
           </div>
           <button
             onClick={() => setIsSidebarOpen(false)}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 lg:hidden"
+            className="rounded-lg p-1 text-fg-muted hover:bg-raised lg:hidden"
           >
             <X className="size-5" />
           </button>
@@ -80,20 +80,20 @@ export function AppShell({ activeTab, onSelectTab, onTopUp, children }: AppShell
                 }}
                 className={`w-full flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${
                   isActive
-                    ? 'bg-purple-600/20 text-purple-300 border border-purple-500/30'
-                    : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'
+                    ? 'bg-brand-strong/20 text-brand-soft border border-brand/30'
+                    : 'text-fg-muted hover:bg-raised/60 hover:text-fg-soft'
                 }`}
               >
                 <div className="flex items-center gap-3">
                   <Icon
                     className={`size-4.5 ${
-                      isActive ? 'text-purple-400' : 'text-slate-400'
+                      isActive ? 'text-brand-text' : 'text-fg-muted'
                     }`}
                   />
                   <span>{item.label}</span>
                 </div>
                 {'badge' in item && (
-                  <span className="rounded-full bg-purple-500/20 px-2 py-0.5 text-[10px] font-bold text-purple-300 border border-purple-500/30">
+                  <span className="rounded-full bg-brand/20 px-2 py-0.5 text-[10px] font-bold text-brand-soft border border-brand/30">
                     {item.badge}
                   </span>
                 )}
@@ -103,17 +103,17 @@ export function AppShell({ activeTab, onSelectTab, onTopUp, children }: AppShell
         </nav>
 
         {/* Sidebar Footer / User Profile & Logout */}
-        <div className="p-3 border-t border-slate-800">
-          <div className="rounded-xl border border-slate-800 bg-slate-950 p-3">
+        <div className="p-3 border-t border-line">
+          <div className="rounded-xl border border-line bg-app p-3">
             <div className="flex items-center gap-2.5">
               {profile?.picture ? (
                 <img
                   src={profile.picture}
                   alt="Profile"
-                  className="size-8 rounded-full object-cover border border-slate-700"
+                  className="size-8 rounded-full object-cover border border-line-strong"
                 />
               ) : (
-                <div className="flex size-8 items-center justify-center rounded-full bg-purple-600/30 text-purple-300 font-bold text-xs border border-purple-500/30">
+                <div className="flex size-8 items-center justify-center rounded-full bg-brand-strong/30 text-brand-soft font-bold text-xs border border-brand/30">
                   {profile?.displayName
                     ? profile.displayName.slice(0, 2).toUpperCase()
                     : (profile?.name ? profile.name.slice(0, 2).toUpperCase() : (profile?.nip05 ? profile.nip05.slice(0, 2).toUpperCase() : 'NO'))}
@@ -123,16 +123,16 @@ export function AppShell({ activeTab, onSelectTab, onTopUp, children }: AppShell
                 <div className="truncate text-xs font-semibold text-white">
                   {displayName}
                 </div>
-                <div className="truncate font-mono text-[10px] text-purple-300/90 flex items-center gap-1">
+                <div className="truncate font-mono text-[10px] text-brand-soft/90 flex items-center gap-1">
                   {profile?.nip05 && <span className="text-emerald-400 text-[10px]">✓</span>}
                   <span>{displayHandle}</span>
                 </div>
               </div>
             </div>
 
-            <div className="mt-3 flex items-center justify-between border-t border-slate-900 pt-2">
-              <span className="text-[10px] text-slate-500 uppercase font-semibold">
-                Auth: <span className="text-purple-400">{authMethod || 'Active'}</span>
+            <div className="mt-3 flex items-center justify-between border-t border-line-subtle pt-2">
+              <span className="text-[10px] text-fg-subtle uppercase font-semibold">
+                Auth: <span className="text-brand-text">{authMethod || 'Active'}</span>
               </span>
               <button
                 onClick={logout}
@@ -149,11 +149,11 @@ export function AppShell({ activeTab, onSelectTab, onTopUp, children }: AppShell
       {/* Main Area */}
       <div className="flex flex-1 flex-col overflow-hidden">
         {/* Top Header */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-800/80 bg-slate-900/60 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-line/80 bg-surface/60 px-4 backdrop-blur-md sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setIsSidebarOpen(true)}
-              className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden"
+              className="rounded-lg p-2 text-fg-muted hover:bg-raised hover:text-white lg:hidden"
             >
               <Menu className="size-5" />
             </button>
@@ -165,20 +165,20 @@ export function AppShell({ activeTab, onSelectTab, onTopUp, children }: AppShell
               <button
                 onClick={copyIdentity}
                 title={profile?.nip05 ? `NIP-05: ${profile.nip05} (Click to copy)` : `Public Key: ${npub || ''} (Click to copy)`}
-                className="hidden md:flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-xs text-slate-300 hover:border-purple-500/40 hover:text-white transition-colors"
+                className="hidden md:flex items-center gap-1.5 rounded-lg border border-line bg-app px-2.5 py-1 text-xs text-fg-body hover:border-brand/40 hover:text-white transition-colors"
               >
                 {profile?.nip05 ? (
-                  <span className="inline-flex items-center gap-1 font-mono text-purple-300">
+                  <span className="inline-flex items-center gap-1 font-mono text-brand-soft">
                     <span className="text-emerald-400 text-[11px]">✓</span>
                     <span>{profile.nip05}</span>
                   </span>
                 ) : (
-                  <span className="font-mono text-slate-400">{primaryBadgeLabel}</span>
+                  <span className="font-mono text-fg-muted">{primaryBadgeLabel}</span>
                 )}
                 {copiedNpub ? (
                   <Check className="size-3 text-emerald-400" />
                 ) : (
-                  <Copy className="size-3 text-slate-500 hover:text-slate-300" />
+                  <Copy className="size-3 text-fg-subtle hover:text-fg-body" />
                 )}
               </button>
             )}
@@ -191,7 +191,7 @@ export function AppShell({ activeTab, onSelectTab, onTopUp, children }: AppShell
               </div>
               <button
                 onClick={onTopUp}
-                className="rounded-lg bg-amber-500 px-2 py-0.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
+                className="rounded-lg bg-amber-500 px-2 py-0.5 text-xs font-bold text-fg-inverse hover:bg-amber-400 transition-colors"
               >
                 Top Up
               </button>
@@ -200,7 +200,7 @@ export function AppShell({ activeTab, onSelectTab, onTopUp, children }: AppShell
         </header>
 
         {/* View Content */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-slate-950">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-app">
           <div className="mx-auto max-w-7xl">{children}</div>
         </main>
       </div>

@@ -7,7 +7,7 @@ const TONE_CLASSES: Record<StatusTone, string> = {
   warning: 'bg-amber-500/10 border-amber-500/20 text-amber-400',
   danger: 'bg-rose-500/10 border-rose-500/20 text-rose-400',
   info: 'bg-indigo-500/10 border-indigo-500/20 text-indigo-400',
-  neutral: 'bg-slate-500/10 border-slate-500/20 text-slate-400',
+  neutral: 'bg-fg-subtle/10 border-fg-subtle/20 text-fg-muted',
 };
 
 interface StatusBadgeProps {

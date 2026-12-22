@@ -27,7 +27,7 @@ export function DeleteDraftModal({ editor }: DeleteDraftModalProps) {
       onClose={() => setDeleteDraftTarget(null)}
       closeDisabled={isDeletingDraft}
     >
-      <p className="mt-4 text-xs text-slate-400">
+      <p className="mt-4 text-xs text-fg-muted">
         Are you sure you want to delete <strong className="text-white">"{deleteDraftTarget.title}"</strong>?
         This action will permanently delete this draft.
       </p>
@@ -37,7 +37,7 @@ export function DeleteDraftModal({ editor }: DeleteDraftModalProps) {
           type="button"
           onClick={() => setDeleteDraftTarget(null)}
           disabled={isDeletingDraft}
-          className="rounded-xl border border-slate-800 bg-slate-950 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 transition-colors"
+          className="rounded-xl border border-line bg-app px-4 py-2 text-xs font-semibold text-fg-body hover:bg-raised transition-colors"
         >
           Cancel
         </button>

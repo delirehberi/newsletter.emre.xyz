@@ -64,15 +64,15 @@ export function EventCheckboxes({ selected, onChange }: { selected: string[]; on
   return (
     <div className="space-y-1.5">
       {EVENT_OPTIONS.map((ev) => (
-        <label key={ev.id} className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+        <label key={ev.id} className="flex items-center gap-2 text-xs text-fg-body cursor-pointer">
           <input
             type="checkbox"
             checked={selected.includes(ev.id)}
             onChange={(e) => onChange(toggleEventSelection(selected, ev.id, e.target.checked))}
-            className="size-3.5 rounded border-slate-700 bg-slate-950 text-purple-600 focus:ring-purple-500"
+            className="size-3.5 rounded border-line-strong bg-app text-brand-strong focus:ring-brand"
           />
           <span>{ev.label}</span>
-          <code className="font-mono text-[10px] text-slate-500">{ev.id}</code>
+          <code className="font-mono text-[10px] text-fg-subtle">{ev.id}</code>
         </label>
       ))}
     </div>
@@ -236,14 +236,14 @@ export function WebhooksView() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Outgoing Webhooks</h1>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-fg-muted">
             Real-time event webhooks signed with HMAC-SHA256 and replay protection.
           </p>
         </div>
 
         <button
           onClick={() => setIsModalOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-500 shadow-md shadow-purple-600/30"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-strong px-4 py-2 text-xs font-semibold text-white hover:bg-brand shadow-md shadow-brand-strong/30"
         >
           <Plus className="size-3.5" />
           <span>Add Webhook</span>
@@ -266,7 +266,7 @@ export function WebhooksView() {
               <X className="size-3.5" />
             </button>
           </div>
-          <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-950/80 px-3 py-2 font-mono text-[11px] text-white">
+          <div className="flex items-center justify-between gap-2 rounded-lg bg-app/80 px-3 py-2 font-mono text-[11px] text-white">
             <span className="truncate">{newlyCreatedSecret.secret}</span>
             <button
               onClick={() => copySecret(newlyCreatedSecret.secret, newlyCreatedSecret.id)}
@@ -286,8 +286,8 @@ export function WebhooksView() {
       {/* Webhook Registry */}
       <div className="space-y-4">
         {isLoading ? (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-12 text-center text-slate-500">
-            <Loader2 className="mx-auto size-6 animate-spin text-purple-400 mb-2" />
+          <div className="rounded-2xl border border-line bg-surface/60 p-12 text-center text-fg-subtle">
+            <Loader2 className="mx-auto size-6 animate-spin text-brand-text mb-2" />
             <span>Loading webhooks...</span>
           </div>
         ) : loadError ? (
@@ -306,8 +306,8 @@ export function WebhooksView() {
             </button>
           </div>
         ) : webhooks.length === 0 ? (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-12 text-center text-slate-500">
-            <Webhook className="mx-auto size-8 text-slate-700 mb-2" />
+          <div className="rounded-2xl border border-line bg-surface/60 p-12 text-center text-fg-subtle">
+            <Webhook className="mx-auto size-8 text-fg-dim mb-2" />
             <div className="font-semibold text-white">No webhooks configured</div>
             <p className="mt-1 text-xs">
               Subscribe external applications to delivery, campaign, and subscriber events.
@@ -317,7 +317,7 @@ export function WebhooksView() {
           webhooks.map((item) => (
             <div
               key={item.id}
-              className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4"
+              className="rounded-2xl border border-line bg-surface/60 p-5 space-y-4"
             >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -330,7 +330,7 @@ export function WebhooksView() {
                     )}
                   </div>
                   {item.description && (
-                    <p className="text-xs text-slate-400 mt-1">{item.description}</p>
+                    <p className="text-xs text-fg-muted mt-1">{item.description}</p>
                   )}
                 </div>
 
@@ -338,7 +338,7 @@ export function WebhooksView() {
                   <button
                     onClick={() => handleToggleActive(item)}
                     disabled={togglingId === item.id}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-app px-3 py-1.5 text-xs font-semibold text-fg-soft hover:bg-raised"
                   >
                     {togglingId === item.id && <Loader2 className="size-3.5 animate-spin" />}
                     <span>{isWebhookActive(item) ? 'Disable' : 'Enable'}</span>
@@ -346,28 +346,28 @@ export function WebhooksView() {
 
                   <button
                     onClick={() => openEditEvents(item)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-app px-3 py-1.5 text-xs font-semibold text-fg-soft hover:bg-raised"
                   >
-                    <Pencil className="size-3.5 text-purple-400" />
+                    <Pencil className="size-3.5 text-brand-text" />
                     <span>Edit Events</span>
                   </button>
 
                   <button
                     onClick={() => handleTest(item.id)}
                     disabled={testingId === item.id}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-app px-3 py-1.5 text-xs font-semibold text-fg-soft hover:bg-raised"
                   >
                     {testingId === item.id ? (
                       <Loader2 className="size-3.5 animate-spin" />
                     ) : (
-                      <Play className="size-3.5 text-purple-400" />
+                      <Play className="size-3.5 text-brand-text" />
                     )}
                     <span>Test Ping</span>
                   </button>
 
                   <button
                     onClick={() => setWebhookIdPendingDelete(item.id)}
-                    className="rounded-xl p-1.5 text-slate-500 hover:bg-rose-500/10 hover:text-rose-400"
+                    className="rounded-xl p-1.5 text-fg-subtle hover:bg-rose-500/10 hover:text-rose-400"
                     title="Delete webhook"
                   >
                     <Trash2 className="size-4" />
@@ -376,11 +376,11 @@ export function WebhooksView() {
               </div>
 
               {/* Secret & Events */}
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center justify-between rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center justify-between rounded-xl border border-line bg-app p-3 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
-                  <Shield className="size-4 text-purple-400 shrink-0" />
-                  <span className="text-slate-400">Signing Secret:</span>
-                  <code className="font-mono text-slate-300 text-[11px] truncate">
+                  <Shield className="size-4 text-brand-text shrink-0" />
+                  <span className="text-fg-muted">Signing Secret:</span>
+                  <code className="font-mono text-fg-body text-[11px] truncate">
                     {item.secret && !item.secret.includes('•')
                       ? `${item.secret.slice(0, 16)}...`
                       : 'whsec_•••••••• (encrypted at rest)'}
@@ -388,7 +388,7 @@ export function WebhooksView() {
                   {item.secret && !item.secret.includes('•') && (
                     <button
                       onClick={() => copySecret(item.secret, item.id)}
-                      className="text-slate-400 hover:text-white"
+                      className="text-fg-muted hover:text-white"
                       title="Copy Secret"
                     >
                       {copiedSecretId === item.id ? (
@@ -400,17 +400,17 @@ export function WebhooksView() {
                   )}
                 </div>
 
-                <div className="text-[11px] text-slate-500">
-                  Failures: <span className="text-slate-300">{item.failureCount || 0}</span>
+                <div className="text-[11px] text-fg-subtle">
+                  Failures: <span className="text-fg-body">{item.failureCount || 0}</span>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                <span className="text-slate-400">Subscribed events:</span>
+                <span className="text-fg-muted">Subscribed events:</span>
                 {parseSubscribedEvents(item.events).map((eventName) => (
                   <code
                     key={eventName}
-                    className="rounded-md border border-slate-700 bg-slate-950 px-1.5 py-0.5 font-mono text-slate-300"
+                    className="rounded-md border border-line-strong bg-app px-1.5 py-0.5 font-mono text-fg-body"
                   >
                     {eventName}
                   </code>
@@ -437,7 +437,7 @@ export function WebhooksView() {
 
           <form onSubmit={handleCreate} className="mt-4 space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-fg-body mb-1">
                 Target Endpoint URL (HTTPS) *
               </label>
               <input
@@ -445,13 +445,13 @@ export function WebhooksView() {
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://api.example.com/webhooks/nostr"
-                className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                className="w-full rounded-xl border border-line bg-app px-3 py-2 text-xs text-white focus:border-brand focus:outline-none"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-fg-body mb-1">
                 Description (Optional)
               </label>
               <input
@@ -459,12 +459,12 @@ export function WebhooksView() {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Zapier or Slack Integration"
-                className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                className="w-full rounded-xl border border-line bg-app px-3 py-2 text-xs text-white focus:border-brand focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+              <label className="block text-xs font-semibold text-fg-body mb-1.5">
                 Subscribed Topics
               </label>
               <EventCheckboxes selected={selectedEvents} onChange={setSelectedEvents} />
@@ -472,7 +472,7 @@ export function WebhooksView() {
 
             <button
               type="submit"
-              className="w-full rounded-xl bg-purple-600 py-2.5 text-xs font-semibold text-white hover:bg-purple-500"
+              className="w-full rounded-xl bg-brand-strong py-2.5 text-xs font-semibold text-white hover:bg-brand"
             >
               Save Endpoint
             </button>
@@ -485,10 +485,10 @@ export function WebhooksView() {
         <Modal title="Edit Subscribed Events" onClose={() => setEditingWebhook(null)}>
 
           <form onSubmit={handleSaveEvents} className="mt-4 space-y-4">
-            <p className="font-mono text-[11px] text-slate-400 break-all">{editingWebhook.url}</p>
+            <p className="font-mono text-[11px] text-fg-muted break-all">{editingWebhook.url}</p>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+              <label className="block text-xs font-semibold text-fg-body mb-1.5">
                 Subscribed Topics
               </label>
               <EventCheckboxes selected={editEvents} onChange={setEditEvents} />
@@ -497,7 +497,7 @@ export function WebhooksView() {
             <button
               type="submit"
               disabled={editEvents.length === 0}
-              className="w-full rounded-xl bg-purple-600 py-2.5 text-xs font-semibold text-white hover:bg-purple-500 disabled:opacity-50"
+              className="w-full rounded-xl bg-brand-strong py-2.5 text-xs font-semibold text-white hover:bg-brand disabled:opacity-50"
             >
               Save Events
             </button>

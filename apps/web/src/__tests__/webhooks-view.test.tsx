@@ -16,7 +16,7 @@ describe('WebhooksView event catalog', () => {
 
     expect(markup.match(/type="checkbox"/g)).toHaveLength(WEBHOOK_EVENT_NAMES.length);
     for (const eventName of WEBHOOK_EVENT_NAMES) {
-      expect(markup).toContain(`<code class="font-mono text-[10px] text-slate-500">${eventName}</code>`);
+      expect(markup).toContain(`<code class="font-mono text-[10px] text-fg-subtle">${eventName}</code>`);
     }
   });
 

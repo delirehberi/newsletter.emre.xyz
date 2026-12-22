@@ -48,11 +48,11 @@ export function CrossPublishPanel({ newsletter, onPublished }: CrossPublishPanel
   };
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-2.5">
+    <div className="rounded-2xl border border-line bg-surface/60 p-4 space-y-2.5">
       <div className="flex items-center justify-between gap-3">
         <div className="space-y-0.5">
           <h3 className="text-xs font-semibold text-white">Cross-publish to Nostr</h3>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-fg-muted">
             Signs this issue as a long-form article (NIP-23) and sends it to your write relays. Publishing again updates it.
           </p>
         </div>
@@ -60,7 +60,7 @@ export function CrossPublishPanel({ newsletter, onPublished }: CrossPublishPanel
           type="button"
           onClick={handlePublish}
           disabled={!canPublish || isPublishing}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-500 disabled:opacity-50"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-brand-strong px-4 py-2 text-xs font-semibold text-white hover:bg-brand disabled:opacity-50"
         >
           {isPublishing ? <Loader2 className="size-3.5 animate-spin" /> : <Radio className="size-3.5" />}
           <span>{newsletter.nostrNaddr ? 'Update on Nostr' : 'Publish to Nostr'}</span>
@@ -68,7 +68,7 @@ export function CrossPublishPanel({ newsletter, onPublished }: CrossPublishPanel
       </div>
 
       {newsletter.nostrNaddr && (
-        <p className="break-all font-mono text-[11px] text-slate-300">{newsletter.nostrNaddr}</p>
+        <p className="break-all font-mono text-[11px] text-fg-body">{newsletter.nostrNaddr}</p>
       )}
 
       {status && (

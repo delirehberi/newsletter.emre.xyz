@@ -176,7 +176,7 @@ export function TopUpModal({ isOpen, onClose }: TopUpModalProps) {
           </div>
           <button
             onClick={onClose}
-            className="mt-4 inline-flex items-center justify-center rounded-xl bg-slate-800 px-6 py-2.5 text-sm font-semibold text-white hover:bg-slate-700"
+            className="mt-4 inline-flex items-center justify-center rounded-xl bg-raised px-6 py-2.5 text-sm font-semibold text-white hover:bg-surface-strong"
           >
             Done
           </button>
@@ -194,7 +194,7 @@ export function TopUpModal({ isOpen, onClose }: TopUpModalProps) {
                 className={`cursor-pointer rounded-xl border p-3.5 transition-all ${
                   selectedPkg === pkg.id && customCredits === ''
                     ? 'border-amber-500 bg-amber-500/10'
-                    : 'border-slate-800 bg-slate-950/60 hover:border-slate-700'
+                    : 'border-line bg-app/60 hover:border-line-strong'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -206,12 +206,12 @@ export function TopUpModal({ isOpen, onClose }: TopUpModalProps) {
                   )}
                 </div>
                 <div className="mt-2 text-lg font-bold text-amber-400">
-                  {pkg.credits.toLocaleString()} <span className="text-xs text-slate-400">Credits</span>
+                  {pkg.credits.toLocaleString()} <span className="text-xs text-fg-muted">Credits</span>
                 </div>
-                <div className="text-xs font-medium text-slate-300 mt-0.5">
+                <div className="text-xs font-medium text-fg-body mt-0.5">
                   {pkg.sats.toLocaleString()} Sats
                 </div>
-                <p className="mt-1 text-[11px] text-slate-500 leading-tight">{pkg.desc}</p>
+                <p className="mt-1 text-[11px] text-fg-subtle leading-tight">{pkg.desc}</p>
               </div>
             ))}
           </div>
@@ -219,42 +219,42 @@ export function TopUpModal({ isOpen, onClose }: TopUpModalProps) {
           <button
             onClick={handleCreateInvoice}
             disabled={isLoading}
-            className="mt-4 w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/20 transition-all hover:opacity-95 disabled:opacity-50"
+            className="mt-4 w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 py-3 text-sm font-bold text-fg-inverse shadow-lg shadow-amber-500/20 transition-all hover:opacity-95 disabled:opacity-50"
           >
             {isLoading ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (
-              <Zap className="size-4 fill-slate-950" />
+              <Zap className="size-4 fill-app" />
             )}
             <span>{isLoading ? 'Generating Invoice...' : 'Generate Lightning Invoice'}</span>
           </button>
         </div>
       ) : (
         <div className="mt-6 space-y-4">
-          <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-center">
-            <div className="text-xs font-medium text-slate-400">Amount to Pay</div>
+          <div className="rounded-xl border border-line bg-app p-4 text-center">
+            <div className="text-xs font-medium text-fg-muted">Amount to Pay</div>
             <div className="text-2xl font-bold text-amber-400 mt-0.5">
-              {invoice.amountSats.toLocaleString()} <span className="text-sm text-slate-300">Sats</span>
+              {invoice.amountSats.toLocaleString()} <span className="text-sm text-fg-body">Sats</span>
             </div>
             <div className="text-xs text-emerald-400 mt-0.5">
               +{invoice.credits.toLocaleString()} Credits
             </div>
 
             {/* BOLT-11 Invoice Input */}
-            <div className="mt-4 flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 p-2.5 text-left">
-              <span className="flex-1 truncate font-mono text-xs text-slate-300">
+            <div className="mt-4 flex items-center gap-2 rounded-xl border border-line bg-surface p-2.5 text-left">
+              <span className="flex-1 truncate font-mono text-xs text-fg-body">
                 {invoice.pr}
               </span>
               <button
                 onClick={copyPr}
-                className="rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 flex items-center gap-1"
+                className="rounded-lg bg-raised px-2.5 py-1.5 text-xs font-medium text-fg-soft hover:bg-surface-strong flex items-center gap-1"
               >
                 {copiedPr ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
                 <span>{copiedPr ? 'Copied' : 'Copy'}</span>
               </button>
             </div>
 
-            <div className="mt-4 flex items-center justify-center gap-2 text-xs text-slate-400">
+            <div className="mt-4 flex items-center justify-center gap-2 text-xs text-fg-muted">
               <Loader2 className="size-3.5 animate-spin text-amber-400" />
               <span>Listening for payment on Bitcoin Lightning Network...</span>
             </div>
@@ -263,14 +263,14 @@ export function TopUpModal({ isOpen, onClose }: TopUpModalProps) {
           <div className="flex gap-2">
             <a
               href={`lightning:${invoice.pr}`}
-              className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
+              className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 py-2.5 text-xs font-bold text-fg-inverse hover:bg-amber-400"
             >
               <span>Open in Lightning Wallet</span>
               <ExternalLink className="size-3" />
             </a>
             <button
               onClick={() => setInvoice(null)}
-              className="rounded-xl border border-slate-800 bg-slate-950 px-4 py-2.5 text-xs font-medium text-slate-300 hover:bg-slate-800"
+              className="rounded-xl border border-line bg-app px-4 py-2.5 text-xs font-medium text-fg-body hover:bg-raised"
             >
               Change Package
             </button>

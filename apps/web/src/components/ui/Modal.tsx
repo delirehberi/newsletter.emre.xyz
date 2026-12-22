@@ -14,7 +14,7 @@ const ESCAPE_KEY = 'Escape';
 const TAB_KEY = 'Tab';
 const CLOSE_LABEL = 'Close dialog';
 const OVERLAY_CLASSES = 'fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in';
-const PANEL_BASE_CLASSES = 'w-full rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl';
+const PANEL_BASE_CLASSES = 'w-full rounded-2xl border border-line bg-surface p-6 shadow-2xl';
 const DEFAULT_SIZE_CLASS = 'max-w-md';
 
 /**
@@ -108,14 +108,14 @@ export function Modal({
         onKeyDown={handlePanelKeyDown}
         className={`${PANEL_BASE_CLASSES} ${sizeClass}`}
       >
-        <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-800">
+        <div className="flex items-center justify-between gap-3 pb-4 border-b border-line">
           <div className="flex min-w-0 items-center gap-2.5">
             {leading}
             <div>
               <h3 id={titleId} className="font-bold text-white text-base">
                 {title}
               </h3>
-              {description && <p className="text-xs text-slate-400">{description}</p>}
+              {description && <p className="text-xs text-fg-muted">{description}</p>}
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -125,7 +125,7 @@ export function Modal({
               onClick={onClose}
               disabled={closeDisabled}
               aria-label={CLOSE_LABEL}
-              className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+              className="rounded-lg p-1 text-fg-muted hover:bg-raised hover:text-white"
             >
               <X className="size-4" />
             </button>

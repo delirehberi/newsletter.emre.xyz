@@ -12,7 +12,7 @@ import { TEMPLATES } from './studioConstants';
 import type { NewsletterActions } from './useNewsletterActions';
 import type { StudioEditor } from './useStudioDrafts';
 
-const SELECT_CLASS = 'w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none';
+const SELECT_CLASS = 'w-full rounded-xl border border-line bg-app px-3 py-2 text-xs text-white focus:border-brand focus:outline-none';
 
 interface FieldSelectProps {
   label: string;
@@ -24,7 +24,7 @@ interface FieldSelectProps {
 function FieldSelect({ label, value, onValueChange, children }: FieldSelectProps) {
   return (
     <div>
-      <label className="block text-xs font-semibold text-slate-300 mb-1">{label}</label>
+      <label className="block text-xs font-semibold text-fg-body mb-1">{label}</label>
       <select value={value} onChange={(e) => onValueChange(e.target.value)} className={SELECT_CLASS}>
         {children}
       </select>
@@ -78,7 +78,7 @@ function ModelSettingsFields({ editor, actions }: PanelFieldsProps) {
 function TemplateLayoutPicker({ editor }: { editor: StudioEditor }) {
   return (
     <div>
-      <label className="block text-xs font-semibold text-slate-300 mb-1.5">Email Template Layout</label>
+      <label className="block text-xs font-semibold text-fg-body mb-1.5">Email Template Layout</label>
       <div className="space-y-2">
         {TEMPLATES.map((tmpl) => (
           <div
@@ -86,14 +86,14 @@ function TemplateLayoutPicker({ editor }: { editor: StudioEditor }) {
             onClick={() => editor.handleTemplateChange(tmpl.slug)}
             className={`cursor-pointer rounded-xl border p-2.5 transition-all flex items-center gap-3 ${
               editor.templateSlug === tmpl.slug
-                ? 'border-purple-500 bg-purple-500/10 shadow-sm shadow-purple-500/10'
-                : 'border-slate-800 bg-slate-950 hover:border-slate-700'
+                ? 'border-brand bg-brand/10 shadow-sm shadow-brand/10'
+                : 'border-line bg-app hover:border-line-strong'
             }`}
           >
             <img
               src={tmpl.thumbnail}
               alt={tmpl.name}
-              className="size-12 rounded-lg object-cover border border-slate-800 shrink-0"
+              className="size-12 rounded-lg object-cover border border-line shrink-0"
               loading="lazy"
             />
             <div className="flex-1 min-w-0">
@@ -101,16 +101,16 @@ function TemplateLayoutPicker({ editor }: { editor: StudioEditor }) {
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-white truncate">{tmpl.name}</span>
                   {tmpl.badge && (
-                    <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[9px] font-semibold text-slate-400">
+                    <span className="rounded-full bg-raised px-2 py-0.5 text-[9px] font-semibold text-fg-muted">
                       {tmpl.badge}
                     </span>
                   )}
                 </div>
                 {editor.templateSlug === tmpl.slug && (
-                  <span className="text-[10px] text-purple-400 font-semibold uppercase tracking-wider shrink-0 ml-1">Active</span>
+                  <span className="text-[10px] text-brand-text font-semibold uppercase tracking-wider shrink-0 ml-1">Active</span>
                 )}
               </div>
-              <div className="text-[10px] text-slate-400 mt-0.5 line-clamp-2 leading-tight">{tmpl.desc}</div>
+              <div className="text-[10px] text-fg-muted mt-0.5 line-clamp-2 leading-tight">{tmpl.desc}</div>
             </div>
           </div>
         ))}
@@ -127,15 +127,15 @@ interface SynthesisSettingsPanelProps {
 /** Step 2 of the Studio: Gemini model, link client, language, layout and custom instructions, then synthesize. */
 export function SynthesisSettingsPanel({ editor, actions }: SynthesisSettingsPanelProps) {
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
+    <div className="rounded-2xl border border-line bg-surface/60 p-5 space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="flex size-6 items-center justify-center rounded-full bg-purple-600 text-xs font-bold text-white">
+          <span className="flex size-6 items-center justify-center rounded-full bg-brand-strong text-xs font-bold text-white">
             2
           </span>
           <h3 className="font-bold text-white text-sm">Gemini AI Synthesis</h3>
         </div>
-        <span className="text-[11px] font-semibold text-purple-400">Google GenAI</span>
+        <span className="text-[11px] font-semibold text-brand-text">Google GenAI</span>
       </div>
 
       <ModelSettingsFields editor={editor} actions={actions} />
@@ -143,20 +143,20 @@ export function SynthesisSettingsPanel({ editor, actions }: SynthesisSettingsPan
       <TemplateLayoutPicker editor={editor} />
 
       <div>
-        <label className="block text-xs font-semibold text-slate-300 mb-1">Custom Instructions (Optional)</label>
+        <label className="block text-xs font-semibold text-fg-body mb-1">Custom Instructions (Optional)</label>
         <textarea
           value={actions.customInstructions}
           onChange={(e) => actions.setCustomInstructions(e.target.value)}
           placeholder="e.g. Focus on Bitcoin development updates and keep editorial tone enthusiastic."
           rows={2}
-          className="w-full rounded-xl border border-slate-800 bg-slate-950 p-2.5 text-xs text-white placeholder-slate-600 focus:border-purple-500 focus:outline-none"
+          className="w-full rounded-xl border border-line bg-app p-2.5 text-xs text-white placeholder-fg-faint focus:border-brand focus:outline-none"
         />
       </div>
 
       <button
         onClick={actions.handleSynthesize}
         disabled={actions.isSynthesizing}
-        className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 py-3 text-xs font-bold text-white shadow-lg shadow-purple-600/30 transition-all hover:opacity-95 disabled:opacity-50"
+        className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-strong to-indigo-600 py-3 text-xs font-bold text-white shadow-lg shadow-brand-strong/30 transition-all hover:opacity-95 disabled:opacity-50"
       >
         {actions.isSynthesizing ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
         <span>{actions.isSynthesizing ? 'Synthesizing with Gemini...' : 'Synthesize Edition'}</span>

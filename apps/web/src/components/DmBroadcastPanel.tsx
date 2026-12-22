@@ -73,10 +73,10 @@ export function DmBroadcastPanel({ newsletter }: { newsletter: NewsletterItem })
   };
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-2.5">
+    <div className="rounded-2xl border border-line bg-surface/60 p-4 space-y-2.5">
       <div className="space-y-0.5">
         <h3 className="text-xs font-semibold text-white">Send as Nostr DM</h3>
-        <p className="text-[11px] text-slate-400">
+        <p className="text-[11px] text-fg-muted">
           Sends this issue as Markdown to subscribers who opted in to Nostr DMs. Messages are encrypted in your browser.
         </p>
       </div>
@@ -85,7 +85,7 @@ export function DmBroadcastPanel({ newsletter }: { newsletter: NewsletterItem })
           value={tagId}
           onChange={(event) => setTagId(event.target.value)}
           aria-label="Audience segment"
-          className="rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white"
+          className="rounded-xl border border-line bg-app px-3 py-2 text-xs text-white"
         >
           <option value="">All opted-in subscribers</option>
           {tags.map((tag) => <option key={tag.id} value={tag.id}>Tag: {tag.name}</option>)}
@@ -94,7 +94,7 @@ export function DmBroadcastPanel({ newsletter }: { newsletter: NewsletterItem })
           value={protocol}
           onChange={(event) => setProtocol(event.target.value as DmProtocol)}
           aria-label="DM protocol"
-          className="rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white"
+          className="rounded-xl border border-line bg-app px-3 py-2 text-xs text-white"
         >
           <option value="nip17">Private DM (NIP-17)</option>
           <option value="nip04">Legacy DM (NIP-04)</option>
@@ -103,7 +103,7 @@ export function DmBroadcastPanel({ newsletter }: { newsletter: NewsletterItem })
           type="button"
           onClick={handleSend}
           disabled={!canSend}
-          className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-500 disabled:opacity-50"
+          className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-brand-strong px-4 py-2 text-xs font-semibold text-white hover:bg-brand disabled:opacity-50"
         >
           {isSending ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
           <span>Send to {audienceSize ?? '…'} subscribers</span>
@@ -119,7 +119,7 @@ export function DmBroadcastPanel({ newsletter }: { newsletter: NewsletterItem })
         </div>
       )}
       {progress && (
-        <p className="text-[11px] text-slate-400">
+        <p className="text-[11px] text-fg-muted">
           Delivered {progress.sent} of {progress.total} · {progress.pending} pending · {progress.failed} failed
         </p>
       )}

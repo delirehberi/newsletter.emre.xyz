@@ -14,10 +14,10 @@ export function CampaignPaidAudience({ value, onChange }: {
 
   return (
     <div className="space-y-1">
-      <label htmlFor={fieldId} className="block text-xs font-semibold text-slate-300">Audience</label>
+      <label htmlFor={fieldId} className="block text-xs font-semibold text-fg-body">Audience</label>
       <select
         id={fieldId}
-        className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-purple-500"
+        className="w-full rounded-xl border border-line bg-app px-3 py-2 text-xs text-white focus:border-brand"
         value={selected}
         onChange={(event) => {
           const next = event.target.value;
@@ -31,7 +31,7 @@ export function CampaignPaidAudience({ value, onChange }: {
           ? <option value={selected}>Selected paid tier</option> : null}
         {tiers.map((tier) => <option key={tier.id} value={tier.id}>Paid tier · {tier.name}</option>)}
       </select>
-      {isLoading && <p role="status" className="text-xs text-slate-400">Loading paid tiers…</p>}
+      {isLoading && <p role="status" className="text-xs text-fg-muted">Loading paid tiers…</p>}
       {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
     </div>
   );
