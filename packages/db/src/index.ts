@@ -24,6 +24,9 @@ export type NewNwcConfig = typeof schema.nwcConfigs.$inferInsert;
 export type ProviderKey = typeof schema.providerKeys.$inferSelect;
 export type NewProviderKey = typeof schema.providerKeys.$inferInsert;
 
+export type AiProviderConfig = typeof schema.aiProviderConfigs.$inferSelect;
+export type NewAiProviderConfig = typeof schema.aiProviderConfigs.$inferInsert;
+
 export type Contact = typeof schema.contacts.$inferSelect;
 export type NewContact = typeof schema.contacts.$inferInsert;
 

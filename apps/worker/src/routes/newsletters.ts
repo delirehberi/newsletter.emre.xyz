@@ -45,6 +45,7 @@ import { handleNostrPublish } from './newsletters-nostr';
 import { decryptWithAppSecret, getAppSecret } from '../middleware/encryption';
 import { debitCredits, creditCredits } from '../billing/ledger';
 import { reserveTestSend, testSendRejected } from '../billing/test-send';
+import { resolveOpenAiCompatibleProvider } from './ai-provider';
 import { enqueueWebhookEvent } from '../webhooks/dispatcher';
 import type { Bindings, Variables, ApiResponse } from '../types';
 
@@ -146,8 +147,9 @@ newslettersRouter.post('/synthesize', async (c) => {
   const user = c.get('user')!;
   const db = c.get('db');
   const apiKey = c.env.GEMINI_API_KEY;
+  const ownProvider = await resolveOpenAiCompatibleProvider(db, user.id, c.env);
 
-  if (!apiKey) {
+  if (!ownProvider && !apiKey) {
     return c.json<ApiResponse>(
       {
         success: false,
@@ -216,27 +218,32 @@ newslettersRouter.post('/synthesize', async (c) => {
   const templateSlug = body.templateSlug as TemplateSlug;
 
   // 1. Charge before calling Gemini. The debit is atomic, so concurrent requests cannot spend the
-  //    same credits twice; it is refunded below if synthesis fails.
-  const creditCost = calculateAiGenerationCost(modelTier);
+  //    same credits twice; it is refunded below if synthesis fails. Runs on the creator's own AI
+  //    endpoint (BYOK) are not charged, because the creator pays that provider directly.
+  const creditCost = ownProvider ? 0 : calculateAiGenerationCost(modelTier);
   const newsletterId = crypto.randomUUID();
-  const debit = await debitCredits(db, user.id, [
-    {
-      type: 'ai_generation_fee',
-      amount: creditCost,
-      description: `AI Newsletter Synthesis (${modelTier}, ${targetLanguage})`,
-      referenceId: newsletterId,
-    },
-  ]);
-
-  if (!debit.ok) {
-    return c.json<ApiResponse>(
+  let remainingCredits: number | null = null;
+  if (!ownProvider) {
+    const debit = await debitCredits(db, user.id, [
       {
-        success: false,
-        error: `Insufficient credits. Required: ${creditCost}, Available: ${debit.balance}. Please top up your balance.`,
-        timestamp: Date.now(),
+        type: 'ai_generation_fee',
+        amount: creditCost,
+        description: `AI Newsletter Synthesis (${modelTier}, ${targetLanguage})`,
+        referenceId: newsletterId,
       },
-      402
-    );
+    ]);
+
+    if (!debit.ok) {
+      return c.json<ApiResponse>(
+        {
+          success: false,
+          error: `Insufficient credits. Required: ${creditCost}, Available: ${debit.balance}. Please top up your balance.`,
+          timestamp: Date.now(),
+        },
+        402
+      );
+    }
+    remainingCredits = debit.newBalance;
   }
 
   try {
@@ -251,6 +258,7 @@ newslettersRouter.post('/synthesize', async (c) => {
     // 3. Synthesize structured newsletter JSON with Gemini
     const synthesis = await synthesizeNewsletter(activity, {
       apiKey,
+      openAiCompatible: ownProvider ?? undefined,
       modelName: modelTier,
       targetLanguage,
       linkProvider,
@@ -341,7 +349,7 @@ newslettersRouter.post('/synthesize', async (c) => {
       data: {
         newsletter: savedNewsletter,
         creditCost,
-        remainingCredits: debit.newBalance,
+        remainingCredits,
         tokensUsed: synthesis.tokensUsed,
       },
       timestamp: Date.now(),
@@ -349,28 +357,33 @@ newslettersRouter.post('/synthesize', async (c) => {
   } catch (error) {
     const raw = (error as Error).message ?? String(error);
 
-    try {
-      await creditCredits(
-        db,
-        user.id,
-        {
-          type: 'refund',
-          amount: creditCost,
-          description: `Refund: AI Newsletter Synthesis failed (${modelTier})`,
-          referenceId: newsletterId,
-        },
-        'refund'
-      );
-    } catch (refundError) {
-      console.error(
-        `[synthesize] Refund of ${creditCost} credits for user ${user.id} failed:`,
-        (refundError as Error).message
-      );
+    if (!ownProvider) {
+      try {
+        await creditCredits(
+          db,
+          user.id,
+          {
+            type: 'refund',
+            amount: creditCost,
+            description: `Refund: AI Newsletter Synthesis failed (${modelTier})`,
+            referenceId: newsletterId,
+          },
+          'refund'
+        );
+      } catch (refundError) {
+        console.error(
+          `[synthesize] Refund of ${creditCost} credits for user ${user.id} failed:`,
+          (refundError as Error).message
+        );
+      }
     }
 
-    // Translate Gemini API errors into human-friendly messages
+    // Translate provider API errors into human-friendly messages
     let friendlyMessage = 'Newsletter synthesis failed. Please try again.';
-    if (raw.includes('503') || raw.includes('UNAVAILABLE') || raw.includes('high demand')) {
+    if (ownProvider) {
+      friendlyMessage =
+        'Your AI provider could not generate the edition. Check its base URL, API key and model in Settings, then try again.';
+    } else if (raw.includes('503') || raw.includes('UNAVAILABLE') || raw.includes('high demand')) {
       friendlyMessage =
         `The ${modelTier} model is currently overloaded. ` +
         `Try again in a few minutes or switch to a different model (e.g. Gemini 3.7 Flash or 3.5 Flash-Lite).`;

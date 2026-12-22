@@ -14,6 +14,7 @@ import { campaignsRouter } from './routes/campaigns';
 import { billingRouter } from './routes/billing';
 import { subscriptionsRouter } from './routes/subscriptions';
 import { providersRouter } from './routes/providers';
+import { aiProviderRouter } from './routes/ai-provider';
 import { webhooksRouter } from './routes/webhooks';
 import { publicRouter } from './routes/public';
 
@@ -95,6 +96,7 @@ app.route('/api/campaigns', campaignsRouter);
 app.route('/api/billing', billingRouter);
 app.route('/api/subscriptions', subscriptionsRouter);
 app.route('/api/providers', providersRouter);
+app.route('/api/ai-provider', aiProviderRouter);
 app.route('/api/webhooks', webhooksRouter);
 app.route('/api/public', publicRouter);
 

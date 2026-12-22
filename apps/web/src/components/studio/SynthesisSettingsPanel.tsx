@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Loader2, Sparkles } from 'lucide-react';
 import {
   GEMINI_MODELS,
@@ -6,6 +6,8 @@ import {
   type GeminiModelName,
   type NostrWebClientProvider,
 } from '@nostr-newsletter/core';
+import { useAuth } from '../../context/AuthContext';
+import type { AiProviderSettings } from '../../lib/api';
 import { LANGUAGES } from '../../lib/languages';
 import { StatusNotice } from './StatusNotice';
 import { TEMPLATES } from './studioConstants';
@@ -19,13 +21,19 @@ interface FieldSelectProps {
   value: string;
   onValueChange: (value: string) => void;
   children: ReactNode;
+  disabled?: boolean;
 }
 
-function FieldSelect({ label, value, onValueChange, children }: FieldSelectProps) {
+function FieldSelect({ label, value, onValueChange, children, disabled = false }: FieldSelectProps) {
   return (
     <div>
       <label className="block text-xs font-semibold text-fg-body mb-1">{label}</label>
-      <select value={value} onChange={(e) => onValueChange(e.target.value)} className={SELECT_CLASS}>
+      <select
+        value={value}
+        onChange={(e) => onValueChange(e.target.value)}
+        disabled={disabled}
+        className={`${SELECT_CLASS} disabled:opacity-50`}
+      >
         {children}
       </select>
     </div>
@@ -35,14 +43,24 @@ function FieldSelect({ label, value, onValueChange, children }: FieldSelectProps
 interface PanelFieldsProps {
   editor: StudioEditor;
   actions: NewsletterActions;
+  /** The creator's own AI endpoint, when one is configured; it replaces the Gemini tier for this edition. */
+  aiProvider: AiProviderSettings | null;
 }
 
-function ModelSettingsFields({ editor, actions }: PanelFieldsProps) {
+function ModelSettingsFields({ editor, actions, aiProvider }: PanelFieldsProps) {
   return (
     <>
+      {aiProvider && (
+        <p className="text-[11px] text-fg-muted">
+          Synthesis runs on your own endpoint (<span className="font-mono text-white">{aiProvider.model}</span> at{' '}
+          <span className="font-mono text-white">{aiProvider.baseUrl}</span>), so no credits are charged. The Gemini tier
+          below applies only when you remove your AI provider in Settings.
+        </p>
+      )}
       <FieldSelect
         label="Gemini Model Tier"
         value={actions.modelTier}
+        disabled={aiProvider !== null}
         onValueChange={(value) => actions.setModelTier(value as GeminiModelName)}
       >
         {Object.values(GEMINI_MODELS).map((model) => (
@@ -126,6 +144,35 @@ interface SynthesisSettingsPanelProps {
 
 /** Step 2 of the Studio: Gemini model, link client, language, layout and custom instructions, then synthesize. */
 export function SynthesisSettingsPanel({ editor, actions }: SynthesisSettingsPanelProps) {
+  const { client } = useAuth();
+  const [aiProviderState, setAiProviderState] = useState<
+    | { status: 'loading' }
+    | { status: 'ready'; config: AiProviderSettings | null }
+    | { status: 'error'; message: string }
+  >({ status: 'loading' });
+
+  useEffect(() => {
+    let cancelled = false;
+    client
+      .getAiProvider()
+      .then((res) => {
+        if (cancelled) return;
+        setAiProviderState(
+          res.success
+            ? { status: 'ready', config: res.data ?? null }
+            : { status: 'error', message: res.error || 'Failed to load AI provider settings' }
+        );
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setAiProviderState({ status: 'error', message: (err as Error).message });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client]);
+
+  const aiProvider = aiProviderState.status === 'ready' ? aiProviderState.config : null;
+
   return (
     <div className="rounded-2xl border border-line bg-surface/60 p-5 space-y-4">
       <div className="flex items-center justify-between">
@@ -133,12 +180,19 @@ export function SynthesisSettingsPanel({ editor, actions }: SynthesisSettingsPan
           <span className="flex size-6 items-center justify-center rounded-full bg-brand-strong text-xs font-bold text-white">
             2
           </span>
-          <h3 className="font-bold text-white text-sm">Gemini AI Synthesis</h3>
+          <h3 className="font-bold text-white text-sm">{aiProvider ? 'AI Synthesis' : 'Gemini AI Synthesis'}</h3>
         </div>
-        <span className="text-[11px] font-semibold text-brand-text">Google GenAI</span>
+        <span className="text-[11px] font-semibold text-brand-text">
+          {aiProvider ? 'Your AI provider' : 'Google GenAI'}
+        </span>
       </div>
+      {aiProviderState.status === 'error' && (
+        <p className="text-[11px] text-warning-400">
+          Could not load your AI provider settings ({aiProviderState.message}). Synthesis will use the platform default.
+        </p>
+      )}
 
-      <ModelSettingsFields editor={editor} actions={actions} />
+      <ModelSettingsFields editor={editor} actions={actions} aiProvider={aiProvider} />
 
       <TemplateLayoutPicker editor={editor} />
 
@@ -159,7 +213,7 @@ export function SynthesisSettingsPanel({ editor, actions }: SynthesisSettingsPan
         className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-strong to-info-600 py-3 text-xs font-bold text-white shadow-lg shadow-brand-strong/30 transition-all hover:opacity-95 disabled:opacity-50"
       >
         {actions.isSynthesizing ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-        <span>{actions.isSynthesizing ? 'Synthesizing with Gemini...' : 'Synthesize Edition'}</span>
+        <span>{actions.isSynthesizing ? 'Synthesizing...' : 'Synthesize Edition'}</span>
       </button>
 
       {actions.synthesisStatusMessage && <StatusNotice message={actions.synthesisStatusMessage} />}

@@ -38,6 +38,7 @@ export * from './ai/models';
 export * from './ai/schemas';
 export * from './ai/prompts';
 export * from './ai/synthesizer';
+export * from './ai/openai-compatible';
 export * from './ai/synthesis-input';
 
 // Bitcoin Lightning & NWC Credit Engine

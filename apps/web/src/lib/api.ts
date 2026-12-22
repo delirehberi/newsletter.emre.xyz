@@ -162,6 +162,14 @@ export function isSendableProviderKey<K extends { provider: string; verified: bo
   return isUserEmailProvider(key.provider) && key.verified === true;
 }
 
+/** The creator's own OpenAI-compatible AI endpoint. The API key is never returned, only `hasApiKey`. */
+export interface AiProviderSettings {
+  baseUrl: string;
+  model: string;
+  hasApiKey: boolean;
+  updatedAt: number;
+}
+
 export interface ProviderItem {
   id: string;
   provider: UserEmailProvider;
@@ -867,6 +875,26 @@ export class NostrNewsletterClient {
 
   async deleteProvider(id: string) {
     return this.request<{ id: string }>(`/api/providers/${id}`, {
+      method: 'DELETE',
+      auth: true,
+    });
+  }
+
+  // --- AI provider (creator's own OpenAI-compatible endpoint) ---
+  async getAiProvider() {
+    return this.request<AiProviderSettings | null>('/api/ai-provider', { auth: true });
+  }
+
+  async saveAiProvider(body: { baseUrl: string; model: string; apiKey?: string }) {
+    return this.request<AiProviderSettings>('/api/ai-provider', {
+      method: 'PUT',
+      body,
+      auth: true,
+    });
+  }
+
+  async deleteAiProvider() {
+    return this.request<{ deleted: boolean }>('/api/ai-provider', {
       method: 'DELETE',
       auth: true,
     });

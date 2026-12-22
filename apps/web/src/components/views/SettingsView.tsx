@@ -20,6 +20,7 @@ import { Alert } from '../ui/Alert';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { PageHeader } from '../ui/PageHeader';
 import { EditProviderModal } from './EditProviderModal';
+import { AiProviderSettings } from './AiProviderSettings';
 
 export const PROVIDER_DRIVER_OPTIONS: ReadonlyArray<{
   value: UserEmailProvider;
@@ -173,6 +174,9 @@ export function SettingsView() {
       />
 
       {statusMessage && <Alert tone={statusMessage.type}>{statusMessage.text}</Alert>}
+
+      {/* AI Provider (bring your own OpenAI-compatible key) */}
+      <AiProviderSettings />
 
       {/* Email Delivery Drivers */}
       <div className="rounded-2xl border border-line bg-surface/60 p-6 space-y-5">

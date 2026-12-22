@@ -85,6 +85,13 @@
       "when": 1797706716494,
       "tag": "0011_outstanding_felicia_hardy",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797910369163,
+      "tag": "0012_bright_proteus",
+      "breakpoints": true
     }
   ]
 }

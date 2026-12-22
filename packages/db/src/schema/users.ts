@@ -96,3 +96,27 @@ export const providerKeys = sqliteTable(
     userProviderIdx: index('provider_keys_user_provider_idx').on(table.userId, table.provider),
   })
 );
+
+/**
+ * Bring-your-own OpenAI-compatible AI endpoint used for newsletter synthesis, one per user.
+ * The API key is AES-256-GCM encrypted at rest; only the base URL and model are returned to clients.
+ */
+export const aiProviderConfigs = sqliteTable(
+  'ai_provider_configs',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    baseUrl: text('base_url').notNull(),
+    model: text('model').notNull(),
+    encryptedApiKey: text('encrypted_api_key').notNull(),
+    iv: text('iv').notNull(),
+    authTag: text('auth_tag').notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => ({
+    userIdUniqueIdx: uniqueIndex('ai_provider_configs_user_id_unique_idx').on(table.userId),
+  })
+);
