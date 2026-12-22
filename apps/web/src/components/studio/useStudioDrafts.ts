@@ -54,6 +54,21 @@ export interface DraftHydration {
   draftLoadError: string | null;
 }
 
+/** A failed load may refresh the preview, but must retain the active draft's identity and title. */
+export function showHydrationFailure(
+  editor: Pick<StudioEditorCore, 'templateSlug' | 'compileForSlug' | 'setHtmlContent' | 'setTextContent'>,
+  requestedId: string | null | undefined,
+  setDraftLoadError: Dispatch<SetStateAction<string | null>>
+): void {
+  if (requestedId) {
+    setDraftLoadError(DRAFT_LOAD_ERROR_MESSAGE);
+    return;
+  }
+  const compiled = editor.compileForSlug({ slug: editor.templateSlug });
+  editor.setHtmlContent(compiled.html);
+  editor.setTextContent(compiled.text);
+}
+
 /** Without a requested draft the blank workspace is shown; a requested draft that failed is reported instead. */
 function showFallbackWorkspace(
   editor: StudioEditorCore,
@@ -105,7 +120,7 @@ function useDraftHydration(
       } catch (err) {
         if (cancelled) return;
         console.error('[StudioView] hydrateDrafts error:', err);
-        showFallbackWorkspace(editor, initialNewsletterId, setDraftLoadError);
+        showHydrationFailure(editor, initialNewsletterId, setDraftLoadError);
       } finally {
         if (!cancelled) setIsLoadingDrafts(false);
       }
