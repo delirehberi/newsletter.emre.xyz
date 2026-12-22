@@ -20,7 +20,7 @@ export function DeleteDraftModal({ editor }: DeleteDraftModalProps) {
     <Modal
       title="Delete Draft"
       leading={
-        <div className="flex size-10 items-center justify-center rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/20 shrink-0">
+        <div className="flex size-10 items-center justify-center rounded-xl bg-error/10 text-error-400 border border-error/20 shrink-0">
           <Trash2 className="size-5" />
         </div>
       }
@@ -45,7 +45,7 @@ export function DeleteDraftModal({ editor }: DeleteDraftModalProps) {
           type="button"
           onClick={handleConfirmDeleteDraft}
           disabled={isDeletingDraft}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500 transition-colors shadow-lg shadow-rose-600/30 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-error-600 px-4 py-2 text-xs font-bold text-white hover:bg-error transition-colors shadow-lg shadow-error-600/30 disabled:opacity-50"
         >
           {isDeletingDraft ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
           <span>{isDeletingDraft ? 'Deleting...' : 'Delete Draft'}</span>

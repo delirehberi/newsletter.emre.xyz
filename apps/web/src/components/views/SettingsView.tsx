@@ -192,13 +192,13 @@ export function SettingsView() {
         <div
           className={`flex items-start gap-2.5 rounded-xl p-3.5 text-xs leading-relaxed ${
             hasNonSendableProvider
-              ? 'border border-amber-500/30 bg-amber-500/10 text-amber-200'
+              ? 'border border-warning/30 bg-warning/10 text-warning-200'
               : 'border border-line bg-app/80 text-fg-body'
           }`}
         >
           <AlertCircle
             className={`size-4 shrink-0 mt-0.5 ${
-              hasNonSendableProvider ? 'text-amber-400' : 'text-brand-text'
+              hasNonSendableProvider ? 'text-warning-400' : 'text-brand-text'
             }`}
           />
           <div>
@@ -212,13 +212,13 @@ export function SettingsView() {
           {providersLoadError ? (
             <div
               role="alert"
-              className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-300"
+              className="flex items-center justify-between gap-3 rounded-xl border border-error/30 bg-error/10 p-4 text-xs text-error-300"
             >
               <span>Email providers could not be loaded: {providersLoadError}</span>
               <button
                 type="button"
                 onClick={() => loadProviders()}
-                className="shrink-0 rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20"
+                className="shrink-0 rounded-lg border border-error/40 px-3 py-1.5 text-xs font-semibold text-error-200 transition-colors hover:bg-error/20"
               >
                 Retry
               </button>
@@ -243,15 +243,15 @@ export function SettingsView() {
                       </span>
                     )}
                     {!supported ? (
-                      <span className="rounded-full bg-rose-500/10 border border-rose-500/30 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
+                      <span className="rounded-full bg-error/10 border border-error/30 px-2 py-0.5 text-[10px] font-semibold text-error-300">
                         Unsupported — reconnect with Resend or Mailchimp
                       </span>
                     ) : p.verified ? (
-                      <span className="rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
+                      <span className="rounded-full bg-success/10 border border-success/20 px-2 py-0.5 text-[10px] font-semibold text-success-400">
                         Verified
                       </span>
                     ) : (
-                      <span className="rounded-full bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                      <span className="rounded-full bg-warning/10 border border-warning/30 px-2 py-0.5 text-[10px] font-semibold text-warning-300">
                         Unverified — click Verify to enable sending
                       </span>
                     )}
@@ -279,7 +279,7 @@ export function SettingsView() {
                           {verifyingId === p.id ? (
                             <Loader2 className="size-3 animate-spin text-brand-text" />
                           ) : (
-                            <CheckCircle className="size-3 text-emerald-400" />
+                            <CheckCircle className="size-3 text-success-400" />
                           )}
                           <span>{verifyingId === p.id ? 'Verifying...' : 'Verify'}</span>
                         </button>
@@ -297,11 +297,11 @@ export function SettingsView() {
                     <button
                       onClick={() => setProviderIdPendingDelete(p.id)}
                       disabled={deletingId === p.id}
-                      className="rounded-lg p-1.5 text-fg-subtle hover:bg-rose-500/10 hover:text-rose-400 disabled:opacity-50 transition-colors"
+                      className="rounded-lg p-1.5 text-fg-subtle hover:bg-error/10 hover:text-error-400 disabled:opacity-50 transition-colors"
                       title="Delete provider"
                     >
                       {deletingId === p.id ? (
-                        <Loader2 className="size-3.5 animate-spin text-rose-400" />
+                        <Loader2 className="size-3.5 animate-spin text-error-400" />
                       ) : (
                         <Trash2 className="size-3.5" />
                       )}
@@ -459,7 +459,7 @@ export function SettingsView() {
           {profile?.nip05 && (
             <div>
               <span className="text-fg-subtle">NIP-05 Identifier:</span>
-              <div className="font-mono text-emerald-400 mt-0.5 flex items-center gap-1.5">
+              <div className="font-mono text-success-400 mt-0.5 flex items-center gap-1.5">
                 <span>✓</span>
                 <span>{profile.nip05}</span>
               </div>
@@ -482,7 +482,7 @@ export function SettingsView() {
         <div className="pt-2 flex justify-end">
           <button
             onClick={logout}
-            className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 transition-colors"
+            className="rounded-xl border border-error/30 bg-error/10 px-4 py-2 text-xs font-semibold text-error-300 hover:bg-error/20 transition-colors"
           >
             Log out
           </button>

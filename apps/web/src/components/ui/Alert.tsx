@@ -19,8 +19,8 @@ export function Alert({ tone, children, onDismiss }: AlertProps) {
       role={isSuccess ? 'status' : 'alert'}
       className={`flex items-center justify-between gap-2 rounded-xl p-3 text-xs ${
         isSuccess
-          ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-          : 'border border-rose-500/30 bg-rose-500/10 text-rose-300'
+          ? 'border border-success/30 bg-success/10 text-success-300'
+          : 'border border-error/30 bg-error/10 text-error-300'
       }`}
     >
       <div className="flex items-center gap-2">

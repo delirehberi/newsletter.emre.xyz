@@ -234,7 +234,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
         <div className="flex items-center gap-3">
           <button
             onClick={() => onNavigate('studio')}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-brand-strong to-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-brand-strong/30 transition-all hover:opacity-95 active:translate-y-px"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-brand-strong to-info-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-brand-strong/30 transition-all hover:opacity-95 active:translate-y-px"
           >
             <Sparkles className="size-4" />
             <span>New AI Newsletter</span>
@@ -349,11 +349,11 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold border ${
                         item.status === 'ready'
-                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                          ? 'border-success/30 bg-success/10 text-success-400'
                           : item.status === 'draft'
-                          ? 'border-amber-500/30 bg-amber-500/10 text-amber-400'
+                          ? 'border-warning/30 bg-warning/10 text-warning-400'
                           : item.status === 'synthesizing'
-                          ? 'border-sky-500/30 bg-sky-500/10 text-sky-400'
+                          ? 'border-info-sky/30 bg-info-sky/10 text-info-sky-400'
                           : 'border-line-strong bg-raised text-fg-muted'
                       }`}
                     >
@@ -372,7 +372,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
                     )}
 
                     <span className="flex items-center gap-1 rounded-md bg-raised/80 px-2 py-0.5 text-[10px] font-mono text-fg-body border border-line-strong">
-                      <Globe className="size-3 text-sky-400" />
+                      <Globe className="size-3 text-info-sky-400" />
                       <span>{item.targetLanguage.toUpperCase()}</span>
                     </span>
                   </div>
@@ -432,7 +432,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
                   {/* Launch Campaign */}
                   <button
                     onClick={() => onNavigate('campaigns', item.id)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 transition-colors"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-success/30 bg-success/10 px-3 py-2 text-xs font-semibold text-success-300 hover:bg-success/20 transition-colors"
                     title="Create Timezone Campaign"
                   >
                     <Send className="size-3.5" />
@@ -442,7 +442,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
                   {/* Delete Draft Button */}
                   <button
                     onClick={() => setDeleteTarget(item)}
-                    className="inline-flex items-center justify-center size-8 rounded-xl border border-line bg-app text-fg-muted hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300 transition-colors"
+                    className="inline-flex items-center justify-center size-8 rounded-xl border border-line bg-app text-fg-muted hover:border-error/40 hover:bg-error/10 hover:text-error-300 transition-colors"
                     title="Delete Draft"
                   >
                     <Trash2 className="size-3.5" />
@@ -487,7 +487,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
         <Modal
           title="Delete Newsletter Draft"
           leading={
-            <div className="flex size-10 items-center justify-center rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/20 shrink-0">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-error/10 text-error-400 border border-error/20 shrink-0">
               <Trash2 className="size-5" />
             </div>
           }
@@ -529,7 +529,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
               type="button"
               onClick={handleDeleteConfirm}
               disabled={isDeleting}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500 transition-colors shadow-lg shadow-rose-600/30 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-error-600 px-4 py-2 text-xs font-bold text-white hover:bg-error transition-colors shadow-lg shadow-error-600/30 disabled:opacity-50"
             >
               {isDeleting ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
               <span>{isDeleting ? 'Deleting...' : 'Delete Draft'}</span>

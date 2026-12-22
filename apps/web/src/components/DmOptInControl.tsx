@@ -69,7 +69,7 @@ export function DmOptInControl({ contact, onChanged }: { contact: ContactItem; o
           </button>
         )}
         {optedIn && (
-          <button type="button" disabled={isSaving} onClick={() => save(false)} className="text-rose-400 hover:text-rose-300 disabled:opacity-50">
+          <button type="button" disabled={isSaving} onClick={() => save(false)} className="text-error-400 hover:text-error-300 disabled:opacity-50">
             Opt out
           </button>
         )}
@@ -77,7 +77,7 @@ export function DmOptInControl({ contact, onChanged }: { contact: ContactItem; o
           Cancel
         </button>
       </div>
-      {error && <p className="text-[11px] text-rose-400">{error}</p>}
+      {error && <p className="text-[11px] text-error-400">{error}</p>}
     </div>
   );
 }

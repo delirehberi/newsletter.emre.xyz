@@ -3,10 +3,10 @@ import type { ReactNode } from 'react';
 export type StatusTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
 
 const TONE_CLASSES: Record<StatusTone, string> = {
-  success: 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400',
-  warning: 'bg-amber-500/10 border-amber-500/20 text-amber-400',
-  danger: 'bg-rose-500/10 border-rose-500/20 text-rose-400',
-  info: 'bg-indigo-500/10 border-indigo-500/20 text-indigo-400',
+  success: 'bg-success/10 border-success/20 text-success-400',
+  warning: 'bg-warning/10 border-warning/20 text-warning-400',
+  danger: 'bg-error/10 border-error/20 text-error-400',
+  info: 'bg-info/10 border-info/20 text-info-400',
   neutral: 'bg-fg-subtle/10 border-fg-subtle/20 text-fg-muted',
 };
 

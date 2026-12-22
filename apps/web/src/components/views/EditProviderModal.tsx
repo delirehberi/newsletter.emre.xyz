@@ -199,8 +199,8 @@ export function EditProviderModal({
         </div>
 
         {resetsVerification && (
-          <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-            <ShieldAlert className="size-4 shrink-0 text-amber-400 mt-0.5" />
+          <div className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs text-warning-200">
+            <ShieldAlert className="size-4 shrink-0 text-warning-400 mt-0.5" />
             <span>
               Saving these changes will un-verify this key. Click <strong>Verify</strong> afterwards before using it for campaigns, test sends, or subscribe confirmations.
             </span>

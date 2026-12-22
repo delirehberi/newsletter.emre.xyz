@@ -49,7 +49,7 @@ export function AppShell({ activeTab, onSelectTab, onTopUp, children }: AppShell
         {/* Sidebar Header */}
         <div className="flex h-16 items-center justify-between px-5 border-b border-line">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-tr from-brand-strong to-indigo-600 text-white shadow-md shadow-brand/20">
+            <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-tr from-brand-strong to-info-600 text-white shadow-md shadow-brand/20">
               <Sparkles className="size-4.5" />
             </div>
             <div>
@@ -124,7 +124,7 @@ export function AppShell({ activeTab, onSelectTab, onTopUp, children }: AppShell
                   {displayName}
                 </div>
                 <div className="truncate font-mono text-[10px] text-brand-soft/90 flex items-center gap-1">
-                  {profile?.nip05 && <span className="text-emerald-400 text-[10px]">✓</span>}
+                  {profile?.nip05 && <span className="text-success-400 text-[10px]">✓</span>}
                   <span>{displayHandle}</span>
                 </div>
               </div>
@@ -136,7 +136,7 @@ export function AppShell({ activeTab, onSelectTab, onTopUp, children }: AppShell
               </span>
               <button
                 onClick={logout}
-                className="flex items-center gap-1 text-xs font-medium text-rose-400 hover:text-rose-300"
+                className="flex items-center gap-1 text-xs font-medium text-error-400 hover:text-error-300"
               >
                 <LogOut className="size-3.5" />
                 <span>Log out</span>
@@ -169,14 +169,14 @@ export function AppShell({ activeTab, onSelectTab, onTopUp, children }: AppShell
               >
                 {profile?.nip05 ? (
                   <span className="inline-flex items-center gap-1 font-mono text-brand-soft">
-                    <span className="text-emerald-400 text-[11px]">✓</span>
+                    <span className="text-success-400 text-[11px]">✓</span>
                     <span>{profile.nip05}</span>
                   </span>
                 ) : (
                   <span className="font-mono text-fg-muted">{primaryBadgeLabel}</span>
                 )}
                 {copiedNpub ? (
-                  <Check className="size-3 text-emerald-400" />
+                  <Check className="size-3 text-success-400" />
                 ) : (
                   <Copy className="size-3 text-fg-subtle hover:text-fg-body" />
                 )}
@@ -184,14 +184,14 @@ export function AppShell({ activeTab, onSelectTab, onTopUp, children }: AppShell
             )}
 
             {/* Credit Balance Badge & Top Up Button */}
-            <div className="flex items-center rounded-xl border border-amber-500/30 bg-amber-500/10 p-1">
-              <div className="flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-bold text-amber-300">
-                <Zap className="size-3.5 fill-amber-400 text-amber-400" />
+            <div className="flex items-center rounded-xl border border-warning/30 bg-warning/10 p-1">
+              <div className="flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-bold text-warning-300">
+                <Zap className="size-3.5 fill-warning-400 text-warning-400" />
                 <span>{balanceCredits.toLocaleString()} Credits</span>
               </div>
               <button
                 onClick={onTopUp}
-                className="rounded-lg bg-amber-500 px-2 py-0.5 text-xs font-bold text-fg-inverse hover:bg-amber-400 transition-colors"
+                className="rounded-lg bg-warning px-2 py-0.5 text-xs font-bold text-fg-inverse hover:bg-warning-400 transition-colors"
               >
                 Top Up
               </button>

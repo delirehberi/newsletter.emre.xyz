@@ -78,9 +78,9 @@ describe('Alert', () => {
     const errorMarkup = renderToStaticMarkup(createElement(Alert, { tone: 'error', children: 'Failed' }));
 
     expect(successMarkup).toContain('role="status"');
-    expect(successMarkup).toContain('text-emerald-300');
+    expect(successMarkup).toContain('text-success-300');
     expect(errorMarkup).toContain('role="alert"');
-    expect(errorMarkup).toContain('text-rose-300');
+    expect(errorMarkup).toContain('text-error-300');
   });
 });
 

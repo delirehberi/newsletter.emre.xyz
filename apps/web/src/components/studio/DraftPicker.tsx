@@ -28,7 +28,7 @@ function DraftPickerItem({ draft, isActive, onLoad, onDelete }: DraftPickerItemP
         type="button"
         onClick={onDelete}
         title="Delete draft"
-        className="px-3 py-2 text-fg-subtle hover:text-rose-400 transition-colors"
+        className="px-3 py-2 text-fg-subtle hover:text-error-400 transition-colors"
       >
         <Trash2 className="size-3.5" />
       </button>

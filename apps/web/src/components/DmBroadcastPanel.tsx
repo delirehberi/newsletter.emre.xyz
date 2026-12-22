@@ -110,10 +110,10 @@ export function DmBroadcastPanel({ newsletter }: { newsletter: NewsletterItem })
         </button>
       </div>
       {protocol === 'nip04' && (
-        <p className="text-[11px] text-amber-400">Legacy DMs expose who messaged whom and when. Prefer private DMs unless a recipient needs it.</p>
+        <p className="text-[11px] text-warning-400">Legacy DMs expose who messaged whom and when. Prefer private DMs unless a recipient needs it.</p>
       )}
       {status && (
-        <div className={`flex items-center gap-1.5 text-[11px] ${status.type === 'success' ? 'text-emerald-400' : 'text-rose-400'}`}>
+        <div className={`flex items-center gap-1.5 text-[11px] ${status.type === 'success' ? 'text-success-400' : 'text-error-400'}`}>
           {status.type === 'success' ? <Check className="size-3.5" /> : <AlertCircle className="size-3.5" />}
           <span>{status.text}</span>
         </div>

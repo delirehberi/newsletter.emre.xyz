@@ -149,8 +149,8 @@ export function TopUpModal({ isOpen, onClose }: TopUpModalProps) {
       title="Top Up Credits with Lightning"
       description="Instant BOLT-11 / WebLN settlement"
       leading={
-        <div className="flex size-9 items-center justify-center rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400">
-          <Zap className="size-5 fill-amber-400" />
+        <div className="flex size-9 items-center justify-center rounded-xl bg-warning/10 border border-warning/20 text-warning-400">
+          <Zap className="size-5 fill-warning-400" />
         </div>
       }
       sizeClass="max-w-lg"
@@ -158,19 +158,19 @@ export function TopUpModal({ isOpen, onClose }: TopUpModalProps) {
     >
 
       {error && (
-        <div className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+        <div className="mt-4 rounded-xl border border-error/30 bg-error/10 p-3 text-xs text-error-300">
           {error}
         </div>
       )}
 
       {isPaid ? (
         <div className="mt-6 space-y-4 text-center py-6">
-          <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-400">
+          <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-success/20 border border-success/30 text-success-400">
             <CheckCircle2 className="size-8" />
           </div>
           <div>
             <h3 className="text-lg font-bold text-white">Payment Confirmed!</h3>
-            <p className="mt-1 text-sm text-emerald-300">
+            <p className="mt-1 text-sm text-success-300">
               +{invoice?.credits.toLocaleString()} credits have been added to your balance.
             </p>
           </div>
@@ -193,19 +193,19 @@ export function TopUpModal({ isOpen, onClose }: TopUpModalProps) {
                 }}
                 className={`cursor-pointer rounded-xl border p-3.5 transition-all ${
                   selectedPkg === pkg.id && customCredits === ''
-                    ? 'border-amber-500 bg-amber-500/10'
+                    ? 'border-warning bg-warning/10'
                     : 'border-line bg-app/60 hover:border-line-strong'
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-white">{pkg.name}</span>
                   {pkg.popular && (
-                    <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                    <span className="rounded-full bg-warning/20 px-1.5 py-0.5 text-[10px] font-bold text-warning-300">
                       Popular
                     </span>
                   )}
                 </div>
-                <div className="mt-2 text-lg font-bold text-amber-400">
+                <div className="mt-2 text-lg font-bold text-warning-400">
                   {pkg.credits.toLocaleString()} <span className="text-xs text-fg-muted">Credits</span>
                 </div>
                 <div className="text-xs font-medium text-fg-body mt-0.5">
@@ -219,7 +219,7 @@ export function TopUpModal({ isOpen, onClose }: TopUpModalProps) {
           <button
             onClick={handleCreateInvoice}
             disabled={isLoading}
-            className="mt-4 w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 py-3 text-sm font-bold text-fg-inverse shadow-lg shadow-amber-500/20 transition-all hover:opacity-95 disabled:opacity-50"
+            className="mt-4 w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-warning to-warning-orange py-3 text-sm font-bold text-fg-inverse shadow-lg shadow-warning/20 transition-all hover:opacity-95 disabled:opacity-50"
           >
             {isLoading ? (
               <Loader2 className="size-4 animate-spin" />
@@ -233,10 +233,10 @@ export function TopUpModal({ isOpen, onClose }: TopUpModalProps) {
         <div className="mt-6 space-y-4">
           <div className="rounded-xl border border-line bg-app p-4 text-center">
             <div className="text-xs font-medium text-fg-muted">Amount to Pay</div>
-            <div className="text-2xl font-bold text-amber-400 mt-0.5">
+            <div className="text-2xl font-bold text-warning-400 mt-0.5">
               {invoice.amountSats.toLocaleString()} <span className="text-sm text-fg-body">Sats</span>
             </div>
-            <div className="text-xs text-emerald-400 mt-0.5">
+            <div className="text-xs text-success-400 mt-0.5">
               +{invoice.credits.toLocaleString()} Credits
             </div>
 
@@ -249,13 +249,13 @@ export function TopUpModal({ isOpen, onClose }: TopUpModalProps) {
                 onClick={copyPr}
                 className="rounded-lg bg-raised px-2.5 py-1.5 text-xs font-medium text-fg-soft hover:bg-surface-strong flex items-center gap-1"
               >
-                {copiedPr ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
+                {copiedPr ? <Check className="size-3.5 text-success-400" /> : <Copy className="size-3.5" />}
                 <span>{copiedPr ? 'Copied' : 'Copy'}</span>
               </button>
             </div>
 
             <div className="mt-4 flex items-center justify-center gap-2 text-xs text-fg-muted">
-              <Loader2 className="size-3.5 animate-spin text-amber-400" />
+              <Loader2 className="size-3.5 animate-spin text-warning-400" />
               <span>Listening for payment on Bitcoin Lightning Network...</span>
             </div>
           </div>
@@ -263,7 +263,7 @@ export function TopUpModal({ isOpen, onClose }: TopUpModalProps) {
           <div className="flex gap-2">
             <a
               href={`lightning:${invoice.pr}`}
-              className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 py-2.5 text-xs font-bold text-fg-inverse hover:bg-amber-400"
+              className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-warning py-2.5 text-xs font-bold text-fg-inverse hover:bg-warning-400"
             >
               <span>Open in Lightning Wallet</span>
               <ExternalLink className="size-3" />

@@ -54,7 +54,7 @@ export function ZapReceiptForm({ contacts, tiers }: { contacts: ContactItem[]; t
           {saving ? 'Verifying…' : 'Verify payment'}
         </button>
       </fieldset>
-      {notice && <p role={notice.error ? 'alert' : 'status'} className={`text-xs ${notice.error ? 'text-rose-300' : 'text-emerald-300'}`}>{notice.text}</p>}
+      {notice && <p role={notice.error ? 'alert' : 'status'} className={`text-xs ${notice.error ? 'text-error-300' : 'text-success-300'}`}>{notice.text}</p>}
     </form>
   );
 }

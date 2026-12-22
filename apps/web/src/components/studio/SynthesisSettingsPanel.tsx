@@ -156,7 +156,7 @@ export function SynthesisSettingsPanel({ editor, actions }: SynthesisSettingsPan
       <button
         onClick={actions.handleSynthesize}
         disabled={actions.isSynthesizing}
-        className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-strong to-indigo-600 py-3 text-xs font-bold text-white shadow-lg shadow-brand-strong/30 transition-all hover:opacity-95 disabled:opacity-50"
+        className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-strong to-info-600 py-3 text-xs font-bold text-white shadow-lg shadow-brand-strong/30 transition-all hover:opacity-95 disabled:opacity-50"
       >
         {actions.isSynthesizing ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
         <span>{actions.isSynthesizing ? 'Synthesizing with Gemini...' : 'Synthesize Edition'}</span>

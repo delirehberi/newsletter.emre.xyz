@@ -114,7 +114,7 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
         <div className="flex items-center gap-3">
           <button
             onClick={() => onNavigate('studio')}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-brand-strong to-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand-strong/30 transition-all hover:opacity-95"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-brand-strong to-info-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand-strong/30 transition-all hover:opacity-95"
           >
             <Sparkles className="size-4" />
             <span>New AI Newsletter</span>
@@ -125,13 +125,13 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
       {loadError && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300"
+          className="flex items-center justify-between gap-4 rounded-xl border border-error/30 bg-error/10 px-4 py-3 text-sm text-error-300"
         >
           <span>Dashboard data could not be loaded: {loadError}</span>
           <button
             type="button"
             onClick={() => setLoadAttempt((attempt) => attempt + 1)}
-            className="shrink-0 rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20"
+            className="shrink-0 rounded-lg border border-error/40 px-3 py-1.5 text-xs font-semibold text-error-200 transition-colors hover:bg-error/20"
           >
             Retry
           </button>
@@ -144,7 +144,7 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
         <div className="rounded-2xl border border-line bg-surface/60 p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-fg-muted">Audience</span>
-            <div className="flex size-8 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-400">
+            <div className="flex size-8 items-center justify-center rounded-lg bg-info/10 text-info-400">
               <Users className="size-4" />
             </div>
           </div>
@@ -176,14 +176,14 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
         <div className="rounded-2xl border border-line bg-surface/60 p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-fg-muted">Campaigns</span>
-            <div className="flex size-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400">
+            <div className="flex size-8 items-center justify-center rounded-lg bg-success/10 text-success-400">
               <Send className="size-4" />
             </div>
           </div>
           <div className="mt-3 text-2xl font-bold text-white">
             {campaignTotal.toLocaleString()}
           </div>
-          <div className="mt-1 flex items-center gap-1 text-xs text-emerald-400">
+          <div className="mt-1 flex items-center gap-1 text-xs text-success-400">
             <span>Timezone windowed</span>
           </div>
         </div>
@@ -192,18 +192,18 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
         <div className="rounded-2xl border border-line bg-surface/60 p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-fg-muted">Available Credits</span>
-            <div className="flex size-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400">
-              <Zap className="size-4 fill-amber-400" />
+            <div className="flex size-8 items-center justify-center rounded-lg bg-warning/10 text-warning-400">
+              <Zap className="size-4 fill-warning-400" />
             </div>
           </div>
-          <div className="mt-3 text-2xl font-bold text-amber-400">
+          <div className="mt-3 text-2xl font-bold text-warning-400">
             {balanceCredits.toLocaleString()}
           </div>
           <div className="mt-1 flex items-center justify-between text-xs text-fg-muted">
             <span>Lightning Balance</span>
             <button
               onClick={() => onNavigate('billing')}
-              className="text-amber-400 hover:underline font-medium"
+              className="text-warning-400 hover:underline font-medium"
             >
               Top Up
             </button>
@@ -236,18 +236,18 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
         <button
           type="button"
           onClick={() => onNavigate('contacts')}
-          className="group block w-full cursor-pointer rounded-2xl border border-indigo-500/30 bg-gradient-to-b from-indigo-950/20 to-surface/60 p-6 text-left transition-all hover:border-indigo-500/60 hover:shadow-lg hover:shadow-indigo-950/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-app"
+          className="group block w-full cursor-pointer rounded-2xl border border-info/30 bg-gradient-to-b from-info-950/20 to-surface/60 p-6 text-left transition-all hover:border-info/60 hover:shadow-lg hover:shadow-info-950/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-400 focus-visible:ring-offset-2 focus-visible:ring-offset-app"
         >
-          <span className="flex size-10 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-400 group-hover:scale-110 transition-transform">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-info/20 text-info-400 group-hover:scale-110 transition-transform">
             <Users className="size-5" />
           </span>
-          <span className="mt-4 block text-base font-bold text-white group-hover:text-indigo-300">
+          <span className="mt-4 block text-base font-bold text-white group-hover:text-info-300">
             Audience & Subscribers
           </span>
           <span className="mt-1 block text-xs text-fg-muted">
             Import CSV contact lists with timezone auto-detection and organize audience tags.
           </span>
-          <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-indigo-400">
+          <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-info-400">
             <span>Manage Subscribers</span>
             <ChevronRight className="size-3.5" />
           </span>
@@ -256,18 +256,18 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
         <button
           type="button"
           onClick={() => onNavigate('campaigns')}
-          className="group block w-full cursor-pointer rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/20 to-surface/60 p-6 text-left transition-all hover:border-emerald-500/60 hover:shadow-lg hover:shadow-emerald-950/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-app"
+          className="group block w-full cursor-pointer rounded-2xl border border-success/30 bg-gradient-to-b from-success-950/20 to-surface/60 p-6 text-left transition-all hover:border-success/60 hover:shadow-lg hover:shadow-success-950/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success-400 focus-visible:ring-offset-2 focus-visible:ring-offset-app"
         >
-          <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400 group-hover:scale-110 transition-transform">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-success/20 text-success-400 group-hover:scale-110 transition-transform">
             <Send className="size-5" />
           </span>
-          <span className="mt-4 block text-base font-bold text-white group-hover:text-emerald-300">
+          <span className="mt-4 block text-base font-bold text-white group-hover:text-success-300">
             Campaigns
           </span>
           <span className="mt-1 block text-xs text-fg-muted">
             Schedule 3-step timezone windowed campaigns dispatched at 08:00 in each subscriber&apos;s local timezone.
           </span>
-          <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-emerald-400">
+          <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-success-400">
             <span>Create Campaign</span>
             <ChevronRight className="size-3.5" />
           </span>
@@ -315,8 +315,8 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                       item.status === 'ready'
-                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                        : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                        ? 'bg-success/10 text-success-400 border border-success/20'
+                        : 'bg-warning/10 text-warning-400 border border-warning/20'
                     }`}
                   >
                     {item.status}
@@ -333,7 +333,7 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
             <h3 className="font-bold text-white">Campaign Dispatches</h3>
             <button
               onClick={() => onNavigate('campaigns')}
-              className="text-xs text-emerald-400 hover:underline font-medium"
+              className="text-xs text-success-400 hover:underline font-medium"
             >
               View All
             </button>
@@ -350,10 +350,10 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
                   type="button"
                   key={item.id}
                   onClick={() => onNavigate('campaigns')}
-                  className="flex w-full items-center justify-between rounded-xl border border-line/80 bg-app/40 p-3.5 text-left hover:border-line-strong cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-app"
+                  className="flex w-full items-center justify-between rounded-xl border border-line/80 bg-app/40 p-3.5 text-left hover:border-line-strong cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success-400 focus-visible:ring-offset-2 focus-visible:ring-offset-app"
                 >
                   <span className="flex items-center gap-3 min-w-0">
-                    <Send className="size-5 text-emerald-400 shrink-0" />
+                    <Send className="size-5 text-success-400 shrink-0" />
                     <span className="block min-w-0">
                       <span className="block truncate text-sm font-semibold text-white">
                         {item.name}
@@ -366,10 +366,10 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                       item.status === 'completed'
-                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                        ? 'bg-success/10 text-success-400 border border-success/20'
                         : item.status === 'scheduled'
-                        ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20'
-                        : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                        ? 'bg-info/10 text-info-400 border border-info/20'
+                        : 'bg-warning/10 text-warning-400 border border-warning/20'
                     }`}
                   >
                     {item.status}

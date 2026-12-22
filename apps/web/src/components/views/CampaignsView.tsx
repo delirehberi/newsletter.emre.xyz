@@ -261,14 +261,14 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
         ) : loadError ? (
           <div
             role="alert"
-            className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-12 text-center text-rose-300"
+            className="rounded-2xl border border-error/30 bg-error/10 p-12 text-center text-error-300"
           >
             <AlertCircle className="mx-auto size-6 mb-2" />
             <p>Campaigns could not be loaded: {loadError}</p>
             <button
               type="button"
               onClick={() => refreshCampaigns()}
-              className="mt-3 rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20"
+              className="mt-3 rounded-lg border border-error/40 px-3 py-1.5 text-xs font-semibold text-error-200 transition-colors hover:bg-error/20"
             >
               Retry
             </button>
@@ -301,7 +301,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                   {(camp.status === 'scheduled' || camp.status === 'dispatching') && (
                     <button
                       onClick={() => setCampaignIdPendingCancel(camp.id)}
-                      className="rounded-lg border border-line-strong bg-app px-2.5 py-1 text-xs font-medium text-rose-400 hover:bg-rose-950/40"
+                      className="rounded-lg border border-line-strong bg-app px-2.5 py-1 text-xs font-medium text-error-400 hover:bg-error-950/40"
                     >
                       Cancel
                     </button>
@@ -317,15 +317,15 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                 </div>
                 <div>
                   <span className="text-fg-subtle">Dispatched</span>
-                  <div className="font-bold text-indigo-400 mt-0.5">{camp.sentCount}</div>
+                  <div className="font-bold text-info-400 mt-0.5">{camp.sentCount}</div>
                 </div>
                 <div>
                   <span className="text-fg-subtle">Delivered</span>
-                  <div className="font-bold text-emerald-400 mt-0.5">{camp.deliveredCount}</div>
+                  <div className="font-bold text-success-400 mt-0.5">{camp.deliveredCount}</div>
                 </div>
                 <div>
                   <span className="text-fg-subtle">Credits</span>
-                  <div className="font-bold text-amber-400 mt-0.5">{camp.creditCost}</div>
+                  <div className="font-bold text-warning-400 mt-0.5">{camp.creditCost}</div>
                 </div>
               </div>
             </div>
@@ -492,8 +492,8 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                     </select>
 
                     {selectedProviderKey && !isSendableProviderKey(selectedProviderKey) ? (
-                      <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200 leading-relaxed">
-                        <AlertCircle className="size-3.5 shrink-0 text-amber-400 mt-0.5" />
+                      <div className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-[11px] text-warning-200 leading-relaxed">
+                        <AlertCircle className="size-3.5 shrink-0 text-warning-400 mt-0.5" />
                         <span>
                           {!isUserEmailProvider(selectedProviderKey.provider)
                             ? 'This legacy provider key is no longer supported. Connect and verify a Resend or Mailchimp key in Settings before sending.'
@@ -605,7 +605,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                       className="sr-only"
                     />
                     <span className="flex items-center gap-2">
-                      <Globe className="size-4 text-emerald-400" />
+                      <Globe className="size-4 text-success-400" />
                       <span className="text-xs font-bold text-white">Timezone Windowed</span>
                     </span>
                     <span className="mt-1 block text-[11px] text-fg-muted">
@@ -629,7 +629,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                       className="sr-only"
                     />
                     <span className="flex items-center gap-2">
-                      <Send className="size-4 text-indigo-400" />
+                      <Send className="size-4 text-info-400" />
                       <span className="text-xs font-bold text-white">Immediate Dispatch</span>
                     </span>
                     <span className="mt-1 block text-[11px] text-fg-muted">
@@ -684,7 +684,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                 </div>
                 <div className="flex justify-between">
                   <span className="text-fg-muted">Credit Cost:</span>
-                  <span className="font-bold text-amber-400">
+                  <span className="font-bold text-warning-400">
                     {estimation.estimatedCreditCost} Credits
                   </span>
                 </div>
@@ -709,7 +709,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                 <button
                   onClick={handleScheduleCampaign}
                   disabled={isSubmitting || !estimation.hasSufficientCredits}
-                  className="flex-1 rounded-xl bg-gradient-to-r from-brand-strong to-indigo-600 py-2.5 text-xs font-bold text-white hover:opacity-95 disabled:opacity-40"
+                  className="flex-1 rounded-xl bg-gradient-to-r from-brand-strong to-info-600 py-2.5 text-xs font-bold text-white hover:opacity-95 disabled:opacity-40"
                 >
                   {isSubmitting ? 'Scheduling...' : 'Confirm & Dispatch'}
                 </button>

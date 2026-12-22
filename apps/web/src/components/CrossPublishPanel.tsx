@@ -76,8 +76,8 @@ export function CrossPublishPanel({ newsletter, onPublished }: CrossPublishPanel
           role="alert"
           className={`flex items-center gap-2 rounded-xl p-2.5 text-xs ${
             status.type === 'success'
-              ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-              : 'border border-rose-500/30 bg-rose-500/10 text-rose-300'
+              ? 'border border-success/30 bg-success/10 text-success-300'
+              : 'border border-error/30 bg-error/10 text-error-300'
           }`}
         >
           {status.type === 'success' ? <Check className="size-3.5 shrink-0" /> : <AlertCircle className="size-3.5 shrink-0" />}

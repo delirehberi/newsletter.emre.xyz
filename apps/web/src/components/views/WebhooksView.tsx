@@ -253,14 +253,14 @@ export function WebhooksView() {
       {statusMessage && <Alert tone={statusMessage.type}>{statusMessage.text}</Alert>}
 
       {newlyCreatedSecret && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200 space-y-2">
+        <div className="rounded-xl border border-warning/30 bg-warning/10 p-4 text-xs text-warning-200 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="font-semibold">
               Save your HMAC signing secret for {newlyCreatedSecret.url} — it is shown only once:
             </span>
             <button
               onClick={() => setNewlyCreatedSecret(null)}
-              className="text-amber-300 hover:text-white"
+              className="text-warning-300 hover:text-white"
               title="Dismiss"
             >
               <X className="size-3.5" />
@@ -270,10 +270,10 @@ export function WebhooksView() {
             <span className="truncate">{newlyCreatedSecret.secret}</span>
             <button
               onClick={() => copySecret(newlyCreatedSecret.secret, newlyCreatedSecret.id)}
-              className="inline-flex items-center gap-1 text-amber-300 hover:text-white shrink-0"
+              className="inline-flex items-center gap-1 text-warning-300 hover:text-white shrink-0"
             >
               {copiedSecretId === newlyCreatedSecret.id ? (
-                <Check className="size-3.5 text-emerald-400" />
+                <Check className="size-3.5 text-success-400" />
               ) : (
                 <Copy className="size-3.5" />
               )}
@@ -293,14 +293,14 @@ export function WebhooksView() {
         ) : loadError ? (
           <div
             role="alert"
-            className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-12 text-center text-rose-300"
+            className="rounded-2xl border border-error/30 bg-error/10 p-12 text-center text-error-300"
           >
             <AlertCircle className="mx-auto size-6 mb-2" />
             <p>Webhooks could not be loaded: {loadError}</p>
             <button
               type="button"
               onClick={() => loadWebhooks()}
-              className="mt-3 rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20"
+              className="mt-3 rounded-lg border border-error/40 px-3 py-1.5 text-xs font-semibold text-error-200 transition-colors hover:bg-error/20"
             >
               Retry
             </button>
@@ -367,7 +367,7 @@ export function WebhooksView() {
 
                   <button
                     onClick={() => setWebhookIdPendingDelete(item.id)}
-                    className="rounded-xl p-1.5 text-fg-subtle hover:bg-rose-500/10 hover:text-rose-400"
+                    className="rounded-xl p-1.5 text-fg-subtle hover:bg-error/10 hover:text-error-400"
                     title="Delete webhook"
                   >
                     <Trash2 className="size-4" />
@@ -392,7 +392,7 @@ export function WebhooksView() {
                       title="Copy Secret"
                     >
                       {copiedSecretId === item.id ? (
-                        <Check className="size-3 text-emerald-400" />
+                        <Check className="size-3 text-success-400" />
                       ) : (
                         <Copy className="size-3" />
                       )}

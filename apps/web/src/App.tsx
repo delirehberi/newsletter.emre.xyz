@@ -207,7 +207,7 @@ function AppContent() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-app text-fg">
         <div className="flex flex-col items-center gap-4">
-          <div className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-brand-strong to-indigo-600 shadow-lg shadow-brand/20 animate-pulse">
+          <div className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-brand-strong to-info-600 shadow-lg shadow-brand/20 animate-pulse">
             <Radio className="size-6 text-white" />
           </div>
           <p className="text-xs font-mono text-fg-muted">Restoring cryptographic session...</p>
@@ -258,7 +258,7 @@ function AppContent() {
 
   // Clean, Beautiful Light Mode Landing Page
   return (
-    <div className="min-h-screen bg-app text-fg selection:bg-amber-100 selection:text-amber-900">
+    <div className="min-h-screen bg-app text-fg selection:bg-warning-100 selection:text-warning-900">
       {/* Sticky Hallmark Navbar */}
       <Navbar
         onOpenAuth={handleOpenAuth}
@@ -439,7 +439,7 @@ function AppContent() {
                       <div className="rounded-lg bg-preview p-4 text-preview-fg border border-preview-line shadow-xs space-y-2.5 text-xs">
                         <div className="border-b border-preview-line-soft pb-2 flex justify-between items-center text-[10px] text-preview-fg-subtle font-mono">
                           <span>FROM: newsletter@relay-edge.net</span>
-                          <span className="text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">Inlined CSS (Universal)</span>
+                          <span className="text-success-700 font-bold bg-success-50 px-1.5 py-0.5 rounded border border-success-200">Inlined CSS (Universal)</span>
                         </div>
                         <h4 className="font-bold text-sm text-preview-fg font-serif">
                           Weekly Decentralized Dispatch #42
@@ -448,7 +448,7 @@ function AppContent() {
                           Welcome to this week's curated notes from the Nostr network. Here are the key developments in sovereign publishing...
                         </p>
                         <div className="pt-2 border-t border-preview-line-soft flex justify-between items-center text-[10px] text-preview-fg-subtle">
-                          <span className="font-medium text-amber-700">⚡ 21 sats zap attached</span>
+                          <span className="font-medium text-warning-700">⚡ 21 sats zap attached</span>
                           <span className="font-mono text-fg-muted">Unsubscribe</span>
                         </div>
                       </div>
@@ -592,9 +592,9 @@ function AppContent() {
           <div className="mt-10 rounded-2xl border border-line bg-app p-2 sm:p-4 shadow-xl overflow-hidden">
             <div className="flex items-center justify-between border-b border-line px-3 py-2.5 bg-surface rounded-t-xl mb-3">
               <div className="flex items-center gap-2">
-                <span className="size-3 rounded-full bg-rose-400/80 inline-block" />
-                <span className="size-3 rounded-full bg-amber-400/80 inline-block" />
-                <span className="size-3 rounded-full bg-emerald-400/80 inline-block" />
+                <span className="size-3 rounded-full bg-error-400/80 inline-block" />
+                <span className="size-3 rounded-full bg-warning-400/80 inline-block" />
+                <span className="size-3 rounded-full bg-success-400/80 inline-block" />
                 <span className="ml-2 text-xs font-mono text-fg-subtle hidden sm:inline-block">
                   {activeTourTab === 'studio' && 'workspace.nostr-newsletter.app/studio'}
                   {activeTourTab === 'dashboard' && 'workspace.nostr-newsletter.app/dashboard'}

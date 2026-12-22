@@ -43,11 +43,11 @@ export function ActivityStatsGrid({ stats, selectedContentTypes }: ActivityStats
           value={stats.totalZapsReceived}
           label="Zaps"
           active={isSelected('zaps')}
-          valueClassName="font-bold text-amber-400"
+          valueClassName="font-bold text-warning-400"
         />
       </div>
       {stats.totalSatsReceived > 0 && isSelected('zaps') && (
-        <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-center text-xs text-amber-300">
+        <div className="rounded-xl border border-warning/20 bg-warning/10 px-3 py-1.5 text-center text-xs text-warning-300">
           ⚡ <strong>{stats.totalSatsReceived.toLocaleString()}</strong> Sats Received
         </div>
       )}

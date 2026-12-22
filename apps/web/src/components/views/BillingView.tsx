@@ -163,7 +163,7 @@ export function BillingView() {
 
         <button
           onClick={() => setIsTopUpOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2 text-xs font-bold text-fg-inverse shadow-md shadow-amber-500/20 hover:opacity-95"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-warning to-warning-orange px-4 py-2 text-xs font-bold text-fg-inverse shadow-md shadow-warning/20 hover:opacity-95"
         >
           <Zap className="size-3.5 fill-app" />
           <span>Top Up Credits</span>
@@ -185,10 +185,10 @@ export function BillingView() {
       {starter && !starter.claimed && (
         <form
           onSubmit={handleClaimStarter}
-          className="flex flex-col gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-5 sm:flex-row sm:items-end"
+          className="flex flex-col gap-3 rounded-2xl border border-success/30 bg-success/5 p-5 sm:flex-row sm:items-end"
         >
           <div className="flex-1">
-            <div className="flex items-center gap-2 text-sm font-semibold text-emerald-300">
+            <div className="flex items-center gap-2 text-sm font-semibold text-success-300">
               <Gift className="size-4" />
               Claim {starter.credits} free starter credits
             </div>
@@ -201,13 +201,13 @@ export function BillingView() {
               onChange={(e) => setStarterNip05(e.target.value)}
               placeholder="name@yourdomain.com"
               aria-label="NIP-05 identifier"
-              className="mt-3 w-full rounded-lg border border-line bg-app px-3 py-2 font-mono text-xs text-fg-soft focus:border-emerald-500 focus:outline-none"
+              className="mt-3 w-full rounded-lg border border-line bg-app px-3 py-2 font-mono text-xs text-fg-soft focus:border-success focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={isClaimingStarter || !starterNip05.trim()}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-success-600 px-4 py-2 text-xs font-bold text-white hover:bg-success disabled:opacity-50"
           >
             {isClaimingStarter ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />}
             <span>Verify & Claim</span>
@@ -217,8 +217,8 @@ export function BillingView() {
 
       {/* Balance Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-amber-500/30 bg-gradient-to-b from-amber-500/10 to-surface/60 p-5">
-          <span className="text-xs font-semibold text-amber-400">Available Credits</span>
+        <div className="rounded-2xl border border-warning/30 bg-gradient-to-b from-warning/10 to-surface/60 p-5">
+          <span className="text-xs font-semibold text-warning-400">Available Credits</span>
           <div className="mt-2 text-3xl font-bold text-white">
             {balanceCredits.toLocaleString()}
           </div>
@@ -260,7 +260,7 @@ export function BillingView() {
           </div>
 
           {ledger?.nwcConnected && (
-            <span className="rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 text-xs font-semibold text-emerald-400">
+            <span className="rounded-full bg-success/10 border border-success/20 px-2.5 py-0.5 text-xs font-semibold text-success-400">
               Connected
             </span>
           )}
@@ -276,7 +276,7 @@ export function BillingView() {
             </div>
             <button
               onClick={() => setIsNwcDisconnectPending(true)}
-              className="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-rose-400 hover:bg-rose-950/30"
+              className="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-error-400 hover:bg-error-950/30"
             >
               Disconnect Wallet
             </button>
@@ -329,13 +329,13 @@ export function BillingView() {
                 </tr>
               ) : ledgerError ? (
                 <tr>
-                  <td colSpan={5} role="alert" className="py-8 text-center text-rose-300">
+                  <td colSpan={5} role="alert" className="py-8 text-center text-error-300">
                     <AlertCircle className="mx-auto size-5 mb-1" />
                     <p>Transactions could not be loaded: {ledgerError}</p>
                     <button
                       type="button"
                       onClick={refreshLedger}
-                      className="mt-3 rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20"
+                      className="mt-3 rounded-lg border border-error/40 px-3 py-1.5 text-xs font-semibold text-error-200 transition-colors hover:bg-error/20"
                     >
                       Retry
                     </button>
@@ -354,8 +354,8 @@ export function BillingView() {
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                           tx.amountCredits > 0
-                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                            : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                            ? 'bg-success/10 text-success-400 border border-success/20'
+                            : 'bg-warning/10 text-warning-400 border border-warning/20'
                         }`}
                       >
                         {tx.type}
@@ -365,7 +365,7 @@ export function BillingView() {
                     <td className="px-4 py-3 font-bold">
                       <span
                         className={
-                          tx.amountCredits > 0 ? 'text-emerald-400' : 'text-fg-body'
+                          tx.amountCredits > 0 ? 'text-success-400' : 'text-fg-body'
                         }
                       >
                         {tx.amountCredits > 0 ? `+${tx.amountCredits}` : tx.amountCredits}

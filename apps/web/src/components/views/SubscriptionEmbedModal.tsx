@@ -268,7 +268,7 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
       title="Subscription Form & Embed Widget"
       description="Authorize your website domain and generate responsive embed forms with double opt-in protection."
       leading={
-        <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+        <div className="w-10 h-10 rounded-xl bg-info/10 border border-info/20 flex items-center justify-center text-info-400">
           <Code2 className="w-5 h-5" />
         </div>
       }
@@ -282,13 +282,13 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
           role={providerReadiness.blocked ? 'alert' : 'status'}
           className={`flex items-start gap-2.5 rounded-xl p-3 text-xs leading-relaxed ${
             providerReadiness.blocked
-              ? 'border border-amber-500/30 bg-amber-500/10 text-amber-200'
+              ? 'border border-warning/30 bg-warning/10 text-warning-200'
               : 'border border-line bg-app/70 text-fg-body'
           }`}
         >
           <AlertCircle
             className={`w-4 h-4 shrink-0 mt-0.5 ${
-              providerReadiness.blocked ? 'text-amber-400' : 'text-indigo-400'
+              providerReadiness.blocked ? 'text-warning-400' : 'text-info-400'
             }`}
           />
           <span>{providerReadiness.message}</span>
@@ -300,9 +300,9 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
         {/* Settings Column */}
         <div className="lg:col-span-5 space-y-4">
           {/* Origin Protection Box */}
-          <div className="p-4 rounded-xl border border-indigo-500/30 bg-indigo-950/20 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-semibold text-indigo-300 uppercase tracking-wider">
-              <Globe className="w-4 h-4 text-indigo-400" />
+          <div className="p-4 rounded-xl border border-info/30 bg-info-950/20 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-info-300 uppercase tracking-wider">
+              <Globe className="w-4 h-4 text-info-400" />
               Authorized Website Domains
             </div>
             <p className="text-[11px] text-fg-muted leading-relaxed">
@@ -314,13 +314,13 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
                 value={allowedOriginsInput}
                 onChange={(e) => setAllowedOriginsInput(e.target.value)}
                 placeholder="e.g. https://delirehberi.com, https://workouse.com"
-                className="w-full px-3 py-2 bg-app border border-line rounded-lg text-xs text-fg-soft focus:outline-none focus:border-indigo-500 transition-colors font-mono"
+                className="w-full px-3 py-2 bg-app border border-line rounded-lg text-xs text-fg-soft focus:outline-none focus:border-info transition-colors font-mono"
               />
               <button
                 type="button"
                 onClick={handleSaveOrigins}
                 disabled={isSavingOrigins}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-medium text-xs rounded-lg transition-colors shadow-sm"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-info-600 hover:bg-info disabled:opacity-50 text-white font-medium text-xs rounded-lg transition-colors shadow-sm"
               >
                 {isSavingOrigins ? (
                   <>
@@ -338,8 +338,8 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
               <div
                 className={`flex items-center gap-1.5 text-[11px] font-medium p-2 rounded-lg ${
                   saveMessage.type === 'success'
-                    ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                    : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                    ? 'bg-success/10 text-success-400 border border-success/20'
+                    : 'bg-error/10 text-error-400 border border-error/20'
                 }`}
               >
                 {saveMessage.type === 'success' ? (
@@ -363,22 +363,22 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
                 onClick={() => setTheme('dark')}
                 className={`px-3 py-2 text-xs font-medium rounded-lg border transition-all flex items-center justify-center gap-2 ${
                   theme === 'dark'
-                    ? 'bg-raised border-indigo-500 text-indigo-300 shadow-sm'
+                    ? 'bg-raised border-info text-info-300 shadow-sm'
                     : 'bg-app border-line text-fg-muted hover:text-fg-body'
                 }`}
               >
-                <span className="w-2 h-2 rounded-full bg-indigo-400"></span> Dark Mode
+                <span className="w-2 h-2 rounded-full bg-info-400"></span> Dark Mode
               </button>
               <button
                 type="button"
                 onClick={() => setTheme('light')}
                 className={`px-3 py-2 text-xs font-medium rounded-lg border transition-all flex items-center justify-center gap-2 ${
                   theme === 'light'
-                    ? 'bg-raised border-indigo-500 text-indigo-300 shadow-sm'
+                    ? 'bg-raised border-info text-info-300 shadow-sm'
                     : 'bg-app border-line text-fg-muted hover:text-fg-body'
                 }`}
               >
-                <span className="w-2 h-2 rounded-full bg-amber-300"></span> Light Mode
+                <span className="w-2 h-2 rounded-full bg-warning-300"></span> Light Mode
               </button>
             </div>
           </div>
@@ -393,7 +393,7 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full px-3 py-2 bg-app border border-line rounded-lg text-xs text-fg-soft focus:outline-none focus:border-indigo-500 transition-colors"
+                className="w-full px-3 py-2 bg-app border border-line rounded-lg text-xs text-fg-soft focus:outline-none focus:border-info transition-colors"
               />
             </div>
 
@@ -405,7 +405,7 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
                 rows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full px-3 py-2 bg-app border border-line rounded-lg text-xs text-fg-soft focus:outline-none focus:border-indigo-500 transition-colors resize-none"
+                className="w-full px-3 py-2 bg-app border border-line rounded-lg text-xs text-fg-soft focus:outline-none focus:border-info transition-colors resize-none"
               />
             </div>
 
@@ -418,7 +418,7 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
                   type="text"
                   value={buttonText}
                   onChange={(e) => setButtonText(e.target.value)}
-                  className="w-full px-3 py-2 bg-app border border-line rounded-lg text-xs text-fg-soft focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 bg-app border border-line rounded-lg text-xs text-fg-soft focus:outline-none focus:border-info"
                 />
               </div>
               <div>
@@ -429,7 +429,7 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
                   type="text"
                   value={placeholder}
                   onChange={(e) => setPlaceholder(e.target.value)}
-                  className="w-full px-3 py-2 bg-app border border-line rounded-lg text-xs text-fg-soft focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 bg-app border border-line rounded-lg text-xs text-fg-soft focus:outline-none focus:border-info"
                 />
               </div>
             </div>
@@ -442,7 +442,7 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
           <div>
             <div className="flex items-center justify-between pb-1 mb-2 border-b border-line">
               <span className="text-xs font-semibold text-fg-muted uppercase tracking-wider flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" /> Live Interactive Preview
+                <Sparkles className="w-3.5 h-3.5 text-warning-400" /> Live Interactive Preview
               </span>
               <span className="text-[11px] text-fg-subtle">
                 {theme === 'dark' ? 'Dark Theme' : 'Light Theme'}
@@ -481,7 +481,7 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
                   <button
                     type="button"
                     disabled
-                    className="px-4 py-2 bg-indigo-600 text-white font-semibold text-xs rounded-lg shadow-sm whitespace-nowrap cursor-default opacity-90"
+                    className="px-4 py-2 bg-info-600 text-white font-semibold text-xs rounded-lg shadow-sm whitespace-nowrap cursor-default opacity-90"
                   >
                     {buttonText}
                   </button>
@@ -499,7 +499,7 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
                   onClick={() => setActiveTab('web-component')}
                   className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
                     activeTab === 'web-component'
-                      ? 'bg-indigo-600/20 text-indigo-400 border border-indigo-500/30'
+                      ? 'bg-info-600/20 text-info-400 border border-info/30'
                       : 'text-fg-muted hover:text-fg-soft hover:bg-raised/60'
                   }`}
                 >
@@ -509,7 +509,7 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
                   onClick={() => setActiveTab('html-form')}
                   className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
                     activeTab === 'html-form'
-                      ? 'bg-indigo-600/20 text-indigo-400 border border-indigo-500/30'
+                      ? 'bg-info-600/20 text-info-400 border border-info/30'
                       : 'text-fg-muted hover:text-fg-soft hover:bg-raised/60'
                   }`}
                 >
@@ -519,7 +519,7 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
                   onClick={() => setActiveTab('rest-api')}
                   className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
                     activeTab === 'rest-api'
-                      ? 'bg-indigo-600/20 text-indigo-400 border border-indigo-500/30'
+                      ? 'bg-info-600/20 text-info-400 border border-info/30'
                       : 'text-fg-muted hover:text-fg-soft hover:bg-raised/60'
                   }`}
                 >
@@ -533,8 +533,8 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
                 onClick={handleCopy}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-all ${
                   copied
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm'
+                    ? 'bg-success-600 text-white'
+                    : 'bg-info-600 hover:bg-info text-white shadow-sm'
                 }`}
               >
                 {copied ? (
@@ -560,7 +560,7 @@ export function SubscriptionEmbedModal({ isOpen, onClose }: SubscriptionEmbedMod
       {/* Footer */}
       <div className="px-6 py-4 border-t border-line flex items-center justify-between bg-surface/60 text-xs text-fg-muted">
         <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span className="w-2 h-2 rounded-full bg-success-400"></span>
           <span>Origin checking & double opt-in protection active.</span>
         </div>
         <button

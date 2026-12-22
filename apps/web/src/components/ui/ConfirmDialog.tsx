@@ -12,7 +12,7 @@ const CANCEL_LABEL = 'Cancel';
 const CANCEL_BUTTON_CLASSES =
   'rounded-xl border border-line px-4 py-2 text-xs font-semibold text-fg-body hover:bg-raised hover:text-white';
 const CONFIRM_BUTTON_CLASSES =
-  'rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500';
+  'rounded-xl bg-error-600 px-4 py-2 text-xs font-semibold text-white hover:bg-error';
 
 export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onCancel }: ConfirmDialogProps) {
   return (

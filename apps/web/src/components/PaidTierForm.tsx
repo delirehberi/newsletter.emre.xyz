@@ -41,7 +41,7 @@ export function PaidTierForm({ onCreated }: { onCreated: (tier: SubscriptionTier
           {saving ? 'Creating…' : 'Create tier'}
         </button>
       </fieldset>
-      {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
+      {error && <p role="alert" className="text-xs text-error-300">{error}</p>}
     </form>
   );
 }

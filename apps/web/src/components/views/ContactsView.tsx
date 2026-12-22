@@ -183,7 +183,7 @@ export function ContactsView() {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setIsEmbedModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-2 text-xs font-semibold text-indigo-300 hover:bg-indigo-500/20 transition-colors shadow-sm"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-info/30 bg-info/10 px-3.5 py-2 text-xs font-semibold text-info-300 hover:bg-info/20 transition-colors shadow-sm"
           >
             <Code2 className="size-3.5" />
             <span>Get Subscription Form</span>
@@ -263,13 +263,13 @@ export function ContactsView() {
                 </tr>
               ) : loadError ? (
                 <tr>
-                  <td colSpan={4} className="py-12 text-center text-rose-300">
+                  <td colSpan={4} className="py-12 text-center text-error-300">
                     <AlertCircle className="mx-auto size-6 mb-2" />
                     <p>Subscribers could not be loaded: {loadError}</p>
                     <button
                       type="button"
                       onClick={refreshContacts}
-                      className="mt-3 rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20"
+                      className="mt-3 rounded-lg border border-error/40 px-3 py-1.5 text-xs font-semibold text-error-200 transition-colors hover:bg-error/20"
                     >
                       Retry
                     </button>
@@ -295,7 +295,7 @@ export function ContactsView() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="inline-flex items-center gap-1 rounded-full bg-app border border-line px-2 py-0.5 text-[11px] text-fg-body">
-                        <Globe className="size-3 text-emerald-400" />
+                        <Globe className="size-3 text-success-400" />
                         <span>{contact.timezone || 'UTC'}</span>
                       </div>
                     </td>
@@ -307,7 +307,7 @@ export function ContactsView() {
                     <td className="px-4 py-3 text-right">
                       <button
                         onClick={() => setContactIdPendingDelete(contact.id)}
-                        className="rounded-lg p-1.5 text-fg-subtle hover:bg-rose-500/10 hover:text-rose-400"
+                        className="rounded-lg p-1.5 text-fg-subtle hover:bg-error/10 hover:text-error-400"
                         title="Delete contact"
                       >
                         <Trash2 className="size-4" />
@@ -444,7 +444,7 @@ export function ContactsView() {
         >
           {importResults ? (
             <div className="mt-4 space-y-4 text-center py-4">
-              <div className="text-emerald-400 font-bold text-base">Import Completed!</div>
+              <div className="text-success-400 font-bold text-base">Import Completed!</div>
               <p className="text-xs text-fg-body">
                 Imported: <span className="font-bold text-white">{importResults.imported}</span> | Skipped / Duplicates: <span className="font-bold text-fg-muted">{importResults.skipped}</span>
               </p>

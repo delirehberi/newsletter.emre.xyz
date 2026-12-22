@@ -165,8 +165,8 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
 
         {/* Error Alert */}
         {error && (
-          <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-[var(--color-error)]/40 bg-[var(--color-error)]/10 p-3 text-xs text-rose-300">
-            <AlertCircle className="size-4 shrink-0 mt-0.5 text-rose-400" />
+          <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-[var(--color-error)]/40 bg-[var(--color-error)]/10 p-3 text-xs text-error-300">
+            <AlertCircle className="size-4 shrink-0 mt-0.5 text-error-400" />
             <div className="flex-1">{error}</div>
           </div>
         )}
@@ -208,7 +208,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
         {/* Tab 2: Secret Key (nsec) Login */}
         {activeTab === 'nsec' && (
           <form onSubmit={handleNsecLogin} className="mt-6 space-y-4">
-            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+            <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs text-warning-200">
               <span className="font-bold">Security Recommendation:</span> Prefer a{' '}
               <button
                 type="button"
@@ -216,7 +216,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
                   setActiveTab('nip07');
                   clearError();
                 }}
-                className="underline font-semibold text-brand hover:text-amber-100"
+                className="underline font-semibold text-brand hover:text-warning-100"
               >
                 Browser Extension
               </button>{' '}
@@ -227,7 +227,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
                   setActiveTab('bunker');
                   clearError();
                 }}
-                className="underline font-semibold text-brand hover:text-amber-100"
+                className="underline font-semibold text-brand hover:text-warning-100"
               >
                 Remote Signer
               </button>{' '}
@@ -295,7 +295,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="rounded-lg border border-brand/40 bg-brand/10 p-3.5 text-xs text-amber-200">
+                <div className="rounded-lg border border-brand/40 bg-brand/10 p-3.5 text-xs text-warning-200">
                   <span className="font-bold">⚠️ Backup Required:</span> Copy and save your secret key (<code className="font-mono">nsec</code>) safely. It cannot be recovered if lost!
                 </div>
 

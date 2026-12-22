@@ -18,9 +18,9 @@ export function PaidSubscriptionsPanel({ contacts }: { contacts: ContactItem[] }
           setTiers((previous) => [...previous, tier].sort((first, second) => first.name.localeCompare(second.name)));
           setCreatedTier(tier.name);
         }} />
-        {createdTier && <p role="status" className="text-xs text-emerald-300">Created tier {createdTier}.</p>}
+        {createdTier && <p role="status" className="text-xs text-success-300">Created tier {createdTier}.</p>}
         {isLoading && <p role="status" className="text-xs text-fg-muted">Loading paid tiers…</p>}
-        {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
+        {error && <p role="alert" className="text-xs text-error-300">{error}</p>}
         {tiers.length > 0 && linkedContacts.length === 0 && (
           <p className="text-xs text-fg-muted">Find a subscriber below and link their Nostr pubkey to record a zap payment.</p>
         )}
