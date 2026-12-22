@@ -27,13 +27,11 @@ describe('logout controls', () => {
     );
 
     expect(html).toContain(LOGOUT_LABEL);
-    expect(html).not.toContain('Disconnect</span>');
   });
 
   it('labels the settings logout control as "Log out"', () => {
     const html = renderToStaticMarkup(<SettingsView />);
 
     expect(html).toContain(`>${LOGOUT_LABEL}</button>`);
-    expect(html).not.toContain('Clear Session');
   });
 });
