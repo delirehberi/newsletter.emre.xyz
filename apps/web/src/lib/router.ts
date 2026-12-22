@@ -4,7 +4,6 @@ import {
   Sparkles,
   Users,
   Send,
-  Webhook,
   Zap,
   Settings,
   type LucideIcon,
@@ -28,7 +27,6 @@ export const DASHBOARD_ROUTES = [
   { name: 'studio', path: '/studio', label: 'Newsletter Studio', icon: Sparkles, badge: 'AI' },
   { name: 'contacts', path: '/contacts', label: 'Audience & Subscribers', icon: Users },
   { name: 'campaigns', path: '/campaigns', label: 'Campaigns', icon: Send },
-  { name: 'webhooks', path: '/webhooks', label: 'Outgoing Webhooks', icon: Webhook },
   { name: 'billing', path: '/billing', label: 'Lightning & Billing', icon: Zap },
   { name: 'settings', path: '/settings', label: 'Settings', icon: Settings },
 ] as const satisfies readonly DashboardRouteDefinition[];
@@ -55,6 +53,20 @@ export function isSettingsSection(value: string): value is SettingsSection {
 
 export function resolveSettingsSection(value: string | undefined): SettingsSection {
   return value !== undefined && isSettingsSection(value) ? value : DEFAULT_SETTINGS_SECTION;
+}
+
+/**
+ * Retired dashboard paths and the path that replaces each one. Old links keep
+ * working: matchRoute serves the target and the app rewrites the URL to it.
+ */
+const LEGACY_PATH_REDIRECTS: ReadonlyMap<string, string> = new Map([['/webhooks', '/settings/webhooks']]);
+
+/**
+ * Returns the replacement path for a retired pathname, or null when the path is
+ * not retired. Targets never map to another legacy path, so redirects cannot loop.
+ */
+export function getLegacyRedirectTarget(pathname: string): string | null {
+  return LEGACY_PATH_REDIRECTS.get(pathname) ?? null;
 }
 
 export type RouteName = 'landing' | 'login' | 'register' | DashboardTab | 'not_found';
@@ -191,6 +203,11 @@ export function matchRoute(pathname: string): RouteMatch {
   }
   if (normalized.length > 1 && normalized.endsWith('/')) {
     normalized = normalized.slice(0, -1);
+  }
+
+  const legacyTarget = getLegacyRedirectTarget(normalized);
+  if (legacyTarget !== null) {
+    normalized = legacyTarget;
   }
 
   // Root

@@ -8,6 +8,7 @@ import {
   sanitizeRedirectTarget,
   DASHBOARD_ROUTES,
   DASHBOARD_PATHS,
+  getLegacyRedirectTarget,
 } from '../lib/router';
 
 describe('Client-Side Router Library & URL Matching', () => {
@@ -94,11 +95,6 @@ describe('Client-Side Router Library & URL Matching', () => {
         params: {},
         activeDashboardTab: 'campaigns',
       });
-      expect(matchRoute('/webhooks')).toEqual({
-        routeName: 'webhooks',
-        params: {},
-        activeDashboardTab: 'webhooks',
-      });
       expect(matchRoute('/billing')).toEqual({
         routeName: 'billing',
         params: {},
@@ -107,6 +103,22 @@ describe('Client-Side Router Library & URL Matching', () => {
       expect(matchRoute('/settings')).toEqual({
         routeName: 'settings',
         params: {},
+        activeDashboardTab: 'settings',
+      });
+    });
+
+    it('keeps seven sidebar pages, with webhooks reachable only from Settings', () => {
+      expect(DASHBOARD_ROUTES).toHaveLength(7);
+      expect(DASHBOARD_ROUTES.map((route) => route.path)).not.toContain('/webhooks');
+    });
+
+    it('serves retired /webhooks as the Settings webhooks tab and never redirects that target again', () => {
+      expect(getLegacyRedirectTarget('/webhooks')).toBe('/settings/webhooks');
+      expect(getLegacyRedirectTarget('/settings/webhooks')).toBeNull();
+      expect(getLegacyRedirectTarget('/billing')).toBeNull();
+      expect(matchRoute('/webhooks')).toEqual({
+        routeName: 'settings',
+        params: { section: 'webhooks' },
         activeDashboardTab: 'settings',
       });
     });

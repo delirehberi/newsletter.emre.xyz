@@ -22,6 +22,8 @@ vi.mock('../context/AuthContext', () => ({
 
 const EMAIL_PANEL_HEADING = 'Email Delivery Drivers';
 const ACCOUNT_PANEL_HEADING = 'Security Vault';
+const WEBHOOKS_PANEL_HEADING = 'Outgoing Webhooks';
+const WALLET_PANEL_HEADING = 'Nostr Wallet Connect';
 
 describe('settings section routing', () => {
   it('routes every section to its own URL with the section as a param', () => {
@@ -76,6 +78,16 @@ describe('SettingsView tabs', () => {
 
     expect(html).toContain(ACCOUNT_PANEL_HEADING);
     expect(html).not.toContain(EMAIL_PANEL_HEADING);
+  });
+
+  it('renders the webhooks and wallet tabs with their own settings panels', () => {
+    const webhooksHtml = renderToStaticMarkup(<SettingsView section="webhooks" />);
+    expect(webhooksHtml).toContain(WEBHOOKS_PANEL_HEADING);
+    expect(webhooksHtml).not.toContain(EMAIL_PANEL_HEADING);
+
+    const walletHtml = renderToStaticMarkup(<SettingsView section="wallet" />);
+    expect(walletHtml).toContain(WALLET_PANEL_HEADING);
+    expect(walletHtml).not.toContain(EMAIL_PANEL_HEADING);
   });
 
   it('links every tab to its own URL and marks only the active tab as the current page', () => {

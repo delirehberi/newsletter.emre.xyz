@@ -29,7 +29,13 @@ import {
 } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { RouterProvider, useRouter } from './context/RouterContext';
-import { buildUrl, DASHBOARD_PATHS, resolveSettingsSection, type AuthTabType } from './lib/router';
+import {
+  buildUrl,
+  DASHBOARD_PATHS,
+  getLegacyRedirectTarget,
+  resolveSettingsSection,
+  type AuthTabType,
+} from './lib/router';
 import { Navbar } from './components/layout/Navbar';
 import { AuthModal } from './components/auth/AuthModal';
 import { AppShell, type DashboardTab } from './components/layout/AppShell';
@@ -40,7 +46,6 @@ import { NewslettersView } from './components/views/NewslettersView';
 import { StudioView } from './components/views/StudioView';
 import { ContactsView } from './components/views/ContactsView';
 import { CampaignsView } from './components/views/CampaignsView';
-import { WebhooksView } from './components/views/WebhooksView';
 import { BillingView } from './components/views/BillingView';
 import { SettingsView } from './components/views/SettingsView';
 import { LANGUAGES } from './lib/languages';
@@ -203,6 +208,13 @@ function AppContent() {
     }
   }, [isAuthenticated, redirectTarget, query, pathname, hash, routeName, navigate]);
 
+  // Retired paths (e.g. /webhooks) move to their replacement, keeping the query and hash.
+  useEffect(() => {
+    const legacyTarget = getLegacyRedirectTarget(pathname);
+    if (legacyTarget === null) return;
+    navigate(buildUrl(legacyTarget, query, hash), { replace: true });
+  }, [pathname, query, hash, navigate]);
+
   // Loading Screen while restoring session
   if (isLoading) {
     return (
@@ -232,7 +244,6 @@ function AppContent() {
         {currentTab === 'studio' && <StudioView initialNewsletterId={activeNewsletterId} />}
         {currentTab === 'contacts' && <ContactsView />}
         {currentTab === 'campaigns' && <CampaignsView initialNewsletterId={activeNewsletterId} />}
-        {currentTab === 'webhooks' && <WebhooksView />}
         {currentTab === 'billing' && <BillingView />}
         {currentTab === 'settings' && <SettingsView section={resolveSettingsSection(params.section)} />}
 

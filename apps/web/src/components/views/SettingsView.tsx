@@ -2,15 +2,16 @@ import type { ReactNode } from 'react';
 import { DEFAULT_SETTINGS_SECTION, type SettingsSection } from '../../lib/router';
 import { PageHeader } from '../ui/PageHeader';
 import { AiProviderSettings } from './AiProviderSettings';
+import { WebhooksView } from './WebhooksView';
 import { AccountSettings } from './settings/AccountSettings';
 import { EmailDeliverySettings } from './settings/EmailDeliverySettings';
-import { WalletSettingsPanel, WebhooksSettingsPanel } from './settings/LinkedSettingsPanels';
 import { SettingsTabs } from './settings/SettingsTabs';
+import { WalletSettingsPanel } from './settings/WalletSettingsPanel';
 
 const SECTION_PANELS: Record<SettingsSection, () => ReactNode> = {
   email: EmailDeliverySettings,
   ai: AiProviderSettings,
-  webhooks: WebhooksSettingsPanel,
+  webhooks: WebhooksView,
   wallet: WalletSettingsPanel,
   account: AccountSettings,
 };
