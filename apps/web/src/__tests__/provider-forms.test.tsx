@@ -8,11 +8,11 @@ import {
   type ProviderItem,
   type UserEmailProvider,
 } from '../lib/api';
+import { SettingsView } from '../components/views/SettingsView';
 import {
   PROVIDER_DRIVER_OPTIONS,
-  SettingsView,
   resolveDeleteProviderError,
-} from '../components/views/SettingsView';
+} from '../components/views/settings/emailProviderOptions';
 import {
   EditProviderModal,
   getProviderTitle,

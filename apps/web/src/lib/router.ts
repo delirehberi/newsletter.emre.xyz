@@ -30,7 +30,7 @@ export const DASHBOARD_ROUTES = [
   { name: 'campaigns', path: '/campaigns', label: 'Campaigns', icon: Send },
   { name: 'webhooks', path: '/webhooks', label: 'Outgoing Webhooks', icon: Webhook },
   { name: 'billing', path: '/billing', label: 'Lightning & Billing', icon: Zap },
-  { name: 'settings', path: '/settings', label: 'Provider & Security Settings', icon: Settings },
+  { name: 'settings', path: '/settings', label: 'Settings', icon: Settings },
 ] as const satisfies readonly DashboardRouteDefinition[];
 
 export type DashboardTab = (typeof DASHBOARD_ROUTES)[number]['name'];
@@ -38,6 +38,24 @@ export type DashboardTab = (typeof DASHBOARD_ROUTES)[number]['name'];
 export const DASHBOARD_PATHS = Object.fromEntries(
   DASHBOARD_ROUTES.map(({ name, path }) => [name, path])
 ) as Readonly<Record<DashboardTab, string>>;
+
+/**
+ * Tabs of the Settings page, served at `/settings/:section`. `/settings` alone
+ * shows the default section.
+ */
+export const SETTINGS_SECTIONS = ['email', 'ai', 'webhooks', 'wallet', 'account'] as const;
+
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+
+export const DEFAULT_SETTINGS_SECTION: SettingsSection = 'email';
+
+export function isSettingsSection(value: string): value is SettingsSection {
+  return (SETTINGS_SECTIONS as readonly string[]).includes(value);
+}
+
+export function resolveSettingsSection(value: string | undefined): SettingsSection {
+  return value !== undefined && isSettingsSection(value) ? value : DEFAULT_SETTINGS_SECTION;
+}
 
 export type RouteName = 'landing' | 'login' | 'register' | DashboardTab | 'not_found';
 
@@ -141,14 +159,31 @@ export function sanitizeRedirectTarget(candidate: string | null | undefined): st
   return `${resolved.pathname}${resolved.search}${resolved.hash}`;
 }
 
-/**
- * Matches a pathname string against application route patterns.
- */
-export function matchRoute(pathname: string): {
+export interface RouteMatch {
   routeName: RouteName;
   params: Record<string, string>;
   activeDashboardTab: DashboardTab | null;
-} {
+}
+
+/**
+ * Matches `/settings/:section`. Returns null for any other path so the caller
+ * keeps matching; an unknown or malformed section routes to not_found.
+ */
+function matchSettingsSectionRoute(normalized: string): RouteMatch | null {
+  const sectionMatch = normalized.match(/^\/settings\/([^/]+)$/);
+  if (!sectionMatch || !sectionMatch[1]) return null;
+
+  const section = decodePathSegment(sectionMatch[1]);
+  if (section === null || !isSettingsSection(section)) {
+    return { routeName: 'not_found', params: {}, activeDashboardTab: null };
+  }
+  return { routeName: 'settings', params: { section }, activeDashboardTab: 'settings' };
+}
+
+/**
+ * Matches a pathname string against application route patterns.
+ */
+export function matchRoute(pathname: string): RouteMatch {
   // Normalize pathname: ensure leading slash, trim trailing slash unless root
   let normalized = pathname.trim();
   if (!normalized.startsWith('/')) {
@@ -197,6 +232,11 @@ export function matchRoute(pathname: string): {
       params: { id: campaignId },
       activeDashboardTab: 'campaigns',
     };
+  }
+
+  const settingsRoute = matchSettingsSectionRoute(normalized);
+  if (settingsRoute) {
+    return settingsRoute;
   }
 
   // Direct dashboard page routes, taken from DASHBOARD_ROUTES

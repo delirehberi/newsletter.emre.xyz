@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { RouterProvider, useRouter } from './context/RouterContext';
-import { buildUrl, DASHBOARD_PATHS, type AuthTabType } from './lib/router';
+import { buildUrl, DASHBOARD_PATHS, resolveSettingsSection, type AuthTabType } from './lib/router';
 import { Navbar } from './components/layout/Navbar';
 import { AuthModal } from './components/auth/AuthModal';
 import { AppShell, type DashboardTab } from './components/layout/AppShell';
@@ -136,6 +136,7 @@ function AppContent() {
     authModalTab,
     isAuthModalOpen,
     redirectTarget,
+    params,
     query,
     hash,
     navigate,
@@ -233,7 +234,7 @@ function AppContent() {
         {currentTab === 'campaigns' && <CampaignsView initialNewsletterId={activeNewsletterId} />}
         {currentTab === 'webhooks' && <WebhooksView />}
         {currentTab === 'billing' && <BillingView />}
-        {currentTab === 'settings' && <SettingsView />}
+        {currentTab === 'settings' && <SettingsView section={resolveSettingsSection(params.section)} />}
 
         {routeName === 'not_found' && (
           <div className="flex flex-col items-center justify-center py-24 text-center">

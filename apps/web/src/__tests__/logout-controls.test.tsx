@@ -30,7 +30,7 @@ describe('logout controls', () => {
   });
 
   it('labels the settings logout control as "Log out"', () => {
-    const html = renderToStaticMarkup(<SettingsView />);
+    const html = renderToStaticMarkup(<SettingsView section="account" />);
 
     expect(html).toContain(`>${LOGOUT_LABEL}</button>`);
   });
