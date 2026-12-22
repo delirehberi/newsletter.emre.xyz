@@ -76,7 +76,7 @@ export function IngestionPanel({ activity }: IngestionPanelProps) {
           </span>
           <h3 className="font-bold text-white text-sm">Ingest Nostr Activity</h3>
         </div>
-        <span className="text-[11px] text-fg-subtle">NIP-65 Relays</span>
+        <span className="text-[11px] text-fg-subtle">Relays</span>
       </div>
 
       <TimeWindowSelector sinceDays={activity.sinceDays} onSelect={activity.setSinceDays} />

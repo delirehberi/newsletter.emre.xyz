@@ -58,16 +58,7 @@ function ContentTypeToggleCard({ type, selected, onToggle }: ContentTypeToggleCa
         <Icon className="size-3.5" />
       </div>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-1">
-          <span className={`text-xs font-semibold ${selected ? 'text-white' : 'text-fg-muted'}`}>{type.label}</span>
-          <span
-            className={`text-[9px] px-1 py-0.2 rounded font-mono ${
-              selected ? 'bg-brand/20 text-brand-soft' : 'bg-raised text-fg-subtle'
-            }`}
-          >
-            {type.kindLabel}
-          </span>
-        </div>
+        <span className={`text-xs font-semibold ${selected ? 'text-white' : 'text-fg-muted'}`}>{type.label}</span>
         <p className="text-[10px] text-fg-subtle truncate">{type.description}</p>
       </div>
     </button>

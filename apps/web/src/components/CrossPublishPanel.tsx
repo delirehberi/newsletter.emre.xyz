@@ -53,7 +53,7 @@ export function CrossPublishPanel({ newsletter, onPublished }: CrossPublishPanel
         <div className="space-y-0.5">
           <h3 className="text-xs font-semibold text-white">Cross-publish to Nostr</h3>
           <p className="text-[11px] text-fg-muted">
-            Signs this issue as a long-form article (NIP-23) and sends it to your write relays. Publishing again updates it.
+            Signs this issue as a long-form article and sends it to your write relays. Publishing again updates it.
           </p>
         </div>
         <button

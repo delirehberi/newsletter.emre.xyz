@@ -96,8 +96,8 @@ export function DmBroadcastPanel({ newsletter }: { newsletter: NewsletterItem })
           aria-label="DM protocol"
           className="rounded-xl border border-line bg-app px-3 py-2 text-xs text-white"
         >
-          <option value="nip17">Private DM (NIP-17)</option>
-          <option value="nip04">Legacy DM (NIP-04)</option>
+          <option value="nip17">Private DM</option>
+          <option value="nip04">Legacy DM</option>
         </select>
         <button
           type="button"
@@ -110,7 +110,7 @@ export function DmBroadcastPanel({ newsletter }: { newsletter: NewsletterItem })
         </button>
       </div>
       {protocol === 'nip04' && (
-        <p className="text-[11px] text-amber-400">NIP-04 exposes who messaged whom and when. Prefer NIP-17 unless a recipient needs it.</p>
+        <p className="text-[11px] text-amber-400">Legacy DMs expose who messaged whom and when. Prefer private DMs unless a recipient needs it.</p>
       )}
       {status && (
         <div className={`flex items-center gap-1.5 text-[11px] ${status.type === 'success' ? 'text-emerald-400' : 'text-rose-400'}`}>

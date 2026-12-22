@@ -159,7 +159,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
                 : 'text-fg-muted hover:text-fg'
             }`}
           >
-            NIP-46
+            Remote
           </button>
         </div>
 
@@ -176,9 +176,9 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
           <div className="mt-6 space-y-4">
             <div className="rounded-lg border border-line bg-app p-4 text-center">
               <ShieldCheck className="mx-auto size-9 text-[var(--color-success)] mb-2" />
-              <h3 className="font-semibold text-fg text-sm">NIP-07 Browser Extension</h3>
+              <h3 className="font-semibold text-fg text-sm">Browser Extension</h3>
               <p className="mt-1 text-xs text-fg-muted">
-                Sign in securely with Alby, nos2x, Amber, or any NIP-07 compatible Nostr browser extension.
+                Sign in securely with Alby, nos2x, Amber, or any Nostr browser extension.
               </p>
             </div>
 
@@ -218,7 +218,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
                 }}
                 className="underline font-semibold text-brand hover:text-amber-100"
               >
-                NIP-07 Browser Extension
+                Browser Extension
               </button>{' '}
               or{' '}
               <button
@@ -229,7 +229,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
                 }}
                 className="underline font-semibold text-brand hover:text-amber-100"
               >
-                NIP-46 Bunker
+                Remote Signer
               </button>{' '}
               so your raw <code className="font-mono">nsec</code> never enters a browser tab.
             </div>
@@ -365,7 +365,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
           <form onSubmit={handleBunkerLogin} className="mt-6 space-y-4">
             <div>
               <label className="block text-xs font-semibold text-fg mb-1.5 font-mono">
-                NIP-46 Nostr Connect URI
+                Remote Signer Connection URI
               </label>
               <input
                 type="text"
@@ -376,7 +376,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
                 required
               />
               <p className="mt-1.5 text-[11px] text-fg-subtle">
-                Connect via remote signer Bunker (Amber, nsec.app, Coracle).
+                Connect through a remote signer app (Amber, nsec.app, Coracle).
               </p>
             </div>
 
@@ -384,7 +384,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'nip07' }: AuthModalPr
               <div className="flex items-start gap-2.5 rounded-lg border border-brand/40 bg-brand/10 p-3 text-xs text-fg">
                 <ExternalLink className="size-4 shrink-0 mt-0.5 text-brand" />
                 <div className="flex-1 space-y-2">
-                  <p>Your bunker needs approval. Open it to approve this login, then return here.</p>
+                  <p>Your remote signer needs approval. Open it to approve this login, then return here.</p>
                   <a
                     href={bunkerAuthUrl}
                     target="_blank"

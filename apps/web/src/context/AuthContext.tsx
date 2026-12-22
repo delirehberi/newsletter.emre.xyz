@@ -125,7 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (nostr) {
           return await nostr.signEvent(template);
         }
-        throw new Error('NIP-07 Nostr extension signer not available in browser window');
+        throw new Error('Browser extension signer not available in this window');
       },
     });
   }, []);

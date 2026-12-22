@@ -274,7 +274,7 @@ function AppContent() {
               {/* Protocol Spec Badge */}
               <div className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1 text-xs font-mono text-fg-muted shadow-xs">
                 <span className="size-2 rounded-full bg-brand animate-pulse" />
-                <span>Nostr NIP-23 · Google Gemini 3 · Bitcoin Lightning</span>
+                <span>Nostr · Google Gemini 3 · Bitcoin Lightning</span>
               </div>
 
               {/* Main Headline */}
@@ -284,7 +284,7 @@ function AppContent() {
 
               {/* Honest Subtitle */}
               <p className="text-base text-fg-muted sm:text-lg leading-relaxed max-w-xl">
-                Autonomous AI digests synthesized from your Kind 1 notes and NIP-23 articles.
+                Autonomous AI digests synthesized from your notes and articles.
                 Formatted in responsive HTML layouts, dispatched on recipient local time, monetized in Satoshis.
               </p>
 
@@ -417,7 +417,7 @@ function AppContent() {
                           Weekly Decentralized Dispatch #42
                         </div>
                         <p className="font-sans text-[11px] leading-relaxed text-fg-muted">
-                          • Nostr NIP-23 architecture establishes censorship-resistant content distribution without centralized host lock-in.<br />
+                          • Nostr architecture establishes censorship-resistant content distribution without centralized host lock-in.<br />
                           • Recipient timezone routing optimizes email engagement across global reader hubs.<br />
                           • Pay-per-dispatch satoshi micropayments eliminate SaaS credit card subscriptions.
                         </p>
@@ -449,7 +449,7 @@ function AppContent() {
                         </p>
                         <div className="pt-2 border-t border-preview-line-soft flex justify-between items-center text-[10px] text-preview-fg-subtle">
                           <span className="font-medium text-amber-700">⚡ 21 sats zap attached</span>
-                          <span className="font-mono text-fg-muted">Unsubscribe via NIP-01</span>
+                          <span className="font-mono text-fg-muted">Unsubscribe</span>
                         </div>
                       </div>
                       <div className="flex items-center justify-between text-[11px] font-mono text-fg-muted">
@@ -495,11 +495,8 @@ function AppContent() {
                 Multi-Relay Ingestion
               </h3>
               <p className="text-xs leading-relaxed text-fg-muted">
-                Directly queries user-configured Nostr relays for Kind 1 notes and NIP-23 articles. Automatically dedupes events and checks Schnorr signatures client-side and at the edge.
+                Directly queries user-configured Nostr relays for notes and articles. Automatically dedupes events and verifies signatures client-side and at the edge.
               </p>
-              <div className="pt-2 flex items-center gap-2 text-[11px] font-mono text-brand font-medium">
-                <span>NIP-01 · NIP-23 · NIP-65</span>
-              </div>
             </div>
 
             {/* Pillar 2: AI Curation & Synthesis */}
@@ -740,7 +737,7 @@ function AppContent() {
                   </div>
                   <div className="p-3 rounded-lg bg-surface border border-line">
                     <div className="text-xs font-bold text-fg">Nostr Wallet Connect</div>
-                    <div className="text-[11px] text-fg-muted mt-0.5">Automated satoshi top-ups via NIP-47 remote Lightning wallets.</div>
+                    <div className="text-[11px] text-fg-muted mt-0.5">Automated satoshi top-ups from a connected remote Lightning wallet.</div>
                   </div>
                   <div className="p-3 rounded-lg bg-surface border border-line">
                     <div className="text-xs font-bold text-fg">AES-256-GCM Vault</div>
@@ -850,7 +847,7 @@ function AppContent() {
               Pay in Satoshis. No credit card subscriptions.
             </h2>
             <p className="mt-3 text-sm text-fg-muted">
-              Top up credits on-demand via BOLT-11 Lightning invoices or automated NIP-47 Nostr Wallet Connect.
+              Top up credits on-demand via Lightning invoices or automated Nostr Wallet Connect.
             </p>
           </div>
 
@@ -873,7 +870,7 @@ function AppContent() {
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="size-3.5 text-[var(--color-success)]" />
-                  <span>NIP-07 & nsec Authentication</span>
+                  <span>Browser extension & secret key sign-in</span>
                 </li>
               </ul>
               <button
@@ -973,14 +970,14 @@ function AppContent() {
 
             {/* Col 2: Supported NIPs */}
             <div className="space-y-2">
-              <div className="font-mono text-xs font-bold text-fg">Supported NIPs</div>
+              <div className="font-mono text-xs font-bold text-fg">Nostr Features</div>
               <ul className="space-y-1 font-mono text-[11px] text-fg-muted">
-                <li>• NIP-01: Base Protocol & Signatures</li>
-                <li>• NIP-07: Browser Extension Auth</li>
-                <li>• NIP-23: Long-Form Content</li>
-                <li>• NIP-46: Nostr Connect (Bunker)</li>
-                <li>• NIP-47: Nostr Wallet Connect (NWC)</li>
-                <li>• NIP-98: HTTP Auth Tokens</li>
+                <li>• Signed, verifiable notes</li>
+                <li>• Browser extension sign-in</li>
+                <li>• Long-form articles</li>
+                <li>• Remote signer sign-in</li>
+                <li>• Nostr Wallet Connect payments</li>
+                <li>• Signed API requests</li>
               </ul>
             </div>
 

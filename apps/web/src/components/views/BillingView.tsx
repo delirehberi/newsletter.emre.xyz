@@ -158,7 +158,7 @@ export function BillingView() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <PageHeader
           title="Lightning & Billing"
-          description="Prepaid credit balance, BOLT-11 invoices, and NIP-47 (NWC) automated top-ups."
+          description="Prepaid credit balance, Lightning invoices, and automated top-ups via Nostr Wallet Connect."
         />
 
         <button
@@ -252,7 +252,7 @@ export function BillingView() {
               <Radio className="size-4.5" />
             </div>
             <div>
-              <h3 className="font-bold text-white text-sm">Nostr Wallet Connect (NIP-47)</h3>
+              <h3 className="font-bold text-white text-sm">Nostr Wallet Connect</h3>
               <p className="text-xs text-fg-muted">
                 Connect your Lightning wallet (Alby Hub, Umbrel, Mutiny) for 1-click automatic refills.
               </p>

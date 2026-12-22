@@ -18,98 +18,84 @@ import type { TemplateSlug } from '@nostr-newsletter/templates';
 export const CONTENT_TYPE_CONFIG: {
   id: NostrContentType;
   label: string;
-  kindLabel: string;
   icon: typeof FileText;
   description: string;
 }[] = [
   {
     id: 'articles',
     label: 'Articles',
-    kindLabel: 'NIP-23',
     icon: FileText,
     description: 'Long-form markdown articles',
   },
   {
     id: 'notes',
     label: 'Notes',
-    kindLabel: 'Kind 1',
     icon: MessageSquare,
     description: 'Short posts & commentary',
   },
   {
     id: 'highlights',
     label: 'Highlights',
-    kindLabel: 'NIP-84',
     icon: Quote,
     description: 'Quotes & excerpt passages',
   },
   {
     id: 'reading',
     label: 'Reading Lists',
-    kindLabel: 'NIP-51',
     icon: BookOpen,
     description: 'Curated articles & reading sets',
   },
   {
     id: 'watching',
     label: 'Watch Lists',
-    kindLabel: 'NIP-51',
     icon: Video,
     description: 'Media sets & watch lists',
   },
   {
     id: 'bookmarks',
     label: 'Bookmarks',
-    kindLabel: 'NIP-51',
     icon: Bookmark,
     description: 'Saved bookmarks & links',
   },
   {
     id: 'events',
     label: 'Events',
-    kindLabel: 'NIP-52',
     icon: Calendar,
     description: 'Calendar events & meetups',
   },
   {
     id: 'livestreams',
     label: 'Live Streams',
-    kindLabel: 'NIP-53',
     icon: Radio,
     description: 'Live spaces & broadcast replays',
   },
   {
     id: 'audio',
     label: 'Audio/Podcasts',
-    kindLabel: 'NIP-32',
     icon: Headphones,
     description: 'Podcasts & audio sets',
   },
   {
     id: 'polls',
     label: 'Polls',
-    kindLabel: 'NIP-69',
     icon: BarChart2,
     description: 'Community voting & polls',
   },
   {
     id: 'git',
     label: 'Git Releases',
-    kindLabel: 'NIP-34',
     icon: GitBranch,
     description: 'Open source repos & patches',
   },
   {
     id: 'videos',
     label: 'Videos',
-    kindLabel: 'NIP-71',
     icon: Video,
     description: 'Video highlights & reels',
   },
   {
     id: 'zaps',
     label: 'Zaps',
-    kindLabel: 'NIP-57',
     icon: Zap,
     description: 'Supporters & micro-tips',
   },

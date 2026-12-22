@@ -324,7 +324,7 @@ export function NewslettersView({ onNavigate }: NewslettersViewProps) {
             <p className="text-xs text-fg-muted">
               {searchQuery
                 ? `No editions matched "${searchQuery}". Try clearing search filters.`
-                : 'Synthesize Nostr notes and NIP-23 longform articles into AI curated email publications.'}
+                : 'Synthesize Nostr notes and long-form articles into AI curated email publications.'}
             </p>
           </div>
           <button

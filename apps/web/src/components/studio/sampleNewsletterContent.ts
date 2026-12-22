@@ -15,9 +15,9 @@ export const SAMPLE_NEWSLETTER_CONTENT: NewsletterContent = {
       id: 'sample-art-1',
       title: 'Building Sovereign Publishing on Open Relays',
       summary:
-        'A comprehensive guide to leveraging NIP-23 long-form content, NIP-07 web signers, and encrypted relays for censorship-resistant publishing without centralized gatekeepers.',
+        'A comprehensive guide to leveraging long-form content, browser extension signers, and encrypted relays for censorship-resistant publishing without centralized gatekeepers.',
       keyTakeaways: [
-        'NIP-23 long-form markdown articles are natively distributed across decentralized relay networks.',
+        'Long-form markdown articles are natively distributed across decentralized relay networks.',
         'Cryptographic signatures guarantee author authenticity with zero third-party platform control.',
       ],
       readTimeMinutes: 4,
@@ -41,7 +41,7 @@ export const SAMPLE_NEWSLETTER_CONTENT: NewsletterContent = {
     {
       id: 'sample-qt-1',
       category: 'Sovereignty',
-      summary: 'NIP-46 remote signing paired with hardware enclaves brings seamless UX without compromising private key custody.',
+      summary: 'Remote signing paired with hardware enclaves brings seamless UX without compromising private key custody.',
       authorName: 'Alice @ Sovereign',
       originalNoteId: 'nevent1sample1',
       url: 'https://primal.net/e/nevent1sample1',
@@ -99,7 +99,7 @@ export const SAMPLE_NEWSLETTER_CONTENT: NewsletterContent = {
     {
       id: 'sample-read-1',
       title: 'Decentralized Micro-Newsletters Architecture Guide',
-      summary: 'Deep dive into NIP-23 markdown distribution across censorship-resistant relay topologies.',
+      summary: 'Deep dive into markdown article distribution across censorship-resistant relay topologies.',
       url: 'https://primal.net/e/naddr1sample1',
     },
   ],
