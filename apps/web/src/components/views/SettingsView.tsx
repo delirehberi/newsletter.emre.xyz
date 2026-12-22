@@ -484,7 +484,7 @@ export function SettingsView() {
             onClick={logout}
             className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 transition-colors"
           >
-            Clear Session & Disconnect
+            Log out
           </button>
         </div>
       </div>

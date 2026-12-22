@@ -139,7 +139,7 @@ export function AppShell({ activeTab, onSelectTab, onTopUp, children }: AppShell
                 className="flex items-center gap-1 text-xs font-medium text-rose-400 hover:text-rose-300"
               >
                 <LogOut className="size-3.5" />
-                <span>Disconnect</span>
+                <span>Log out</span>
               </button>
             </div>
           </div>
