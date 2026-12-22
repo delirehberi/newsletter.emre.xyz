@@ -17,7 +17,6 @@ import {
   type ProviderItem,
 } from '../../lib/api';
 import { formatCampaignProviderOptionLabel, selectInitialCampaignProviderKey } from '../../lib/campaign-provider';
-import { CampaignPaidAudience } from '../CampaignPaidAudience';
 import { Alert } from '../ui/Alert';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Modal } from '../ui/Modal';
@@ -54,7 +53,6 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
   const [wizardStep, setWizardStep] = useState<number>(1);
   const [campaignName, setCampaignName] = useState<string>('');
   const [selectedNewsletterId, setSelectedNewsletterId] = useState<string>(initialNewsletterId || '');
-  const [paidTierIds, setPaidTierIds] = useState<string[] | undefined>(undefined);
   const [subject, setSubject] = useState<string>('');
   const [fromName, setFromName] = useState<string>('');
   const [fromEmail, setFromEmail] = useState<string>('');
@@ -155,7 +153,6 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
     try {
       const res = await client.estimateCampaign({
         newsletterId: selectedNewsletterId,
-        paidTierIds,
         providerKeyId: providerKeyId || undefined,
         provider: selectedProvider,
         fromEmail: providerKeyId ? fromEmail.trim() || undefined : undefined,
@@ -182,7 +179,6 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
       const res = await client.createCampaign({
         name: campaignName.trim(),
         newsletterId: selectedNewsletterId,
-        paidTierIds,
         providerKeyId: providerKeyId || undefined,
         provider: selectedProvider,
         fromName: fromName.trim() || undefined,
@@ -198,7 +194,6 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
         setWizardStep(1);
         setCampaignName('');
         setSelectedNewsletterId('');
-        setPaidTierIds(undefined);
         setSubject('');
         setStatusMessage({ type: 'success', text: 'Campaign scheduled successfully!' });
         await refreshBalance();
@@ -452,7 +447,6 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                 )}
               </div>
 
-              <CampaignPaidAudience value={paidTierIds} onChange={setPaidTierIds} />
               <button
                 onClick={() => {
                   setStatusMessage(null);
@@ -685,7 +679,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                 <div className="flex justify-between">
                   <span className="text-fg-muted">Audience:</span>
                   <span className="font-bold text-white">
-                    {estimation.totalEligibleSubscribers} {paidTierIds ? 'paid subscribers' : 'subscribers'}
+                    {estimation.totalEligibleSubscribers} subscribers
                   </span>
                 </div>
                 <div className="flex justify-between">

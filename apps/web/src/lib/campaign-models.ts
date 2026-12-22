@@ -17,15 +17,12 @@ export interface CampaignItem {
   createdAt: number;
   updatedAt: number;
   newsletter?: NewsletterItem;
-  paidTierIds?: string[] | null;
 }
 
 export interface EstimateCampaignInput {
   newsletterId: string;
   includedTagIds?: string[];
   excludedTagIds?: string[];
-  /** Omit for the regular audience. An empty array requests every paid tier. */
-  paidTierIds?: string[];
   providerKeyId?: string;
   provider?: UserEmailProvider;
   fromEmail?: string;
