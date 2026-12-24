@@ -112,6 +112,18 @@ describe('Client-Side Router Library & URL Matching', () => {
       expect(DASHBOARD_ROUTES.map((route) => route.path)).not.toContain('/webhooks');
     });
 
+    it('orders the sidebar as Dashboard, Studio, Newsletters, Audience, Campaigns, Billing, Settings', () => {
+      expect(DASHBOARD_ROUTES.map((route) => route.label)).toEqual([
+        'Dashboard',
+        'Studio',
+        'Newsletters',
+        'Audience',
+        'Campaigns',
+        'Billing',
+        'Settings',
+      ]);
+    });
+
     it('serves retired /webhooks as the Settings webhooks tab and never redirects that target again', () => {
       expect(getLegacyRedirectTarget('/webhooks')).toBe('/settings/webhooks');
       expect(getLegacyRedirectTarget('/settings/webhooks')).toBeNull();
