@@ -7,7 +7,8 @@
     "nodejs_compat"
   ],
   "vars": {
-    "PUBLIC_BASE_URL": "https://newsletter.emre.xyz"
+    "PUBLIC_BASE_URL": "https://newsletter.emre.xyz",
+    "PLATFORM_EMAIL_DOMAIN": "newsletter.emre.xyz"
   },
   "dev": {
     "port": 8787,
