@@ -18,11 +18,8 @@ import {
   getProviderTitle,
   willProviderUpdateResetVerification,
 } from '../components/views/EditProviderModal';
-import {
-  CampaignsView,
-  formatCampaignProviderOptionLabel,
-  selectInitialCampaignProviderKey,
-} from '../components/views/CampaignsView';
+import { CampaignsView } from '../components/views/CampaignsView';
+import { selectCampaignSenderProvider } from '../lib/campaign-provider';
 import {
   SubscriptionEmbedModal,
   getSubscribeProviderReadiness,
@@ -161,12 +158,11 @@ describe('Provider types, forms, verification notices, and 400/409 errors (NOS-6
       verified: true,
     });
 
-    expect(selectInitialCampaignProviderKey([unverifiedDefault, verifiedSecondary])?.id).toBe('prov_verified');
-    expect(selectInitialCampaignProviderKey([unverifiedDefault])?.id).toBe('prov_unverified');
-    expect(selectInitialCampaignProviderKey([])).toBeNull();
-
-    expect(formatCampaignProviderOptionLabel(verifiedSecondary)).toContain('Verified');
-    expect(formatCampaignProviderOptionLabel(unverifiedDefault)).toContain('Unverified');
+    const verifiedDefault = makeProvider({ id: 'prov_default', provider: 'resend', isDefault: true, verified: true });
+    expect(selectCampaignSenderProvider([unverifiedDefault, verifiedSecondary])?.id).toBe('prov_verified');
+    expect(selectCampaignSenderProvider([verifiedSecondary, verifiedDefault])?.id).toBe('prov_default');
+    expect(selectCampaignSenderProvider([unverifiedDefault])).toBeNull();
+    expect(selectCampaignSenderProvider([])).toBeNull();
 
     const wizardHtml = renderToStaticMarkup(<CampaignsView initialNewsletterId="nl_1" />);
     expect(wizardHtml).not.toContain('cloudflare_email');

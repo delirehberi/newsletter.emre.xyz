@@ -1,23 +1,12 @@
-import { isSendableProviderKey, isUserEmailProvider, type ProviderItem } from './api';
+import { isSendableProviderKey, type ProviderItem, type UserEmailProvider } from './api';
 
-export function selectInitialCampaignProviderKey(providers: ProviderItem[]): ProviderItem | null {
-  return (
-    providers.find((p) => p.isDefault && isSendableProviderKey(p)) ||
-    providers.find((p) => isSendableProviderKey(p)) ||
-    providers.find((p) => p.isDefault) ||
-    providers[0] ||
-    null
-  );
-}
+export type SendableProviderItem = ProviderItem & { provider: UserEmailProvider; verified: true };
 
-export function formatCampaignProviderOptionLabel(p: ProviderItem): string {
-  const name = p.provider.replace('_', ' ').toUpperCase();
-  const email = p.fromEmail ? ` (${p.fromEmail})` : '';
-  const def = p.isDefault ? ' • Default' : '';
-  const verification = !isUserEmailProvider(p.provider)
-    ? ' • Unsupported'
-    : p.verified
-      ? ' • Verified'
-      : ' • Unverified';
-  return `${name}${email}${def}${verification}`;
+/**
+ * The sender a campaign uses: the default verified Resend/Mailchimp key, otherwise any other
+ * verified key. Unverified keys are never returned because the worker refuses to send with them.
+ */
+export function selectCampaignSenderProvider(providers: ProviderItem[]): SendableProviderItem | null {
+  const sendable = providers.filter(isSendableProviderKey);
+  return sendable.find((p) => p.isDefault) ?? sendable[0] ?? null;
 }

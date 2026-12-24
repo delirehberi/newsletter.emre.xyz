@@ -10,20 +10,20 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import {
-  isSendableProviderKey,
-  isUserEmailProvider,
   type CampaignItem,
   type NewsletterItem,
   type ProviderItem,
 } from '../../lib/api';
-import { formatCampaignProviderOptionLabel, selectInitialCampaignProviderKey } from '../../lib/campaign-provider';
+import { selectCampaignSenderProvider } from '../../lib/campaign-provider';
 import { Alert } from '../ui/Alert';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Modal } from '../ui/Modal';
 import { PageHeader } from '../ui/PageHeader';
 import { StatusBadge, type StatusTone } from '../ui/StatusBadge';
+import { Link } from '../../context/RouterContext';
+import { PROVIDER_DRIVER_OPTIONS } from './settings/emailProviderOptions';
 
-export { formatCampaignProviderOptionLabel, selectInitialCampaignProviderKey } from '../../lib/campaign-provider';
+const EMAIL_SETTINGS_PATH = '/settings/email';
 
 interface CampaignsViewProps {
   initialNewsletterId?: string | null;
@@ -54,10 +54,6 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
   const [campaignName, setCampaignName] = useState<string>('');
   const [selectedNewsletterId, setSelectedNewsletterId] = useState<string>(initialNewsletterId || '');
   const [subject, setSubject] = useState<string>('');
-  const [fromName, setFromName] = useState<string>('');
-  const [fromEmail, setFromEmail] = useState<string>('');
-  const [replyTo, setReplyTo] = useState<string>('');
-  const [providerKeyId, setProviderKeyId] = useState<string>('');
   const [dispatchMode, setDispatchMode] = useState<'immediate' | 'timezone_window' | 'scheduled_utc'>('timezone_window');
   const [targetLocalHour] = useState<number>(8);
   const [estimation, setEstimation] = useState<{
@@ -74,11 +70,9 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [campaignIdPendingCancel, setCampaignIdPendingCancel] = useState<string | null>(null);
 
-  const selectedProviderKey = providers.find((p) => p.id === providerKeyId) || null;
-  const selectedProvider =
-    selectedProviderKey && isUserEmailProvider(selectedProviderKey.provider)
-      ? selectedProviderKey.provider
-      : undefined;
+  const senderProvider = selectCampaignSenderProvider(providers);
+  const hasProviderKeys = providers.length > 0;
+  const senderBlocked = hasProviderKeys && !senderProvider;
 
   const loadCampaigns = async (page: number, signal?: AbortSignal) => {
     setIsLoading(true);
@@ -123,16 +117,6 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
       }
       setNewsletters(newsRes.data.items || []);
       setProviders(provRes.data);
-      const initialProv = selectInitialCampaignProviderKey(provRes.data);
-      if (initialProv) {
-        setProviderKeyId(initialProv.id);
-        setFromName(initialProv.fromName || '');
-        setFromEmail(initialProv.fromEmail || '');
-        setReplyTo(initialProv.replyTo || '');
-      } else {
-        setProviderKeyId('');
-        setFromEmail('');
-      }
     } catch (err) {
       setStatusMessage({ type: 'error', text: (err as Error).message });
     }
@@ -143,19 +127,14 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
   }, []);
 
   const handleEstimate = async () => {
-    if (!selectedNewsletterId) return;
-    if (providers.length > 0 && !fromEmail.trim()) {
-      setStatusMessage({ type: 'error', text: 'Please enter a valid From Email address.' });
-      return;
-    }
+    if (!selectedNewsletterId || senderBlocked) return;
     setIsEstimating(true);
     setStatusMessage(null);
     try {
       const res = await client.estimateCampaign({
         newsletterId: selectedNewsletterId,
-        providerKeyId: providerKeyId || undefined,
-        provider: selectedProvider,
-        fromEmail: providerKeyId ? fromEmail.trim() || undefined : undefined,
+        providerKeyId: senderProvider?.id,
+        provider: senderProvider?.provider,
       });
 
       if (res.success && res.data) {
@@ -179,11 +158,8 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
       const res = await client.createCampaign({
         name: campaignName.trim(),
         newsletterId: selectedNewsletterId,
-        providerKeyId: providerKeyId || undefined,
-        provider: selectedProvider,
-        fromName: fromName.trim() || undefined,
-        fromEmail: providerKeyId ? fromEmail.trim() || undefined : undefined,
-        replyTo: replyTo.trim() || undefined,
+        providerKeyId: senderProvider?.id,
+        provider: senderProvider?.provider,
         subject: subject.trim() || campaignName.trim(),
         dispatchMode,
         targetLocalHour: dispatchMode === 'timezone_window' ? targetLocalHour : undefined,
@@ -224,8 +200,11 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
     }
   };
 
-  const resolvedReviewFrom =
-    fromEmail.trim() || estimation?.effectiveFromEmail || 'Built-in platform sender';
+  const senderFromEmail =
+    senderProvider?.fromEmail || estimation?.effectiveFromEmail || 'Built-in platform sender';
+  const senderDriverLabel = senderProvider
+    ? PROVIDER_DRIVER_OPTIONS.find((option) => option.value === senderProvider.provider)?.label ?? senderProvider.provider
+    : null;
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -463,63 +442,58 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
           {/* Step 2: Schedule & Provider */}
           {wizardStep === 2 && (
             <div className="mt-4 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-fg-body mb-1">
-                  Delivery Driver & Configuration
-                </label>
-                {providers.length > 0 ? (
-                  <div className="space-y-2">
-                    <select
-                      value={providerKeyId}
-                      onChange={(e) => {
-                        setStatusMessage(null);
-                        const val = e.target.value;
-                        const matched = providers.find((p) => p.id === val);
-                        if (matched) {
-                          setProviderKeyId(matched.id);
-                          setFromName(matched.fromName || '');
-                          setFromEmail(matched.fromEmail || '');
-                          setReplyTo(matched.replyTo || '');
-                        }
-                      }}
-                      className="w-full rounded-xl border border-line bg-app px-3 py-2 text-xs text-white focus:border-brand focus:outline-none"
-                    >
-                      {providers.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {formatCampaignProviderOptionLabel(p)}
-                        </option>
-                      ))}
-                    </select>
+              {/* Sender: read-only, sourced from the default verified provider in Settings */}
+              <div className="rounded-xl border border-line bg-app/60 p-3.5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-fg-body">Sender</span>
+                  <Link
+                    to={EMAIL_SETTINGS_PATH}
+                    className="text-[11px] font-semibold text-brand-text hover:underline"
+                  >
+                    Edit in Settings
+                  </Link>
+                </div>
 
-                    {selectedProviderKey && !isSendableProviderKey(selectedProviderKey) ? (
-                      <div className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-[11px] text-warning-200 leading-relaxed">
-                        <AlertCircle className="size-3.5 shrink-0 text-warning-400 mt-0.5" />
-                        <span>
-                          {!isUserEmailProvider(selectedProviderKey.provider)
-                            ? 'This legacy provider key is no longer supported. Connect and verify a Resend or Mailchimp key in Settings before sending.'
-                            : 'This provider key is not verified. Verify it in Settings (keys are also un-verified whenever their From Email address changes) before campaigns, test sends, or subscribe confirmations can use it.'}
-                        </span>
-                      </div>
-                    ) : (
-                      <p className="text-[11px] text-fg-muted">
-                        Only verified Resend or Mailchimp keys can send. Changing a key&apos;s From Email address in Settings resets verification until you verify it again.
-                      </p>
-                    )}
+                {senderProvider ? (
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[11px]">
+                    <dt className="text-fg-muted">Driver</dt>
+                    <dd className="text-white">{senderDriverLabel}</dd>
+                    <dt className="text-fg-muted">From</dt>
+                    <dd className="font-mono text-white break-all">
+                      {senderProvider.fromName
+                        ? `${senderProvider.fromName} <${senderProvider.fromEmail ?? ''}>`
+                        : senderProvider.fromEmail}
+                    </dd>
+                    <dt className="text-fg-muted">Reply-To</dt>
+                    <dd className="font-mono text-white break-all">{senderProvider.replyTo || '—'}</dd>
+                  </dl>
+                ) : hasProviderKeys ? (
+                  <div className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-[11px] text-warning-200 leading-relaxed">
+                    <AlertCircle className="size-3.5 shrink-0 text-warning-400 mt-0.5" />
+                    <span>
+                      No verified email provider. Verify a Resend or Mailchimp key in{' '}
+                      <Link to={EMAIL_SETTINGS_PATH} className="font-semibold underline">
+                        Settings → Email delivery
+                      </Link>{' '}
+                      before scheduling. Keys are un-verified whenever their From Email address changes.
+                    </span>
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-line bg-app p-3 text-[11px] text-fg-body leading-relaxed">
-                    <div className="font-semibold text-white">Built-in Platform Delivery</div>
-                    <p className="mt-1 text-fg-muted">
-                      No Resend or Mailchimp provider key is connected, so this campaign will use your built-in platform sender address (charged email delivery credits). To send from your own domain, connect and <strong>verify</strong> a Resend or Mailchimp key in <strong>Settings</strong>.
-                    </p>
+                  <div className="text-[11px] text-fg-body leading-relaxed">
+                    <span className="font-semibold text-white">Built-in platform sender.</span>{' '}
+                    <span className="text-fg-muted">
+                      No provider is connected, so this campaign uses the platform address (charged email delivery credits). To send from your own domain, connect and verify a key in{' '}
+                      <Link to={EMAIL_SETTINGS_PATH} className="font-semibold underline">
+                        Settings → Email delivery
+                      </Link>.
+                    </span>
                   </div>
                 )}
               </div>
 
-              {/* Sender Identity Section */}
               <div className="rounded-xl border border-line bg-app/60 p-3.5 space-y-3">
                 <div className="text-xs font-semibold text-fg-body">
-                  Sender Identity & Subject Line
+                  Subject Line
                 </div>
 
                 <div>
@@ -533,53 +507,6 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                     placeholder="Weekly Nostr Digest #42"
                     className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-white placeholder-fg-faint focus:border-brand focus:outline-none"
                     required
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-[11px] font-medium text-fg-muted mb-1">
-                      From / Sender Name
-                    </label>
-                    <input
-                      type="text"
-                      value={fromName}
-                      onChange={(e) => setFromName(e.target.value)}
-                      placeholder="Nostr Digest"
-                      className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-white placeholder-fg-faint focus:border-brand focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-medium text-fg-muted mb-1">
-                      {providers.length > 0 ? 'From Email Address *' : 'From Email Address'}
-                    </label>
-                    <input
-                      type="email"
-                      value={fromEmail}
-                      onChange={(e) => setFromEmail(e.target.value)}
-                      placeholder={
-                        providers.length > 0
-                          ? 'newsletter@yourdomain.com'
-                          : 'Managed by built-in platform sender'
-                      }
-                      disabled={providers.length === 0}
-                      className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-white placeholder-fg-faint focus:border-brand focus:outline-none disabled:opacity-60"
-                      required={providers.length > 0}
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-medium text-fg-muted mb-1">
-                    Reply-To Email (Optional)
-                  </label>
-                  <input
-                    type="email"
-                    value={replyTo}
-                    onChange={(e) => setReplyTo(e.target.value)}
-                    placeholder="contact@yourdomain.com"
-                    className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-white placeholder-fg-faint focus:border-brand focus:outline-none"
                   />
                 </div>
               </div>
@@ -651,7 +578,7 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                 </button>
                 <button
                   onClick={handleEstimate}
-                  disabled={isEstimating}
+                  disabled={isEstimating || senderBlocked}
                   className="flex-1 rounded-xl bg-brand-strong py-2.5 text-xs font-semibold text-white hover:bg-brand disabled:opacity-50"
                 >
                   {isEstimating ? 'Estimating...' : 'Review Cost'}
@@ -667,7 +594,9 @@ export function CampaignsView({ initialNewsletterId }: CampaignsViewProps = {}) 
                 <div className="flex justify-between">
                   <span className="text-fg-muted">From / Sender:</span>
                   <span className="font-semibold text-white font-mono">
-                    {fromName ? `${fromName} <${resolvedReviewFrom}>` : resolvedReviewFrom}
+                    {senderProvider?.fromName
+                      ? `${senderProvider.fromName} <${senderFromEmail}>`
+                      : senderFromEmail}
                   </span>
                 </div>
                 <div className="flex justify-between">
