@@ -19,7 +19,7 @@ const SELECT_CLASS = 'w-full rounded-xl border border-line bg-app px-3 py-2 text
 interface FieldSelectProps {
   label: string;
   value: string;
-  onValueChange: (value: string) => void;
+  onValueChange?: (value: string) => void;
   children: ReactNode;
   disabled?: boolean;
 }
@@ -30,7 +30,7 @@ function FieldSelect({ label, value, onValueChange, children, disabled = false }
       <label className="block text-xs font-semibold text-fg-body mb-1">{label}</label>
       <select
         value={value}
-        onChange={(e) => onValueChange(e.target.value)}
+        onChange={(e) => onValueChange?.(e.target.value)}
         disabled={disabled}
         className={`${SELECT_CLASS} disabled:opacity-50`}
       >
@@ -40,35 +40,40 @@ function FieldSelect({ label, value, onValueChange, children, disabled = false }
   );
 }
 
-interface PanelFieldsProps {
+export interface PanelFieldsProps {
   editor: StudioEditor;
   actions: NewsletterActions;
   /** The creator's own AI endpoint, when one is configured; it replaces the Gemini tier for this edition. */
   aiProvider: AiProviderSettings | null;
 }
 
-function ModelSettingsFields({ editor, actions, aiProvider }: PanelFieldsProps) {
+export function ModelSettingsFields({ editor, actions, aiProvider }: PanelFieldsProps) {
   return (
     <>
-      {aiProvider && (
-        <p className="text-[11px] text-fg-muted">
-          Synthesis runs on your own endpoint (<span className="font-mono text-white">{aiProvider.model}</span> at{' '}
-          <span className="font-mono text-white">{aiProvider.baseUrl}</span>), so no credits are charged. The Gemini tier
-          below applies only when you remove your AI provider in Settings.
-        </p>
+      {aiProvider ? (
+        <>
+          <p className="text-[11px] text-fg-muted">
+            Synthesis runs on your own endpoint, so no credits are charged. Remove your AI provider in Settings to use
+            Gemini tiers again.
+          </p>
+          <FieldSelect label="AI Model" value={aiProvider.model} disabled>
+            <option value={aiProvider.model}>{`${aiProvider.model} — ${aiProvider.baseUrl}`}</option>
+          </FieldSelect>
+        </>
+      ) : (
+        <FieldSelect
+          label="Gemini Model Tier"
+          value={actions.modelTier}
+          onValueChange={(value) => actions.setModelTier(value as GeminiModelName)}
+        >
+          {Object.values(GEMINI_MODELS).map((model) => (
+            <option key={model.id} value={model.id}>
+              {`${model.name} — ${model.tier === 'premium' ? 'Premium' : 'Free'} (${model.creditCost} ${model.creditCost === 1 ? 'credit' : 'credits'})`}
+            </option>
+          ))}
+        </FieldSelect>
       )}
-      <FieldSelect
-        label="Gemini Model Tier"
-        value={actions.modelTier}
-        disabled={aiProvider !== null}
-        onValueChange={(value) => actions.setModelTier(value as GeminiModelName)}
-      >
-        {Object.values(GEMINI_MODELS).map((model) => (
-          <option key={model.id} value={model.id}>
-            {`${model.name} — ${model.tier === 'premium' ? 'Premium' : 'Free'} (${model.creditCost} ${model.creditCost === 1 ? 'credit' : 'credits'})`}
-          </option>
-        ))}
-      </FieldSelect>
+
 
       <FieldSelect
         label="Nostr Web Client for Links"
