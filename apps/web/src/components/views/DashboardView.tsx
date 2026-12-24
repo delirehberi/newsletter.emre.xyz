@@ -6,11 +6,20 @@ import {
   Zap,
   FileText,
   ChevronRight,
+  CheckCircle2,
+  Circle,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { Link } from '../../context/RouterContext';
 import type { DashboardTab } from '../layout/AppShell';
-import type { NewsletterItem, CampaignItem, NostrNewsletterClient } from '../../lib/api';
+import {
+  isSendableProviderKey,
+  type NewsletterItem,
+  type CampaignItem,
+  type NostrNewsletterClient,
+} from '../../lib/api';
 import { LANGUAGES } from '../../lib/languages';
+import { DASHBOARD_PATHS } from '../../lib/router';
 
 interface DashboardViewProps {
   onNavigate: (tab: DashboardTab, newsletterId?: string) => void;
@@ -22,6 +31,56 @@ export interface DashboardOverview {
   campaigns: CampaignItem[];
   campaignTotal: number;
   subscriberCount: number;
+  hasVerifiedProvider: boolean;
+}
+
+type OnboardingStepId = 'provider' | 'subscriber' | 'edition' | 'campaign';
+
+export interface OnboardingStep {
+  id: OnboardingStepId;
+  title: string;
+  description: string;
+  href: string;
+  done: boolean;
+}
+
+const EMAIL_SETTINGS_PATH = `${DASHBOARD_PATHS.settings}/email`;
+
+/**
+ * Derives the four onboarding steps from the overview counts, in the order a
+ * first campaign needs them. Each step is complete only from API data.
+ */
+export function deriveOnboardingSteps(overview: DashboardOverview): OnboardingStep[] {
+  return [
+    {
+      id: 'provider',
+      title: 'Connect and verify an email provider',
+      description: 'Add a Resend or Mailchimp key and verify it in Settings. Without one, sends use built-in platform delivery.',
+      href: EMAIL_SETTINGS_PATH,
+      done: overview.hasVerifiedProvider,
+    },
+    {
+      id: 'subscriber',
+      title: 'Add your first subscriber',
+      description: 'Import a CSV or paste the subscription form on your site.',
+      href: DASHBOARD_PATHS.contacts,
+      done: overview.subscriberCount > 0,
+    },
+    {
+      id: 'edition',
+      title: 'Create your first edition in Studio',
+      description: 'Fetch notes and run AI synthesis to draft an edition.',
+      href: DASHBOARD_PATHS.studio,
+      done: overview.newsletterTotal > 0,
+    },
+    {
+      id: 'campaign',
+      title: 'Send your first campaign',
+      description: 'Schedule a timezone-windowed campaign for an edition.',
+      href: DASHBOARD_PATHS.campaigns,
+      done: overview.campaignTotal > 0,
+    },
+  ];
 }
 
 /**
@@ -35,6 +94,7 @@ export async function loadDashboardOverview(client: NostrNewsletterClient): Prom
     campaigns: [],
     campaignTotal: 0,
     subscriberCount: 0,
+    hasVerifiedProvider: false,
   };
 
   const newsRes = await client.listNewsletters(1, 5);
@@ -57,6 +117,12 @@ export async function loadDashboardOverview(client: NostrNewsletterClient): Prom
   }
   overview.subscriberCount = contactsRes.data.total;
 
+  const providersRes = await client.listProviders();
+  if (!providersRes.success || !providersRes.data) {
+    throw new Error(providersRes.error || 'Failed to load email providers');
+  }
+  overview.hasVerifiedProvider = providersRes.data.some((provider) => isSendableProviderKey(provider));
+
   return overview;
 }
 
@@ -70,6 +136,7 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
   const [subscriberCount, setSubscriberCount] = useState<number>(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState<number>(0);
+  const [onboardingSteps, setOnboardingSteps] = useState<OnboardingStep[] | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -83,6 +150,7 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
         setCampaigns(overview.campaigns);
         setCampaignTotal(overview.campaignTotal);
         setSubscriberCount(overview.subscriberCount);
+        setOnboardingSteps(deriveOnboardingSteps(overview));
       } catch (err) {
         if (!isMounted) return;
         setLoadError((err as Error).message);
@@ -136,6 +204,39 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
             Retry
           </button>
         </div>
+      )}
+
+      {onboardingSteps && onboardingSteps.some((step) => !step.done) && (
+        <section className="rounded-2xl border border-line bg-surface/60 p-6">
+          <h2 className="font-bold text-white">Get your first campaign out</h2>
+          <p className="mt-1 text-xs text-fg-muted">
+            Complete these steps in order. This checklist disappears once all four are done.
+          </p>
+          <ol className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+            {onboardingSteps.map((step) => (
+              <li key={step.id}>
+                <Link
+                  to={step.href}
+                  className="flex items-start gap-3 rounded-xl border border-line/80 bg-app/40 p-3.5 transition-colors hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-text focus-visible:ring-offset-2 focus-visible:ring-offset-app"
+                >
+                  {step.done ? (
+                    <CheckCircle2 aria-label="Completed" className="mt-0.5 size-5 shrink-0 text-success-400" />
+                  ) : (
+                    <Circle aria-label="Not completed" className="mt-0.5 size-5 shrink-0 text-fg-subtle" />
+                  )}
+                  <span className="block min-w-0">
+                    <span
+                      className={`block text-sm font-semibold ${step.done ? 'text-fg-muted line-through' : 'text-white'}`}
+                    >
+                      {step.title}
+                    </span>
+                    <span className="block text-[11px] text-fg-muted">{step.description}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </section>
       )}
 
       {/* Metric Cards */}
@@ -222,7 +323,7 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
             <Sparkles className="size-5" />
           </span>
           <span className="mt-4 block text-base font-bold text-white group-hover:text-brand-soft">
-            Newsletter Studio
+            Studio
           </span>
           <span className="mt-1 block text-xs text-fg-muted">
             Fetch notes, run Gemini AI synthesis in {LANGUAGES.length} languages, and preview the 4 email templates.
@@ -242,7 +343,7 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
             <Users className="size-5" />
           </span>
           <span className="mt-4 block text-base font-bold text-white group-hover:text-info-300">
-            Audience & Subscribers
+            Audience
           </span>
           <span className="mt-1 block text-xs text-fg-muted">
             Import CSV contact lists with timezone auto-detection and organize audience tags.
