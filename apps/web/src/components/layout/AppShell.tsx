@@ -1,9 +1,13 @@
-import { useState, type ReactNode } from 'react';
-import { Sparkles, Zap, LogOut, Copy, Check, Menu, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ChevronDown, Settings, Sparkles, Zap, LogOut, Copy, Check, Menu, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { DASHBOARD_ROUTES, type DashboardTab } from '../../lib/router';
 
 export type { DashboardTab } from '../../lib/router';
+
+const COPY_FEEDBACK_MS = 2000;
+
+type CopyState = 'idle' | 'copied' | 'failed';
 
 interface AppShellProps {
   activeTab: DashboardTab;
@@ -14,21 +18,51 @@ interface AppShellProps {
 
 
 export function AppShell({ activeTab, onSelectTab, onTopUp, children }: AppShellProps) {
-  const { npub, profile, balanceCredits, logout, authMethod } = useAuth();
+  const { npub, profile, balanceCredits, logout } = useAuth();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [copiedNpub, setCopiedNpub] = useState(false);
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const [copyState, setCopyState] = useState<CopyState>('idle');
+  const userMenuRef = useRef<HTMLDivElement>(null);
   const displayName = profile?.displayName || profile?.name || (profile?.nip05 ? profile.nip05.split('@')[0] : 'Nostr Creator');
   const displayHandle = profile?.nip05 || (profile?.name ? `@${profile.name}` : (profile?.displayName ? `@${profile.displayName}` : '@creator'));
-  const primaryBadgeLabel = profile?.nip05 || profile?.displayName || profile?.name || 'Nostr Creator';
+  const avatarInitials = profile?.displayName
+    ? profile.displayName.slice(0, 2).toUpperCase()
+    : (profile?.name ? profile.name.slice(0, 2).toUpperCase() : (profile?.nip05 ? profile.nip05.slice(0, 2).toUpperCase() : 'NO'));
+  const identityToCopy = profile?.nip05 || npub || '';
+  const copyLabel = profile?.nip05 ? 'Copy NIP-05' : 'Copy npub';
 
-  const copyIdentity = () => {
-    const textToCopy = profile?.nip05 || npub || '';
-    if (textToCopy) {
-      navigator.clipboard.writeText(textToCopy);
-      setCopiedNpub(true);
-      setTimeout(() => setCopiedNpub(false), 2000);
+  useEffect(() => {
+    if (!isUserMenuOpen) return;
+
+    const closeOnOutsidePointer = (event: MouseEvent) => {
+      const target = event.target;
+      if (target instanceof Node && userMenuRef.current?.contains(target)) return;
+      setIsUserMenuOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsUserMenuOpen(false);
+    };
+
+    document.addEventListener('mousedown', closeOnOutsidePointer);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutsidePointer);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [isUserMenuOpen]);
+
+  const copyIdentity = async () => {
+    if (!identityToCopy) return;
+    try {
+      await navigator.clipboard.writeText(identityToCopy);
+      setCopyState('copied');
+    } catch {
+      setCopyState('failed');
     }
+    setTimeout(() => setCopyState('idle'), COPY_FEEDBACK_MS);
   };
+
+  const copyStatusLabel = copyState === 'copied' ? 'Copied' : copyState === 'failed' ? 'Copy failed' : copyLabel;
 
   return (
     <div className="flex min-h-screen bg-app text-fg">
@@ -101,49 +135,6 @@ export function AppShell({ activeTab, onSelectTab, onTopUp, children }: AppShell
             );
           })}
         </nav>
-
-        {/* Sidebar Footer / User Profile & Logout */}
-        <div className="p-3 border-t border-line">
-          <div className="rounded-xl border border-line bg-app p-3">
-            <div className="flex items-center gap-2.5">
-              {profile?.picture ? (
-                <img
-                  src={profile.picture}
-                  alt="Profile"
-                  className="size-8 rounded-full object-cover border border-line-strong"
-                />
-              ) : (
-                <div className="flex size-8 items-center justify-center rounded-full bg-brand-strong/30 text-brand-soft font-bold text-xs border border-brand/30">
-                  {profile?.displayName
-                    ? profile.displayName.slice(0, 2).toUpperCase()
-                    : (profile?.name ? profile.name.slice(0, 2).toUpperCase() : (profile?.nip05 ? profile.nip05.slice(0, 2).toUpperCase() : 'NO'))}
-                </div>
-              )}
-              <div className="flex-1 min-w-0">
-                <div className="truncate text-xs font-semibold text-white">
-                  {displayName}
-                </div>
-                <div className="truncate font-mono text-[10px] text-brand-soft/90 flex items-center gap-1">
-                  {profile?.nip05 && <span className="text-success-400 text-[10px]">✓</span>}
-                  <span>{displayHandle}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-3 flex items-center justify-between border-t border-line-subtle pt-2">
-              <span className="text-[10px] text-fg-subtle uppercase font-semibold">
-                Auth: <span className="text-brand-text">{authMethod || 'Active'}</span>
-              </span>
-              <button
-                onClick={logout}
-                className="flex items-center gap-1 text-xs font-medium text-error-400 hover:text-error-300"
-              >
-                <LogOut className="size-3.5" />
-                <span>Log out</span>
-              </button>
-            </div>
-          </div>
-        </div>
       </aside>
 
       {/* Main Area */}
@@ -159,41 +150,105 @@ export function AppShell({ activeTab, onSelectTab, onTopUp, children }: AppShell
             </button>
           </div>
 
-          <div className="flex items-center gap-3">
-            {/* NIP-05 / Identity badge with copy */}
-            {primaryBadgeLabel && (
+          {/* User Menu: identity, copy, settings, credits and logout */}
+          <div ref={userMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setIsUserMenuOpen((isOpen) => !isOpen)}
+              aria-haspopup="menu"
+              aria-expanded={isUserMenuOpen}
+              aria-controls="user-menu"
+              className="flex items-center gap-2.5 rounded-xl border border-line bg-app px-2 py-1.5 hover:border-brand/40 transition-colors"
+            >
+              {profile?.picture ? (
+                <img
+                  src={profile.picture}
+                  alt=""
+                  className="size-8 rounded-full object-cover border border-line-strong"
+                />
+              ) : (
+                <div className="flex size-8 items-center justify-center rounded-full bg-brand-strong/30 text-brand-soft font-bold text-xs border border-brand/30">
+                  {avatarInitials}
+                </div>
+              )}
+              <span className="hidden max-w-40 truncate text-xs font-semibold text-white sm:block">
+                {displayName}
+              </span>
+              <ChevronDown className="size-3.5 text-fg-subtle" />
+            </button>
+
+            <div
+              id="user-menu"
+              role="menu"
+              hidden={!isUserMenuOpen}
+              className="absolute right-0 z-40 mt-2 w-72 rounded-xl border border-line bg-surface p-2 shadow-lg"
+            >
+              <div className="px-2.5 py-2">
+                <div className="flex items-center gap-1.5 text-sm font-semibold text-white">
+                  {profile?.nip05 && <span className="text-success-400 text-[11px]">✓</span>}
+                  <span className="truncate">{displayName}</span>
+                </div>
+                <div className="truncate font-mono text-[11px] text-brand-soft/90">{displayHandle}</div>
+              </div>
+
               <button
+                type="button"
+                role="menuitem"
                 onClick={copyIdentity}
-                title={profile?.nip05 ? `NIP-05: ${profile.nip05} (Click to copy)` : `Public Key: ${npub || ''} (Click to copy)`}
-                className="hidden md:flex items-center gap-1.5 rounded-lg border border-line bg-app px-2.5 py-1 text-xs text-fg-body hover:border-brand/40 hover:text-white transition-colors"
+                disabled={!identityToCopy}
+                className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs text-fg-body hover:bg-raised hover:text-white disabled:opacity-50 transition-colors"
               >
-                {profile?.nip05 ? (
-                  <span className="inline-flex items-center gap-1 font-mono text-brand-soft">
-                    <span className="text-success-400 text-[11px]">✓</span>
-                    <span>{profile.nip05}</span>
-                  </span>
+                <span>{copyStatusLabel}</span>
+                {copyState === 'copied' ? (
+                  <Check className="size-3.5 text-success-400" />
                 ) : (
-                  <span className="font-mono text-fg-muted">{primaryBadgeLabel}</span>
-                )}
-                {copiedNpub ? (
-                  <Check className="size-3 text-success-400" />
-                ) : (
-                  <Copy className="size-3 text-fg-subtle hover:text-fg-body" />
+                  <Copy className="size-3.5 text-fg-subtle" />
                 )}
               </button>
-            )}
 
-            {/* Credit Balance Badge & Top Up Button */}
-            <div className="flex items-center rounded-xl border border-warning/30 bg-warning/10 p-1">
-              <div className="flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-bold text-warning-300">
-                <Zap className="size-3.5 fill-warning-400 text-warning-400" />
-                <span>{balanceCredits.toLocaleString()} Credits</span>
+              <div className="my-1.5 border-t border-line-subtle" />
+
+              <div className="flex items-center justify-between gap-2 px-2.5 py-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-warning-300">
+                  <Zap className="size-3.5 fill-warning-400 text-warning-400" />
+                  <span>{balanceCredits.toLocaleString()} Credits</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsUserMenuOpen(false);
+                    onTopUp();
+                  }}
+                  className="rounded-lg bg-warning px-2.5 py-1 text-xs font-bold text-fg-inverse hover:bg-warning-400 transition-colors"
+                >
+                  Top Up
+                </button>
               </div>
-              <button
-                onClick={onTopUp}
-                className="rounded-lg bg-warning px-2 py-0.5 text-xs font-bold text-fg-inverse hover:bg-warning-400 transition-colors"
+
+              <div className="my-1.5 border-t border-line-subtle" />
+
+              <a
+                href="/settings"
+                role="menuitem"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setIsUserMenuOpen(false);
+                  onSelectTab('settings');
+                }}
+                className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-fg-body hover:bg-raised hover:text-white transition-colors"
               >
-                Top Up
+                <Settings className="size-3.5 text-fg-subtle" />
+                <span>Settings</span>
+              </a>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={logout}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-error-400 hover:bg-error/10 hover:text-error-300 transition-colors"
+              >
+                <LogOut className="size-3.5" />
+                <span>Log out</span>
               </button>
             </div>
           </div>

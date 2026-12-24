@@ -2,7 +2,7 @@ import { Shield } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 
 export function AccountSettings() {
-  const { pubkey, npub, profile, authMethod, logout } = useAuth();
+  const { pubkey, npub, profile, authMethod } = useAuth();
 
   return (
     <div className="rounded-2xl border border-line bg-surface/60 p-6 space-y-4">
@@ -46,15 +46,6 @@ export function AccountSettings() {
           <span className="text-fg-subtle">Authentication Method:</span>
           <div className="font-semibold text-white mt-0.5 capitalize">{authMethod || 'Active'}</div>
         </div>
-      </div>
-
-      <div className="pt-2 flex justify-end">
-        <button
-          onClick={logout}
-          className="rounded-xl border border-error/30 bg-error/10 px-4 py-2 text-xs font-semibold text-error-300 hover:bg-error/20 transition-colors"
-        >
-          Log out
-        </button>
       </div>
     </div>
   );

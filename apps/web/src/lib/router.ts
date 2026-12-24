@@ -24,10 +24,10 @@ interface DashboardRouteDefinition {
 export const DASHBOARD_ROUTES = [
   { name: 'dashboard', path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { name: 'newsletters', path: '/newsletters', label: 'Newsletters', icon: Newspaper },
-  { name: 'studio', path: '/studio', label: 'Newsletter Studio', icon: Sparkles, badge: 'AI' },
-  { name: 'contacts', path: '/contacts', label: 'Audience & Subscribers', icon: Users },
+  { name: 'studio', path: '/studio', label: 'Studio', icon: Sparkles, badge: 'AI' },
+  { name: 'contacts', path: '/contacts', label: 'Audience', icon: Users },
   { name: 'campaigns', path: '/campaigns', label: 'Campaigns', icon: Send },
-  { name: 'billing', path: '/billing', label: 'Lightning & Billing', icon: Zap },
+  { name: 'billing', path: '/billing', label: 'Billing', icon: Zap },
   { name: 'settings', path: '/settings', label: 'Settings', icon: Settings },
 ] as const satisfies readonly DashboardRouteDefinition[];
 
